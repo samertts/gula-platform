@@ -876,7 +876,15 @@ class InvoiceGenerator:
             return Decimal(0)
         return (amount * tax_rate / Decimal(100)).quantize(Decimal("0.01"))
 
-    def generate_invoice_pdf(self, invoice_id: str) -> str:
+    def generate_invoice_pdf(self, invoice_id: str, *, directory: str | None = None) -> str:
+        """Create an exclusive, private temporary file for an invoice.
+
+        The caller owns the returned path and is responsible for deleting it
+        after use. ``delete=False`` is required because the path is returned;
+        no implicit cleanup is performed on behalf of the caller.
+        """
+        if not isinstance(invoice_id, str):
+            raise TypeError("invoice_id must be a string")
         # Never derive a predictable shared-path filename from caller data: that
         # permits symlink races and traversal. Use an exclusive 0600 temp file
         # and sanitize the caller value before using it as a prefix.
@@ -884,6 +892,7 @@ class InvoiceGenerator:
         with tempfile.NamedTemporaryFile(
             mode="w",
             encoding="utf-8",
+            dir=directory,
             prefix=f"invoice_{safe_id}_",
             suffix=".pdf",
             delete=False,

@@ -163,12 +163,31 @@ PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest \
 
 Result: **121 passed, 1 warning in 35.65s, exit 0**. The DB-dependent subprocess smoke test is recorded as `NOT REPRODUCIBLE IN CURRENT ENVIRONMENT` and must be rerun with an authorized disposable test database before any release-gate use.
 
-## 3. Scope limits
+## 3. Invoice temporary-file hardening
+
+The invoice PDF path was changed to use an exclusive `0600` `NamedTemporaryFile` with a sanitized prefix. Independent review found three residuals: no explicit output directory, no adversarial symlink test, and no cleanup contract.
+
+| Residual | Remediation |
+|---|---|
+| Implicit temp directory | Added an additive keyword-only `directory: str | None = None`; the caller passes an explicit directory and `NamedTemporaryFile(dir=directory)` is used. No global `tempfile.tempdir` mutation is required. |
+| Symlink/collision race | Regression test forces a pre-existing symlink at the first candidate name and verifies `O_EXCL` refuses to follow it; generation falls through to the next candidate and the symlink target is unchanged. |
+| Non-string ID | `invoice_id` must be `str`; anything else raises `TypeError` instead of being coerced. |
+| Cleanup policy | Docstring records that the caller owns the returned path and must unlink it; `delete=False` is required because the path is returned. Test verifies caller unlink works. |
+
+Evidence: `PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest backend/tests/test_insurance_invoice_pdf_temp_security.py -q` → **8 passed, 1 warning in 0.22s, exit 0**; Ruff exit 0; Bandit exit 0 on both changed files.
+
+## 4. Bounded health response reading
+
+Independent review found that `aiter_bytes()` decodes compression before yielding a chunk, so a small compressed response could allocate far more than the 64 KiB cap before the cap was checked. The guard now requests `Accept-Encoding: identity`, reads with `aiter_raw(chunk_size=4096)`, and applies the 64 KiB cap to buffered raw bytes. A server that ignores the header produces invalid JSON and fails closed.
+
+Evidence: `PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest backend/tests/test_control_plane_health_ssrf_guard.py -q` → **50 passed, 1 warning in 0.24s, exit 0**; Ruff exit 0; Bandit exit 0. New tests assert the 4096-byte raw chunk size and gzip rejection.
+
+## 5. Scope limits
 
 - These changes are engineering-security evidence only.
 - They do not close D-020, SEC-002/003/004/010/011/012/013, B-005, B-006, or G-08…G-12.
 - They do not prove production configuration, DNS-rebinding resistance at the network layer, email-client rendering safety for every client, tenant isolation, clinical workflow safety, or release readiness.
-- The Jinja2 change explicitly does not remediate template-source injection/SSTI, subject autoescape, `|safe` bypass semantics, or every notification channel.
-- The original 16-test SSRF guard did not remediate DNS rebinding, private-IP resolution, port restrictions or response-size caps; those items are addressed by section 2a. Remaining SSRF limits in section 2a are resolver trust, `sni_hostname` transport reliance, single-address selection and ignored proxy/CA environment settings.
-- Combined-run counts above are the historical 16-test baseline. The 48-test guard must be included in a fresh combined regression run before the counts are reused as current evidence.
+- Sections 1/1a address data-level SSTI, subject autoescape, `|safe` bypass and all JINJA2 notification channels. Template source remains trusted configuration; MUSTACHE rendering is unchanged and still permits unescaped `{{{...}}}`/`{{&...}}` data in HTML-capable channels. That policy decision remains open.
+- The original 16-test SSRF guard did not remediate DNS rebinding, private-IP resolution, port restrictions or response-size caps; those items are addressed in sections 2a and 4. Remaining SSRF limits are resolver trust, `sni_hostname` transport reliance, single-address selection, ignored proxy/CA environment settings and rejection of compressed responses.
+- Historical 16/48-test counts above are not current. The latest combined environment-independent regression is recorded in `docs/governance/GULA_MASTER_EXECUTION_LEDGER.md` section 11.14.
 - Independent review status is recorded in `docs/governance/GULA_MASTER_EXECUTION_LEDGER.md`.

@@ -16,19 +16,12 @@ def generator() -> InvoiceGenerator:
     return InvoiceGenerator(None)  # type: ignore[arg-type]
 
 
-def _redirect_tempdir(monkeypatch: pytest.MonkeyPatch, directory: Path) -> None:
-    monkeypatch.setattr(tempfile, "tempdir", str(directory))
-
-
 def test_generate_invoice_pdf_uses_unique_private_files(
-    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     generator: InvoiceGenerator,
 ) -> None:
-    _redirect_tempdir(monkeypatch, tmp_path)
-
-    first = Path(generator.generate_invoice_pdf("INV-1"))
-    second = Path(generator.generate_invoice_pdf("INV-1"))
+    first = Path(generator.generate_invoice_pdf("INV-1", directory=str(tmp_path)))
+    second = Path(generator.generate_invoice_pdf("INV-1", directory=str(tmp_path)))
 
     assert first != second
     assert first.parent == tmp_path
@@ -41,13 +34,10 @@ def test_generate_invoice_pdf_uses_unique_private_files(
 
 
 def test_generate_invoice_pdf_sanitizes_traversal_prefix(
-    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     generator: InvoiceGenerator,
 ) -> None:
-    _redirect_tempdir(monkeypatch, tmp_path)
-
-    path = Path(generator.generate_invoice_pdf("../../etc/passwd"))
+    path = Path(generator.generate_invoice_pdf("../../etc/passwd", directory=str(tmp_path)))
 
     assert path.parent == tmp_path
     assert ".." not in path.name
@@ -56,14 +46,52 @@ def test_generate_invoice_pdf_sanitizes_traversal_prefix(
 
 
 def test_generate_invoice_pdf_uses_unknown_prefix_for_empty_id(
-    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     generator: InvoiceGenerator,
 ) -> None:
-    _redirect_tempdir(monkeypatch, tmp_path)
-
-    path = Path(generator.generate_invoice_pdf("///"))
+    path = Path(generator.generate_invoice_pdf("///", directory=str(tmp_path)))
 
     assert path.parent == tmp_path
     assert path.name.startswith("invoice_unknown_")
     assert os.path.basename(str(path)) == path.name
+
+
+def test_generate_invoice_pdf_refuses_preexisting_symlink(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    generator: InvoiceGenerator,
+) -> None:
+    victim = tmp_path / "victim.txt"
+    victim.write_text("do-not-overwrite", encoding="utf-8")
+    collision = tmp_path / "invoice_INV-1_collision.pdf"
+    collision.symlink_to(victim)
+    monkeypatch.setattr(tempfile, "_get_candidate_names", lambda: iter(("collision", "fallback")))
+
+    path = Path(generator.generate_invoice_pdf("INV-1", directory=str(tmp_path)))
+
+    assert path == tmp_path / "invoice_INV-1_fallback.pdf"
+    assert collision.is_symlink()
+    assert collision.resolve() == victim
+    assert victim.read_text(encoding="utf-8") == "do-not-overwrite"
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+@pytest.mark.parametrize("invalid_id", [123, None, object()])
+def test_generate_invoice_pdf_rejects_non_string_id(
+    invalid_id: object,
+    tmp_path: Path,
+    generator: InvoiceGenerator,
+) -> None:
+    with pytest.raises(TypeError, match="invoice_id must be a string"):
+        generator.generate_invoice_pdf(invalid_id, directory=str(tmp_path))  # type: ignore[arg-type]
+
+
+def test_generate_invoice_pdf_path_is_caller_owned_for_cleanup(
+    tmp_path: Path,
+    generator: InvoiceGenerator,
+) -> None:
+    path = Path(generator.generate_invoice_pdf("INV-CLEANUP", directory=str(tmp_path)))
+
+    assert path.exists()
+    path.unlink()
+    assert not path.exists()

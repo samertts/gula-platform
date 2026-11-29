@@ -21,6 +21,7 @@ _ALLOW_LOOPBACK_ENV = "GULA_CONTROL_PLANE_HEALTH_ALLOW_LOOPBACK"
 _LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 _NON_LOOPBACK_PORTS = frozenset({80, 443})
 _MAX_RESPONSE_BYTES = 64 * 1024
+_STREAM_CHUNK_BYTES = 4 * 1024
 _CONNECT_TIMEOUT_SECONDS = 2.0
 _READ_TIMEOUT_SECONDS = 2.0
 _WRITE_TIMEOUT_SECONDS = 2.0
@@ -225,7 +226,7 @@ def _pinned_request_url(target: _ValidatedTarget) -> tuple[str, dict[str, str], 
     """
     literal = _parse_ip_literal(target.host)
     if literal is not None and literal.compressed == target.host:
-        return target.url, {}, {}
+        return target.url, {"Accept-Encoding": "identity"}, {}
 
     pinned = target.addresses[0]
     host_text = pinned.compressed
@@ -235,7 +236,7 @@ def _pinned_request_url(target: _ValidatedTarget) -> tuple[str, dict[str, str], 
     parsed = urlsplit(target.url)
     pinned_url = urlunsplit((parsed.scheme, pinned_netloc, parsed.path, parsed.query, ""))
 
-    headers = {"Host": target.netloc}
+    headers = {"Host": target.netloc, "Accept-Encoding": "identity"}
     extensions: dict[str, str] = {}
     if target.scheme == "https":
         extensions["sni_hostname"] = target.host.encode("idna").decode("ascii")
@@ -243,9 +244,15 @@ def _pinned_request_url(target: _ValidatedTarget) -> tuple[str, dict[str, str], 
 
 
 async def _read_bounded_body(response: Any) -> bytes:
-    """Stream the body and fail closed once the byte cap is exceeded."""
+    """Stream raw body chunks and fail closed once the byte cap is exceeded.
+
+    ``aiter_bytes`` decodes compression before returning a chunk, so a small
+    compressed response could allocate far more than the cap in one step. Raw
+    chunking plus ``Accept-Encoding: identity`` keeps both network and buffered
+    bytes bounded; a server that ignores the header fails JSON decoding.
+    """
     body = bytearray()
-    async for chunk in response.aiter_bytes():
+    async for chunk in response.aiter_raw(chunk_size=_STREAM_CHUNK_BYTES):
         body.extend(chunk)
         if len(body) > _MAX_RESPONSE_BYTES:
             raise ValueError(f"Health endpoint response exceeds {_MAX_RESPONSE_BYTES} bytes")

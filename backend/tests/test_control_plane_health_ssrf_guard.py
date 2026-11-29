@@ -6,6 +6,7 @@ into a test failure.
 """
 from __future__ import annotations
 
+import gzip
 import socket
 from collections.abc import AsyncIterator
 from types import SimpleNamespace
@@ -18,6 +19,7 @@ from app.control_plane.registry.health import (
     _ALLOW_LOOPBACK_ENV,
     _ALLOWED_HOSTS_ENV,
     _MAX_RESPONSE_BYTES,
+    _STREAM_CHUNK_BYTES,
     HealthAggregator,
     validate_health_endpoint,
 )
@@ -73,8 +75,10 @@ class _FakeStreamResponse:
         self.is_success = 200 <= status_code < 300
         self._chunks = [b'{"ok": true}'] if chunks is None else chunks
         self._error = error
+        self.raw_chunk_sizes: list[int | None] = []
 
-    async def aiter_bytes(self) -> AsyncIterator[bytes]:
+    async def aiter_raw(self, chunk_size: int | None = None) -> AsyncIterator[bytes]:
+        self.raw_chunk_sizes.append(chunk_size)
         if self._error is not None:
             raise self._error
         for chunk in self._chunks:
@@ -290,7 +294,11 @@ async def test_allowed_health_endpoint_is_fetched_without_redirects(
         (
             "GET",
             "http://127.0.0.1:8080/health/",
-            {"headers": {}, "extensions": {}, "follow_redirects": False},
+            {
+                "headers": {"Accept-Encoding": "identity"},
+                "extensions": {},
+                "follow_redirects": False,
+            },
         )
     ]
 
@@ -326,7 +334,10 @@ async def test_non_loopback_request_is_pinned_to_validated_ip(
             "GET",
             f"https://{_PUBLIC_IP}:443/health/",
             {
-                "headers": {"Host": "health.internal.example"},
+                "headers": {
+                    "Host": "health.internal.example",
+                    "Accept-Encoding": "identity",
+                },
                 "extensions": {"sni_hostname": "health.internal.example"},
                 "follow_redirects": False,
             },
@@ -348,7 +359,7 @@ async def test_localhost_request_uses_validated_loopback_ip(
             "GET",
             f"http://{_LOOPBACK_IP}:9000/health/",
             {
-                "headers": {"Host": "localhost:9000"},
+                "headers": {"Host": "localhost:9000", "Accept-Encoding": "identity"},
                 "extensions": {},
                 "follow_redirects": False,
             },
@@ -415,6 +426,29 @@ async def test_httpx_client_has_explicit_resource_bounds(fake_client: type[_Fake
     limits = kwargs["limits"]
     assert limits.max_connections == 1
     assert limits.max_keepalive_connections == 0
+
+
+@pytest.mark.asyncio
+async def test_body_is_read_as_bounded_raw_chunks(fake_client: type[_FakeClient]) -> None:
+    response = _FakeStreamResponse(chunks=[b'{"ok":', b"true}"])
+    fake_client.responses = [response]
+    aggregator = _aggregator_with_endpoint("http://127.0.0.1:8080/health/")
+
+    health = await aggregator.check_component("test")
+
+    assert health.status == "healthy"
+    assert response.raw_chunk_sizes == [_STREAM_CHUNK_BYTES]
+
+
+@pytest.mark.asyncio
+async def test_compressed_body_fails_closed(fake_client: type[_FakeClient]) -> None:
+    fake_client.responses = [_FakeStreamResponse(chunks=[gzip.compress(b'{"ok": true}')])]
+    aggregator = _aggregator_with_endpoint("http://127.0.0.1:8080/health/")
+
+    health = await aggregator.check_component("test")
+
+    assert health.status == "unreachable"
+    assert health.details == {}
 
 
 @pytest.mark.asyncio

@@ -251,7 +251,7 @@ Independent review of the committed range `2206654d..86d27676` (4 commits, 12 fi
 | Hook script statically invokes the configured pre-commit hooks | Independently verified, but uncommitted and not equivalent to the inherited governance hook |
 | `backend/tests/test_parity_fk_core_classification_matrix.py` imports untracked `scripts/parity_audit_core.py` | **OPEN reproducibility defect** — 50/121/122 counts are not reproducible from a clean checkout |
 | Ledger HEAD/upstream/commit-list claims and DB/no-DB wording were stale | Being corrected in this ledger |
-| No adversarial symlink/concurrency test or cleanup policy for invoice temp files | Open residual |
+| No adversarial symlink/concurrency test or cleanup policy for invoice temp files | Addressed in section 11.11; no gate awarded |
 | Ownership authorization rests on the owner mandate, not a committed ownership record | Disclosed; no gate awarded |
 
 No gate was awarded by the reviewer; `HOLD` remains unchanged.
@@ -310,3 +310,48 @@ A real gap was found: `classify_orm_fk_dict()` expects `column`/`referred_column
 Independent re-inventory closed **no** dependency alert. Corrections applied to `docs/governance/DEPENDENCY_SECURITY_INVENTORY_2026_11_29.md`: Jinja2 version is advisory-fixed but source assurance remains `PARTIALLY VERIFIED / NOT CERTIFIED` with no CodeQL rescan; the health-SSRF finding at `GOVERNANCE/SECURITY_REVIEW_REPORT.md:560` conflicts with the tested guard and remains an assurance/documentation conflict. axios, proxy-addr, shell-quote, TinyPool, @trpc/server, pnpm and react-router findings remain open; no lockfile was regenerated and no upgrade applied. `HOLD` / `NOT CERTIFIED` unchanged.
 
 Verification after adoption: `PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest backend/tests/test_parity_audit_core.py backend/tests/test_parity_fk_classifications.py backend/tests/test_parity_fk_core_classification_matrix.py -q` → **49 passed, 1 warning in 0.21s, exit 0** (20 + 7 + 22). The older `50 passed` claim from the historical run is not reused; the exact current count is recorded here.
+
+### 11.11 Independent review corrections — invoice and health streaming
+
+A second independent review of commits `a2cecbb0`, `1b9ad02e` and `1c1fe213` verified the workflow YAML, `DATE_UTC` ordering, chaos `pipefail`, Docker context, Locust path, Trivy exit code, auto-merge guard, numeric SSRF canonicalization, DNS pinning, `sni_hostname` typing, sandbox `|safe` behavior, and absence of test weakening. It also found three actionable defects; no gate was awarded.
+
+1. **Invoice temp-file residuals addressed.** `generate_invoice_pdf()` now takes additive keyword-only `directory`, validates that `invoice_id` is `str`, and documents caller cleanup ownership. New tests cover pre-existing symlink collision (`O_EXCL` fallback, victim unchanged), explicit directory, non-string rejection and caller unlink. Evidence: **8 passed, 1 warning in 0.22s, exit 0**; Ruff exit 0; Bandit exit 0.
+2. **Health response memory bound addressed.** `aiter_bytes()` was replaced with `aiter_raw(chunk_size=4096)` plus `Accept-Encoding: identity`; the 64 KiB cap now bounds buffered raw bytes, and compressed responses fail JSON decoding. Evidence: **50 passed, 1 warning in 0.24s, exit 0**; Ruff exit 0; Bandit exit 0. New tests assert the raw chunk size and gzip rejection.
+3. **MUSTACHE policy left open.** JINJA2 channel hardening is verified; MUSTACHE `{{{...}}}`/`{{&...}}` still allows unescaped data in HTML-capable channels. No product decision was made, so no change was applied and no claim covers MUSTACHE.
+
+### 11.12 Performance gate schema correction
+
+Independent review showed `nightly.yml` used a legacy `Method` column with modern `Request Count` fields; installed Locust writes `Type,Name,Request Count,Failure Count,...,95%,99%` plus a row named `Aggregated`. The old `method` lookup was always empty, so latency breaches were inert, and summing every row double-counted the aggregate.
+
+The gate now requires `Request Count`, `Failure Count`, `95%`, `99%` and either `Type` or `Method`; checks latency on endpoint rows and the `Aggregated` row; and uses only the `Aggregated` row for counts when present. Evidence from the exact workflow script extracted to `/tmp/opencode/ci_verify_v2/check_perf.py` with authentic modern Locust headers:
+
+| Fixture | Exit | Result |
+|---|---:|---|
+| Clean stats (endpoint 100 + aggregate 100) | 0 | `Total requests: 100, Failures: 0, Error rate: 0.00%` — no double count |
+| Latency breach | 1 | `FAIL: GET /health/ready p95=700ms exceeds 500ms`; `p99=1100ms exceeds 1000ms` |
+| 5% error rate | 1 | `FAIL: error rate 5.00% exceeds 1.0%` |
+| Missing stats file | 1 | `FAIL: missing benchmark-results_stats.csv…` |
+| No `Type`/`Method` column | 1 | `FAIL: …has neither Type nor Method column` |
+| Empty data rows | 1 | `FAIL: …contains no data rows` |
+| Missing `99%` column | 1 | `FAIL: …missing required columns: 99%` |
+| Legacy `Method` schema | 0 | `Total requests: 5, Failures: 0, Error rate: 0.00%` |
+
+Workflow syntax: `yaml.safe_load` on all 32 workflows → `YAML OK: 32 workflows`, exit 0. `pre-commit run --hook-stage commit --files .github/workflows/nightly.yml .github/workflows/release.yml` → exit 0. `actionlint` remains unavailable; no GitHub Actions run was executed.
+
+### 11.13 Release dry-run coverage restored
+
+The earlier job-level `if: ${{ !github.event.inputs.dry_run }}` on `bump-version` skipped all downstream builds because every build job had `needs: [bump-version]`, and `notify` then labeled the dry run `failed`. The guard was moved to the single `Commit and tag version bump` step; build, iOS, desktop and changelog jobs run during a dry run, while GitHub Release creation, store deployment and the upstream version push remain guarded. `notify` now reports `dry run completed` with a neutral color when `dry_run` is true, and `published`/`failed` otherwise. Validation is static YAML/pre-commit only; no dispatch was executed.
+
+### 11.14 Current combined regression and posture
+
+```bash
+PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest \
+  backend/tests/test_control_plane_health_ssrf_guard.py \
+  backend/tests/test_national_notification_platform.py \
+  backend/tests/test_parity_fk_core_classification_matrix.py \
+  backend/tests/test_parity_audit_core.py \
+  backend/tests/test_parity_fk_classifications.py \
+  backend/tests/test_insurance_invoice_pdf_temp_security.py -q
+```
+
+Result: **191 passed, 1 warning in 35.20s, exit 0**. Supersedes the 184-test run. This is a targeted regression set, not a full-suite result. `HOLD=TRUE`, `production_ready_items=0`, G1–G12 not passed, no certification, no merge to `main`, no deployment and no production data operation.

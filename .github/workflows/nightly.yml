@@ -258,34 +258,71 @@ jobs:
           }
           failures = []
           stats_path = 'benchmark-results_stats.csv'
+          required_columns = {'Request Count', 'Failure Count', '95%', '99%'}
+          rows = []
+          fieldnames = []
+
+          def number(value):
+              if value in (None, '', 'N/A'):
+                  return None
+              try:
+                  return float(value)
+              except (TypeError, ValueError):
+                  return None
+
+          def count(value, label):
+              try:
+                  return int(value)
+              except (TypeError, ValueError):
+                  failures.append(f"invalid {label}: {value!r}")
+                  return 0
 
           try:
-              with open(stats_path) as f:
-                  for row in csv.DictReader(f):
-                      method = row.get('Method', '')
-                      p95 = float(row.get('95%', 0))
-                      p99 = float(row.get('99%', 0))
-                      if method and (p95 > thresholds['p95_response_time_ms'] or p99 > thresholds['p99_response_time_ms']):
-                          failures.append(f"{method} exceeds latency thresholds: p95={p95}, p99={p99}")
+              with open(stats_path, newline='', encoding='utf-8') as f:
+                  reader = csv.DictReader(f)
+                  fieldnames = reader.fieldnames or []
+                  rows = list(reader)
+              missing = sorted(required_columns - set(fieldnames))
+              if missing:
+                  failures.append(f"{stats_path} missing required columns: {', '.join(missing)}")
+              if not rows:
+                  failures.append(f"{stats_path} contains no data rows")
+              if 'Type' not in fieldnames and 'Method' not in fieldnames:
+                  failures.append(f"{stats_path} has neither Type nor Method column")
           except FileNotFoundError:
               failures.append(f"missing {stats_path}: benchmark produced no measurable results")
 
-          try:
-              with open(stats_path) as f:
-                  total_requests = 0
-                  total_failures = 0
-                  for row in csv.DictReader(f):
-                      total_requests += int(row.get('Request Count', 0))
-                      total_failures += int(row.get('Failure Count', 0))
-                  if total_requests > 0:
-                      error_rate = (total_failures / total_requests) * 100
-                      print(f"Total requests: {total_requests}, Failures: {total_failures}, Error rate: {error_rate:.2f}%")
-                      if error_rate > thresholds['error_rate_pct']:
-                          failures.append(f"error rate {error_rate:.2f}% exceeds {thresholds['error_rate_pct']}%")
-                  else:
-                      failures.append("benchmark recorded zero requests")
-          except FileNotFoundError:
-              pass
+          endpoint_rows = [
+              row for row in rows
+              if row.get('Name') != 'Aggregated'
+              and (row.get('Type') or row.get('Method'))
+          ]
+          aggregate_row = next((row for row in rows if row.get('Name') == 'Aggregated'), None)
+
+          def check_latency(label, row):
+              p95 = number(row.get('95%'))
+              p99 = number(row.get('99%'))
+              if p95 is not None and p95 > thresholds['p95_response_time_ms']:
+                  failures.append(f"{label} p95={p95:.0f}ms exceeds {thresholds['p95_response_time_ms']}ms")
+              if p99 is not None and p99 > thresholds['p99_response_time_ms']:
+                  failures.append(f"{label} p99={p99:.0f}ms exceeds {thresholds['p99_response_time_ms']}ms")
+
+          for row in endpoint_rows:
+              label = f"{(row.get('Type') or row.get('Method'))} {row.get('Name')}"
+              check_latency(label, row)
+          if aggregate_row is not None:
+              check_latency('Aggregated', aggregate_row)
+
+          total_source = [aggregate_row] if aggregate_row is not None else endpoint_rows
+          total_requests = sum(count(row.get('Request Count'), 'Request Count') for row in total_source)
+          total_failures = sum(count(row.get('Failure Count'), 'Failure Count') for row in total_source)
+          if total_requests > 0:
+              error_rate = (total_failures / total_requests) * 100
+              print(f"Total requests: {total_requests}, Failures: {total_failures}, Error rate: {error_rate:.2f}%")
+              if error_rate > thresholds['error_rate_pct']:
+                  failures.append(f"error rate {error_rate:.2f}% exceeds {thresholds['error_rate_pct']}%")
+          else:
+              failures.append("benchmark recorded zero requests")
 
           for failure in failures:
               print(f"FAIL: {failure}")

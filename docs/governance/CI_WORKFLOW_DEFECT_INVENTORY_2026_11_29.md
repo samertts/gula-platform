@@ -26,10 +26,10 @@
 | Runner | 69 jobs use mutable `ubuntu-latest`; service containers use mutable tags | `nightly.yml:57,126,181,292,330`; `ci.yml:20-21,126,217,229` |
 | Gate semantics | Chaos gate is non-blocking and pipes into `tee` without `pipefail` | `nightly.yml:124-128`, `:167-169` |
 | Artifacts | Locust step points to a non-existent file | `nightly.yml:229-238`; real file `tests/load/locustfile.py` |
-| Artifacts | Performance threshold breaches only print warnings; missing stats do not fail | `nightly.yml:250-288`, especially `:268-271`, `:284-287` |
+| Artifacts | Performance threshold breaches only print warnings; missing stats do not fail — fixed in mission commit; see section 6 | `nightly.yml:250-288`, especially `:268-271`, `:284-287` |
 | Security gates | Trivy is non-blocking while Grype is blocking | `nightly.yml:302-316`, especially `:308` |
 | Release integrity | Release artifacts may be missing without failing | `mobile-flutter-desktop.yml:311,319,327`; `mobile-android.yml:305-310`; `release.yml:238-245` |
-| Release integrity | `dry_run` does not guard GitHub release creation | `release.yml:10-14`, `:209-245` |
+| Release integrity | `dry_run` does not guard GitHub release creation — fixed in mission commit; see section 6 | `release.yml:10-14`, `:209-245` |
 | Cache | Flutter cache hashes `pubspec.yaml`, not `pubspec.lock` | `mobile-flutter-desktop.yml:71-77,116-124,174-182,239-247,349-355` |
 | Environment | Nightly hardcodes weak keys and uses `ENV=test`/`development`, so production secret checks are not exercised | `nightly.yml:98-108,158-166,213-221`; `backend/app/config.py:21,162-165,264-266` |
 | Environment | Shell `$(date ...)` appears in JavaScript/JSON literals and is never evaluated | `nightly.yml:369-375,390-398,404-411` |
@@ -79,3 +79,10 @@ test ! -e tests/performance/locustfile.py && echo 'CONFIRMED: tests/performance/
 ```
 
 No CI execution, network fetch, secret access, or deployment was performed.
+
+## 6. Mission corrections after independent review
+
+- `nightly.yml` latency gate: fixed legacy `Method` lookup to accept modern Locust `Type` rows and the `Aggregated` row, and to avoid double-counting counts. Authentic-header fixtures produced exit 0 clean, exit 1 on latency breach, 5% errors, missing file, wrong schema, empty rows and missing `99%` column.
+- `release.yml`: moved the dry-run guard from the `bump-version` job to its `Commit and tag version bump` step so dry runs still build artifacts; release creation, store deployment and upstream push remain guarded. `notify` now labels dry runs `dry run completed` instead of `failed`.
+- Validation: all 32 workflows parse with `yaml.safe_load` (exit 0); `pre-commit run --hook-stage commit --files .github/workflows/nightly.yml .github/workflows/release.yml` exit 0. `actionlint` was unavailable and no GitHub Actions run was executed.
+- Open residuals unchanged: unpinned install tools, lockfile disagreement, mutable `ubuntu-latest`/service tags, unpinned Pages actions, `safety` replacement, production-secret checks, deployment approval gates, release artifact existence assertions and Flutter cache hashing.

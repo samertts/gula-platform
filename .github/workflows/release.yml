@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       dry_run:
-        description: 'Dry run (skip uploads and store submissions)'
+        description: 'Dry run (skip version tag/push, uploads and store submissions)'
         required: false
         default: false
         type: boolean
@@ -66,7 +66,6 @@ jobs:
   bump-version:
     name: Bump Version
     needs: [validate-version]
-    if: ${{ !github.event.inputs.dry_run }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -135,6 +134,7 @@ jobs:
           sed -i "s/^version: .*/version: $VERSION/" pubspec.yaml
 
       - name: Commit and tag version bump
+        if: ${{ !github.event.inputs.dry_run }}
         env:
           RELEASE_VERSION: ${{ github.event.inputs.version }}
         run: |
@@ -304,6 +304,9 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      RELEASE_STATUS: ${{ github.event.inputs.dry_run && 'dry run completed' || (needs.create-github-release.result == 'success' && 'published' || 'failed') }}
+      RELEASE_COLOR: ${{ github.event.inputs.dry_run && '#3b82f6' || (needs.create-github-release.result == 'success' && 'good' || 'danger') }}
 
     steps:
       - name: Send Slack notification
@@ -315,8 +318,8 @@ jobs:
               "username": "GULA Release Bot",
               "icon_emoji": ":rocket:",
               "attachments": [{
-                "color": "${{ needs.create-github-release.result == 'success' && 'good' || 'danger' }}",
-                "title": "Release v${{ github.event.inputs.version }} ${{ needs.create-github-release.result == 'success' && 'published' || 'failed' }}",
+                "color": "${{ env.RELEASE_COLOR }}",
+                "title": "Release v${{ github.event.inputs.version }} ${{ env.RELEASE_STATUS }}",
                 "fields": [
                   { "title": "Version", "value": "${{ github.event.inputs.version }}", "short": true },
                   { "title": "Android", "value": "${{ needs.build-all.result }}", "short": true },
@@ -340,7 +343,7 @@ jobs:
           message: |
             🚀 *GULA Platform Release v${{ github.event.inputs.version }}*
 
-            Status: ${{ needs.create-github-release.result == 'success' && '✅ Published' || '❌ Failed' }}
+            Status: ${{ env.RELEASE_STATUS }}
             Android: ${{ needs.build-all.result }}
             iOS: ${{ needs.build-ios.result }}
             Desktop: ${{ needs.build-desktop.result }}
