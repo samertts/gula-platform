@@ -66,6 +66,7 @@ jobs:
   bump-version:
     name: Bump Version
     needs: [validate-version]
+    if: ${{ !github.event.inputs.dry_run }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -209,6 +210,7 @@ jobs:
   create-github-release:
     name: Create GitHub Release
     needs: [build-all, build-ios, build-desktop, generate-changelog]
+    if: ${{ !github.event.inputs.dry_run }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

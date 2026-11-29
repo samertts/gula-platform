@@ -30,6 +30,7 @@ permissions:
 jobs:
   evaluate:
     name: Evaluate PR auto-merge eligibility
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -113,7 +114,8 @@ jobs:
         if: >-
           steps.resolve.outputs.found == 'true' &&
           steps.policy.outputs.eligible == 'true' &&
-          (github.event_name == 'workflow_run' || github.event.inputs.mode == 'arm')
+          (github.event_name == 'workflow_run' || github.event.inputs.mode == 'arm') &&
+          (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}

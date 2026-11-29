@@ -212,3 +212,28 @@ No `--no-verify` was used. PR #320 remains open and unmerged.
   - `PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest backend/tests/test_insurance_invoice_pdf_temp_security.py -q` → `3 passed, 1 warning in 0.81s`, exit `0`.
   - `/home/samertts/.cache/gula-int-py312/bin/python -m ruff check backend/app/insurance/financial/engine.py backend/tests/test_insurance_invoice_pdf_temp_security.py` → `All checks passed!`, exit `0`.
 - No clinical rule, external integration, protected file or release gate was changed.
+
+### 11.5 CI/CD corrections on clean workflow files
+
+Scope: only clean workflows `nightly.yml`, `opt-in-pr-auto-merge.yml`, `release.yml`. Dirty/protected workflow, Dockerfile and dependency-manifest files with pre-existing user changes were not touched. No workflow was weakened.
+
+| Defect | Correction |
+|---|---|
+| Nightly gave `issues: write` to every job | Scoped to top-level `contents: read`; `issues: write` granted only to `report` job |
+| Chaos gate was advisory and piped to `tee` without `pipefail` | Removed `continue-on-error`; added `set -o pipefail` |
+| Docker build context `./backend` contradicted `backend/Dockerfile` | Changed to `docker build -f backend/Dockerfile ... .` (repo root) |
+| Trivy scan could not fail the job while Grype could | `exit-code: 1` |
+| Locust referenced non-existent `tests/performance/locustfile.py` | Corrected to existing `tests/load/locustfile.py` |
+| Performance breaches/missing stats only printed warnings | Threshold script now collects failures and exits `1` |
+| Auto-merge armed on any completed CI run | Job and enable-step require `workflow_run.conclusion == 'success'` |
+| `dry_run` did not guard version bump/tag push or GitHub release creation | Both jobs now require `!github.event.inputs.dry_run` |
+| `$(date ...)` inside JS/JSON literals was never evaluated | Added a bash step exporting `DATE_UTC` to `$GITHUB_ENV`; notifications use `${{ env.DATE_UTC }}` |
+
+Evidence:
+
+- `yaml.safe_load` over `.github/workflows/*.yml` → `YAML OK: 32 workflows`, exit `0`.
+- `pre-commit run --hook-stage commit --files <3 workflows>` → all hooks passed, exit `0`.
+- Performance gate extracted from the YAML and executed in `/tmp/opencode/ci_verify`: missing stats `exit 1`; latency breach `exit 1`; error rate 5% `exit 1`; clean stats `exit 0`.
+- No GitHub Actions run was executed locally; remote workflow execution remains unverified. `HOLD` unchanged.
+
+Residual open CI items (not claimed fixed): unpinned install tools, disagreement between `requirements-lock.txt` and `uv.lock`, mutable `ubuntu-latest`/service tags, unpinned Pages actions, `safety` replacement needing security approval, production-secret environment checks, deployment approval gates, release artifact existence assertions, and Flutter cache hashing the wrong file.
