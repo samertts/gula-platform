@@ -481,3 +481,115 @@ Each commit ran the worktree pre-commit gate without bypass: staged whitespace c
 Remaining risks: 381 open dependency advisories with disabled production reachability; no fresh Trivy/Grype vulnerability database; stale repository scan artifacts; six open application findings outside ownership; trusted-template-source boundary; MUSTACHE custom-delimiter/partial display corruption; application-level-only SSRF protection with resolver/proxy/CA and global-concurrency limits unproven; committed migration `20260815_0023` failing fresh PG16; full ORM/migration drift and baseline-pinned PostgreSQL tests blocked; MyPy plugin missing; CodeQL/`actionlint` unavailable; CI workflows not executed remotely; mutable runners and unpinned Locust; no proof of GitHub environment protections; pharmacy/public-health owner-gated behavior; synthetic in-memory functional and reliability evidence only; and host-contention-sensitive benchmark numbers that are not an SLA.
 
 Final posture: `HOLD=TRUE`; `production_ready_items=0`; G1–G12 `NOT PASSED`; `STABLE_V1_0_0=NOT DECLARED`; `PRODUCTION_READY=NOT DECLARED`. No gate, certification, deployment, merge, force-push, hook bypass, production DB operation, real PHI/government data use or external integration was performed or approved.
+
+---
+
+## 13. Wave 04 coordinated engineering integration
+
+### 13.1 Baseline, preservation and evidence-loss record
+
+Wave 04 began at verified HEAD `7f87ba2bd419ee63f26aa01502ea6c9525bc026b` on
+branch `execution/gula-master-security-and-parity-20261129`, tracking
+`origin/execution/gula-master-security-and-parity-20261129` with divergence
+`0 0`; the staged index was empty. PR #320 remained the mission PR and PR #319
+was untouched. Protected governance MD5s remained
+`effdfeaf10234678d83b2668c4489552` (`GOVERNANCE/FINAL_DECISION.md`),
+`1a02c01563c93b07a7cdb92c0462bf36`
+(`GOVERNANCE/IDENTITY_REMEDIATION/MPI_FINAL_INDEPENDENT_AUDIT.md`) and
+`ea3969d09aaf7b0b28a065838b44a594`
+(`GOVERNANCE/IDENTITY_REMEDIATION/MPI_INDEPENDENT_AUDIT_FINDINGS.md`).
+
+The original Wave 04 baseline dirty manifest (967 entries), pharmacy restore
+evidence, and raw `/tmp/opencode/wave04_*` evidence roots were destroyed by an
+OpenCode host server restart during this run. They are not recreated or claimed
+byte-for-byte. Current evidence was regenerated from the live repository and
+authoritative read-only sources; this loss is an explicit residual. The current
+point-in-time status capture contains 1038 entries
+(`/tmp/opencode/wave04_integration/git_status_all_current.txt`). No reset,
+clean, checkout discard, stash, force-push, protected-branch write, merge,
+deploy, production DB operation, secret access, real PHI/identity use, or hook
+bypass occurred.
+
+### 13.2 Workstream results and review dispositions
+
+| Workstream | Deliverables | Verification | Review disposition |
+|---|---|---|---|
+| A — application security | Eight canonical-surface edits, two strict validator modules, five unit suites plus notifications suite, closure and patch-proposal docs | Focused Wave A suite independently rerun: `81 passed, 1 warning`; Ruff exit `0`. Evidence self-contained after correction. | Security: initial `HOLD` with four blockers; corrections applied for self-contained evidence, HOLD statement, status-vocabulary mapping, and patch exactness. Architecture: `VERIFIED WITH RESIDUALS`; no duplicate system, canonical authorities reused. F-003/F-004 remain `PROPOSED / BLOCKED`. |
+| B — pharmacy orchestration | `backend/app/pharmacy/wave04_kimadia_adapter.py`, `wave04_lifecycle.py`, three tests, three docs | Focused `39 passed`; existing pharmacy regression `7 passed`; canonical stock movement, event emission, and synthetic KIMADIA contract only. | Security `VERIFIED`; architecture `VERIFIED WITH RESIDUALS`. Coverage/DB/custody/clinical-rule residuals retained. |
+| C — public health | Canonical lab contract/workflow, two tests, two docs | Focused `14 passed`; Wave 03 public-health regression `1 passed`; Ruff exit `0`. | `VERIFIED WITH RESIDUALS` after two correction cycles. Declaration creation and `declared_by` remain `NOT APPROVED` and unwired. |
+| D — schema parity disposition | Offline analyzer, focused tests, disposition and migration-approval docs | Focused D/E suite `11 passed, 1 warning`; regenerated disposition has all 13 count checks and FK classifier consistency `true`; no DB connection or DDL. | Primary `VERIFIED`; architecture `VERIFIED WITH RESIDUALS` before B108; regenerated evidence requires the focused re-review recorded below. |
+| E — dependency planning / integrity | Inert upgrade-plan generator, integrity-evidence generator, two test modules, two docs | 20 critical rows, 25 high-priority rows, 381 open alerts; no manifest edit, package-manager execution, or alert state change. | `VERIFIED WITH RESIDUALS` before B108; regenerated evidence requires the focused re-review recorded below. |
+| F — national functional integration | 15-surface test/adapter matrix and evidence docs | Focused `25 passed, 7 warnings`; Wave 03 functional regression `9 passed, 2 warnings`; in-memory/synthetic boundaries only. | `VERIFIED WITH RESIDUALS`; no duplicate identity, authorization, audit, FHIR, event-bus, gateway, notification, or observability system. |
+
+B108 remediation was genuine: eight hardcoded `/tmp` findings were replaced with
+`tempfile.gettempdir()` in
+`backend/tests/test_parity_disposition_analyzer.py`,
+`scripts/artifact_integrity_wave04.py`,
+`scripts/dependency_upgrade_plan_wave04.py`,
+`scripts/parity_disposition_analyzer.py`, and
+`scripts/tests/test_artifact_integrity_wave04.py`. No Bandit exclusion,
+`# nosec`, skipped test, deleted test, or weakened assertion was used. Bandit
+`-ll -q` on all 50 owned Python files exited `0` with an empty log.
+
+### 13.3 Central verification results
+
+| Check | Result |
+|---|---|
+| Owned Python Ruff (50 files) | exit `0`, `All checks passed!`; log SHA-256 `82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18` |
+| Owned Python Bandit `-ll -q` (50 files) | exit `0`, no medium/high findings; log SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| Focused D/E pytest | `11 passed, 1 warning in 1.06s`, exit `0`; log SHA-256 `c197e5a2e41d033808e634421400d3f7f08fb5da8beda29a126146edc3a0e225` |
+| Combined targeted regression | Wave 03 `264 passed, 2 skipped`; Wave 04 `170 passed`; aggregate **434 passed, 2 skipped**, exit `0` across two invocations; log SHA-256 `53e126e7ab762ecf66803cc6ca9f6665a6f46a7e62e257c647b25f6f3128502a` |
+| Frontend | `npm --prefix frontend-v3 run typecheck` exit `0`; `npm --prefix frontend-v3 test -- --run` → 16 files / 56 tests passed, exit `0` |
+| Secret scans | detect-secrets on owned files: 7 unverified benign synthetic/hash-like findings; targeted scan found zero emails, Iraqi phone numbers, long identity digit strings, or private keys |
+| MyPy strict | blocked by `pyproject.toml:1: error: Error importing plugin "sqlalchemy.ext.mypy.plugin": No module named 'sqlalchemy.ext.mypy'`, exit `2`; config unchanged |
+| Full backend suite | **1 failed, 5601 passed, 50 skipped, 219 warnings in 631.52s, exit `1`**; log `/tmp/opencode/wave04_integration/full_backend_pytest.log`. Sole failure: pre-existing `test_national_identity_mpi.py::test_national_identity_mpi_synthetic_slice` (`assert 'api_error' == 'api'`). Root cause: import-order collision between `test_dashboard_data_minimization.py` (imports `app.main` first) and `test_gateway_modes.py` (reloads `app.gateways.mode` into `sys.modules`, creating a distinct `AdapterMode` enum); the MPI test patches the replacement enum while the gateway compares against the original and falls through to LIVE mode → `KeyError: 'MOI_NID_API_URL'`. The test passes in isolation and in the focused Wave 03 regression; no Wave 04 owned file participates. Full-suite status is `PARTIALLY VERIFIED / BLOCKED`; no test was skipped, deselected, deleted, filtered, xfailed, or weakened, and no fix was applied to out-of-scope files. Root-cause record: `/tmp/opencode/wave04_integration/full_suite_failure_root_cause.md`. |
+| Evidence checksums | `sha256sum -c checksum_manifest_wave04.sha256` → all `OK`, exit `0`; manifest, hashed path list and verification log are under `/tmp/opencode/wave04_integration/` and were regenerated after the final documentation corrections |
+
+The two combined-regression skips are pre-existing baseline guards. No skip,
+xfail, deselect, deleted test, filtered test, weakened assertion, or false PASS
+was introduced.
+
+### 13.4 Evidence hashes and reconstruction residuals
+
+Key regenerated evidence SHA-256 values:
+
+| Artifact | SHA-256 |
+|---|---|
+| `/tmp/opencode/wave04_integration/owned_paths.txt` | in `evidence_hashes_wave04.txt` |
+| `/tmp/opencode/wave04_integration/tranche_tracker.md` | in `evidence_hashes_wave04.txt` |
+| `/tmp/opencode/wave04_d/disposition.json` | `52f6259a2101630160a527016c969365463ea908b5e1b4f98c7694b28dc30146` |
+| `/tmp/opencode/wave04_d/disposition.md` | `eded18964c84c218a26a5abb1ffde8ea713a9f5be0ab26f58f4725e5267e6af4` |
+| `/tmp/opencode/wave03_deps/alerts_all.json` | `8a811e33ee75d906f4fd754a97910a48951d65905f6d738e39ee857659d69c6e` |
+| `/tmp/opencode/wave03_deps/OPEN_ALERTS_MATRIX.tsv` (reconstructed) | `2766941d3847316313521360177afe2f9bfb670ae27014f53459a4c12b050edd` |
+| `/tmp/opencode/wave04_e/upgrade_plan.json` | `cee3516a4cfad4acb411807ec8162042dd967b31ad0d694512730b6836567c74` |
+| `/tmp/opencode/wave04_e/provenance_wave04_e.json` | `25091ab15d2820c73387ffc5195af40f4e151a8073b22c271051a23565d8eef4` |
+| `/tmp/opencode/wave04_e/integrity_report.md` | `a4fcb741b23680896d30f64886c1f972f0a63f72a0000fad682f1abaa126c82e` |
+| `/tmp/opencode/wave04_e/head_tree_sbom.cdx.json` | `a5ae223f6f7244c4a5bb62eecd8979aeaa4455d5817af4e5f37f83df74b91535` |
+| `/tmp/opencode/wave04_integration/evidence_hashes_wave04.txt` | `18981314a8296d77e1dc9645e3b5a6274f5c3040b184ab0c2f6194b6990e92d7` |
+| `/tmp/opencode/wave04_integration/checksum_manifest_wave04.sha256` | `18981314a8296d77e1dc9645e3b5a6274f5c3040b184ab0c2f6194b6990e92d7` |
+
+The Dependabot alert export was regenerated read-only and is byte-identical to
+Wave 03. The open-alert matrix and schema-parity runtime fixture were
+**reconstructed after temp-root loss** from committed authoritative evidence
+and focused tests; they are explicitly labeled as reconstructions, not fresh
+scans or original bytes. The committed stale parity report was not overwritten.
+
+### 13.5 Approval boundary and final posture
+
+`PROPOSED` material only: dependency upgrades remain
+`NOT_APPLIED_PENDING_PATH_LEVEL_APPROVAL` with reachability
+`DISABLED_INFERRED_UNVERIFIED`; schema/migration correction requires migration
+and database owner plus Program Director approval; public-health declaration
+authority, legal scope/retention/recipients, MoH submission, pharmacy clinical
+rule source/version/precedence, controlled medicines, cold chain, recall,
+F-083 ownership, event contracts and KIMADIA/external contracts remain
+`NOT APPROVED`; F-APP-003/F-APP-004 wiring remains `PROPOSED / BLOCKED`.
+
+Integration commit: `PENDING_COMMIT_HASH`. PR #320 and PR #319 status after push:
+`PENDING_PR_STATUS`. Until those fields are updated after explicit staging,
+review, commit, and normal push, Wave 04 remains uncommitted.
+
+Final posture: `HOLD=TRUE`; `production_ready_items=0`; G1–G12 `NOT PASSED`;
+`STABLE_V1_0_0=NOT DECLARED`; `PRODUCTION_READY=NOT DECLARED`. No gate,
+certification, deployment, production DB operation, external integration, or
+approval was awarded.

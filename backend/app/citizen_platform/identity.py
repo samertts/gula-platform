@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
+import json
 import logging
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from app._compat import UTC
@@ -27,6 +30,9 @@ class IdentityDocument:
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
+_QR_PURPOSE = "emergency_qr_v1"
+
+
 @dataclass
 class EmergencyQR:
     qr_id: str = ""
@@ -35,6 +41,7 @@ class EmergencyQR:
     created_at: str = ""
     expires_at: str = ""
     active: bool = True
+    purpose: str = _QR_PURPOSE
 
 
 @dataclass
@@ -87,41 +94,125 @@ class HealthIdentityService:
 
 
 class EmergencyQRService:
-    def __init__(self, hmac_key: str, qr_expiry_hours: int = 24) -> None:
+    def __init__(
+        self,
+        hmac_key: str,
+        qr_expiry_hours: int = 24,
+        consumption_store: Any = None,
+        clock: Any = None,
+    ) -> None:
+        if not isinstance(qr_expiry_hours, int) or qr_expiry_hours <= 0:
+            raise ValueError("qr_expiry_hours must be a positive integer")
         self._hmac_key = hmac_key
         self._qr_expiry_hours = qr_expiry_hours
+        self._consumption_store = consumption_store
+        self._clock = clock or (lambda: datetime.now(UTC))
         self._qrs: dict[str, EmergencyQR] = {}
+
+    def _now(self) -> datetime:
+        now = self._clock()
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=UTC)
+        return now
+
+    def _store(self) -> Any:
+        if self._consumption_store is None:
+            # Canonical fail-closed store; injected in tests for determinism.
+            from app.security.redis_client import security_store
+
+            self._consumption_store = security_store("emergency QR consumption")
+        return self._consumption_store
+
+    @staticmethod
+    def _binding_payload(
+        qr_id: str, citizen_id: str, created_at: str, expires_at: str,
+    ) -> str:
+        # The signed payload binds purpose, QR id, citizen and both timestamps.
+        # A token issued for one citizen can never be replayed for another.
+        return json.dumps(
+            {
+                "purpose": _QR_PURPOSE,
+                "qr_id": qr_id,
+                "citizen_id": citizen_id,
+                "created_at": created_at,
+                "expires_at": expires_at,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        )
 
     def generate_qr(self, citizen_id: str) -> EmergencyQR:
         qr_id = str(uuid.uuid4())
-        raw = f"{citizen_id}:{qr_id}:{datetime.now(UTC).isoformat()}"
+        created = self._now()
+        # timedelta is mandatory: replace(hour=hour + 24) always raises and
+        # silently broke every issuance as hour approached/exceeded midnight.
+        expires = created + timedelta(hours=self._qr_expiry_hours)
+        created_at = created.isoformat()
+        expires_at = expires.isoformat()
+        raw = self._binding_payload(qr_id, citizen_id, created_at, expires_at)
         token = hmac_sign(raw, self._hmac_key)
-        created = datetime.now(UTC)
-        expires = created.replace(hour=created.hour + self._qr_expiry_hours)
         qr = EmergencyQR(
             qr_id=qr_id,
             citizen_id=citizen_id,
             token=token,
-            created_at=created.isoformat(),
-            expires_at=expires.isoformat(),
+            created_at=created_at,
+            expires_at=expires_at,
         )
         self._qrs[qr_id] = qr
         return qr
 
-    def verify_qr_token(self, qr_id: str, token: str) -> dict[str, Any]:
-        qr = self._qrs.get(qr_id)
-        if not qr:
-            return {"valid": False, "reason": "qr_not_found"}
-        if not qr.active:
-            return {"valid": False, "reason": "qr_deactivated"}
-        now = datetime.now(UTC)
-        if qr.expires_at and now.isoformat() > qr.expires_at:
-            return {"valid": False, "reason": "qr_expired"}
-        data = token.rsplit(".", 1)[0] if "." in token else token
-        sig = token.rsplit(".", 1)[1] if "." in token else ""
-        if not hmac_verify(data, sig, self._hmac_key):
-            return {"valid": False, "reason": "signature_mismatch"}
-        return {"valid": True, "citizen_id": qr.citizen_id}
+    def verify_qr_token(
+        self,
+        qr_id: str,
+        token: str,
+        *,
+        expected_citizen_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Verify an emergency QR and consume it exactly once (fail closed)."""
+        try:
+            qr = self._qrs.get(qr_id)
+            if not qr:
+                return {"valid": False, "reason": "qr_not_found"}
+            if expected_citizen_id is not None and not hmac.compare_digest(
+                qr.citizen_id, expected_citizen_id,
+            ):
+                return {"valid": False, "reason": "citizen_mismatch"}
+            if not isinstance(token, str) or "." not in token:
+                return {"valid": False, "reason": "signature_mismatch"}
+            data, sig = token.rsplit(".", 1)
+            if qr.purpose != _QR_PURPOSE:
+                return {"valid": False, "reason": "purpose_mismatch"}
+            expected_data = self._binding_payload(
+                qr.qr_id, qr.citizen_id, qr.created_at, qr.expires_at,
+            )
+            if not hmac.compare_digest(data, expected_data):
+                return {"valid": False, "reason": "binding_mismatch"}
+            if not hmac_verify(data, sig, self._hmac_key):
+                return {"valid": False, "reason": "signature_mismatch"}
+
+            key = "emergency-qr:consumed:" + hashlib.sha256(qr_id.encode()).hexdigest()
+            if not qr.active:
+                # A previously consumed QR is a replay, not a generic deactivation.
+                if self._store().get(key) == "1":
+                    return {"valid": False, "reason": "qr_replay"}
+                return {"valid": False, "reason": "qr_deactivated"}
+
+            expires_at = datetime.fromisoformat(qr.expires_at)
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=UTC)
+            if self._now() >= expires_at:
+                return {"valid": False, "reason": "qr_expired"}
+
+            ttl = max(1, int((expires_at - self._now()).total_seconds()))
+            if not self._store().set_if_absent(key, "1", ex=ttl):
+                return {"valid": False, "reason": "qr_replay"}
+            # Consumption is authoritative and is reachable from this exact
+            # verification path; deactivation alone is no longer sufficient.
+            qr.active = False
+            return {"valid": True, "citizen_id": qr.citizen_id}
+        except Exception:
+            logger.warning("Emergency QR verification failed closed")
+            return {"valid": False, "reason": "invalid"}
 
     def deactivate_qr(self, qr_id: str) -> bool:
         qr = self._qrs.get(qr_id)
