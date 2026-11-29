@@ -3,15 +3,20 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.identity.api.access import require_niam_control_plane_authority
+from app.identity.api.workspaces import NiamActor
 from app.identity.lifecycle.services import (
     CitizenService,
     EnterpriseRegistrationService,
     GovernmentHRService,
     GuardianService,
+    OtpError,
     WorkforceService,
 )
 
@@ -343,34 +348,64 @@ async def retire_government_employee(
 #  Citizen Lifecycle
 # ──────────────────────────────────────────────
 
+class OtpVerifyRequest(BaseModel):
+    challenge_id: str = Field(min_length=1)
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
 @router.post("/citizen/register")
 async def register_citizen(
     person_id: str,
     citizen_id: str | None = None,
     db: AsyncSession = Depends(get_db),
 ):
-    svc = CitizenService(db)
-    citizen = await svc.register_citizen(person_id, citizen_id=citizen_id)
+    svc = CitizenService()
+    citizen = await svc.register_citizen(db, person_id, citizen_id=citizen_id)
     return {"citizen_id": citizen.citizen_id}
 
 
 @router.post("/citizen/{citizen_id}/send-otp")
 async def send_citizen_otp(
     citizen_id: str,
-    db: AsyncSession = Depends(get_db),
+    actor: NiamActor = Depends(require_niam_control_plane_authority),
+    db: Session = Depends(get_db),
 ):
-    svc = CitizenService(db)
-    citizen = await svc.send_otp(citizen_id)
-    return {"citizen_id": citizen.citizen_id, "status": citizen.status}
+    svc = CitizenService()
+    try:
+        result = await svc.send_otp(
+            db,
+            citizen_id,
+            actor_id=actor.account.uuid,
+            tenant_id=str(actor.account.id),
+        )
+    except OtpError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {
+        "citizen_id": result.citizen.citizen_id,
+        "status": result.citizen.status,
+        "challenge_id": result.challenge_id,
+    }
 
 
 @router.post("/citizen/{citizen_id}/verify-otp")
 async def verify_citizen_otp(
     citizen_id: str,
-    db: AsyncSession = Depends(get_db),
+    request: OtpVerifyRequest,
+    actor: NiamActor = Depends(require_niam_control_plane_authority),
+    db: Session = Depends(get_db),
 ):
-    svc = CitizenService(db)
-    citizen = await svc.verify_otp(citizen_id)
+    svc = CitizenService()
+    try:
+        citizen = await svc.verify_otp(
+            db,
+            citizen_id,
+            code=request.code,
+            challenge_id=request.challenge_id,
+            actor_id=actor.account.uuid,
+            tenant_id=str(actor.account.id),
+        )
+    except OtpError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"citizen_id": citizen.citizen_id, "status": citizen.status}
 
 
@@ -380,8 +415,8 @@ async def verify_citizen_identity(
     verified_by: str,
     db: AsyncSession = Depends(get_db),
 ):
-    svc = CitizenService(db)
-    citizen = await svc.verify_identity(citizen_id, verified_by)
+    svc = CitizenService()
+    citizen = await svc.verify_identity(db, citizen_id, verified_by)
     return {"citizen_id": citizen.citizen_id, "status": citizen.status}
 
 
@@ -391,8 +426,8 @@ async def issue_health_id(
     health_id: str,
     db: AsyncSession = Depends(get_db),
 ):
-    svc = CitizenService(db)
-    citizen = await svc.issue_health_id(citizen_id, health_id)
+    svc = CitizenService()
+    citizen = await svc.issue_health_id(db, citizen_id, health_id)
     return {"citizen_id": citizen.citizen_id, "health_id": citizen.health_id}
 
 
@@ -403,8 +438,9 @@ async def link_citizen_guardian(
     relationship: str,
     db: AsyncSession = Depends(get_db),
 ):
-    svc = CitizenService(db)
+    svc = CitizenService()
     guardian = await svc.link_guardian(
+        db,
         citizen_id=citizen_id,
         guardian_person_id=guardian_person_id,
         relationship=relationship,
@@ -419,8 +455,9 @@ async def link_citizen_family(
     relationship: str,
     db: AsyncSession = Depends(get_db),
 ):
-    svc = CitizenService(db)
+    svc = CitizenService()
     link = await svc.link_family_member(
+        db,
         citizen_id=citizen_id,
         relative_id=relative_id,
         relationship=relationship,
@@ -436,8 +473,9 @@ async def record_citizen_consent(
     scope: dict[str, Any] | None = None,
     db: AsyncSession = Depends(get_db),
 ):
-    svc = CitizenService(db)
+    svc = CitizenService()
     consent = await svc.record_consent(
+        db,
         citizen_id=citizen_id,
         consent_type=consent_type,
         granted_to=granted_to,
@@ -452,8 +490,8 @@ async def deactivate_citizen(
     reason: str,
     db: AsyncSession = Depends(get_db),
 ):
-    svc = CitizenService(db)
-    citizen = await svc.deactivate(citizen_id, reason)
+    svc = CitizenService()
+    citizen = await svc.deactivate(db, citizen_id, reason)
     return {"citizen_id": citizen.citizen_id, "status": citizen.status}
 
 
@@ -464,8 +502,8 @@ async def record_citizen_death(
     death_certificate_id: str,
     db: AsyncSession = Depends(get_db),
 ):
-    svc = CitizenService(db)
-    citizen = await svc.record_death(citizen_id, death_date, death_certificate_id)
+    svc = CitizenService()
+    citizen = await svc.record_death(db, citizen_id, death_date, death_certificate_id)
     return {"citizen_id": citizen.citizen_id, "status": citizen.status}
 
 
@@ -474,8 +512,8 @@ async def get_citizen_status(
     person_id: str,
     db: AsyncSession = Depends(get_db),
 ):
-    svc = CitizenService(db)
-    status = await svc.get_citizen_status(person_id)
+    svc = CitizenService()
+    status = await svc.get_citizen_status(db, person_id)
     return {"status": status}
 
 # ──────────────────────────────────────────────

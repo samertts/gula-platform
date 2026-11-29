@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import logging
 import uuid
 from dataclasses import dataclass, field
@@ -10,8 +11,40 @@ from enum import Enum
 from typing import Any
 
 from app._compat import UTC
+from app.core.privacy import PIIMasker
+from app.health_core.audit_anchor.chain import redact as redact_audit_payload
 
 logger = logging.getLogger("gula.identity.governance")
+
+# Governance events are observable in logs, but names and document numbers are
+# not log data. Redaction is key-based, so every sensitive key is declared.
+_IDENTITY_LOG_SENSITIVE_KEYS = (
+    "full_name",
+    "health_number",
+    "national_id",
+    "parent_national_id",
+    "passport",
+    "visa",
+    "residency",
+    "birth_certificate",
+    "document_number",
+    "phone",
+    "email",
+    "address",
+)
+
+
+def _safe_log_event(action: str, record: IdentityRecord, **identifiers: Any) -> str:
+    """Build a structured, canonical-redacted log event (no PHI or identifiers)."""
+    payload = {
+        "event": action,
+        "identity_type": record.identity_type,
+        "record_id": PIIMasker.mask_string(record.id),
+        "health_number": record.health_number,
+        **identifiers,
+    }
+    safe = redact_audit_payload(payload, extra_sensitive_keys=_IDENTITY_LOG_SENSITIVE_KEYS)
+    return json.dumps(safe, sort_keys=True, separators=(",", ":"))
 
 
 class IdentityDocumentType(Enum):
@@ -160,7 +193,7 @@ class IdentityGovernanceService:
         self._records[record.id] = record
         self._health_index[health_number] = record.id
         self._nid_index[nid_hash] = record.id
-        logger.info("Citizen registered: %s (HN: %s)", full_name, health_number)
+        logger.info("%s", _safe_log_event("citizen_registered", record, full_name=full_name))
         return record
 
     def register_newborn(
@@ -195,7 +228,7 @@ class IdentityGovernanceService:
 
         self._records[record.id] = record
         self._health_index[health_number] = record.id
-        logger.info("Newborn registered: %s (HN: %s)", full_name, health_number)
+        logger.info("%s", _safe_log_event("newborn_registered", record, full_name=full_name))
         return record
 
     def register_foreigner(
@@ -233,14 +266,20 @@ class IdentityGovernanceService:
             )
         record.add_history_entry({
             "action": "foreigner_registered",
-            "passport": passport_number,
+            "passport": self._hash_national_id(passport_number),
             "country": country_of_origin,
             "description": "Foreigner registered with passport",
         })
 
         self._records[record.id] = record
         self._health_index[health_number] = record.id
-        logger.info("Foreigner registered: %s (%s)", full_name, country_of_origin)
+        logger.info(
+            "%s",
+            _safe_log_event(
+                "foreigner_registered", record, full_name=full_name,
+                passport=passport_number, country=country_of_origin,
+            ),
+        )
         return record
 
     def register_resident(
@@ -268,13 +307,19 @@ class IdentityGovernanceService:
         )
         record.add_history_entry({
             "action": "resident_registered",
-            "residency": residency_number,
+            "residency": self._hash_national_id(residency_number),
             "description": "Resident registered with residency document",
         })
 
         self._records[record.id] = record
         self._health_index[health_number] = record.id
-        logger.info("Resident registered: %s", full_name)
+        logger.info(
+            "%s",
+            _safe_log_event(
+                "resident_registered", record, full_name=full_name,
+                residency=residency_number,
+            ),
+        )
         return record
 
     def register_visitor(
@@ -309,14 +354,20 @@ class IdentityGovernanceService:
         )
         record.add_history_entry({
             "action": "visitor_registered",
-            "passport": passport_number,
-            "visa": visa_number,
+            "passport": self._hash_national_id(passport_number),
+            "visa": self._hash_national_id(visa_number),
             "description": "Visitor registered with passport and visa",
         })
 
         self._records[record.id] = record
         self._health_index[health_number] = record.id
-        logger.info("Visitor registered: %s", full_name)
+        logger.info(
+            "%s",
+            _safe_log_event(
+                "visitor_registered", record, full_name=full_name,
+                passport=passport_number, visa=visa_number,
+            ),
+        )
         return record
 
     def register_unknown_patient(
@@ -341,7 +392,7 @@ class IdentityGovernanceService:
 
         self._records[record.id] = record
         self._health_index[health_number] = record.id
-        logger.info("Unknown patient registered: %s", health_number)
+        logger.info("%s", _safe_log_event("unknown_patient_registered", record))
         return record
 
     def link_birth_certificate(
@@ -358,7 +409,7 @@ class IdentityGovernanceService:
         )
         record.add_history_entry({
             "action": "birth_certificate_linked",
-            "birth_certificate": birth_certificate_number,
+            "birth_certificate": self._hash_national_id(birth_certificate_number),
         })
         return record
 
@@ -375,7 +426,7 @@ class IdentityGovernanceService:
         )
         record.add_history_entry({
             "action": "passport_linked",
-            "passport": passport_number,
+            "passport": self._hash_national_id(passport_number),
         })
         return record
 
@@ -392,7 +443,7 @@ class IdentityGovernanceService:
         )
         record.add_history_entry({
             "action": "visa_linked",
-            "visa": visa_number,
+            "visa": self._hash_national_id(visa_number),
         })
         return record
 

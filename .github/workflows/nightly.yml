@@ -13,7 +13,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 env:
   NODE_VERSION: '24'
@@ -59,7 +58,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:17-alpine@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: test_password
@@ -72,7 +71,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       redis:
-        image: redis:7-alpine
+        image: redis:7-alpine@sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2
         ports:
           - 6379:6379
         options: >-
@@ -88,6 +87,18 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Verify non-production placeholders
+        env:
+          ENV: test
+          RUNTIME_MODE: test
+          TEST_SECRET_KEY: ${{ format('nightly-test-{0}-{1}', github.run_id, github.run_attempt) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$ENV" in test|development) ;; *) echo "FAIL: ENV=$ENV is not an approved nightly test environment"; exit 1 ;; esac
+          case "$RUNTIME_MODE" in test) ;; *) echo "FAIL: RUNTIME_MODE=$RUNTIME_MODE is not an approved integration-test mode"; exit 1 ;; esac
+          [[ "$TEST_SECRET_KEY" == nightly-test-* ]] || { echo "FAIL: integration test secret key is not a run-scoped nightly placeholder"; exit 1; }
 
       - name: Install dependencies
         run: |
@@ -125,11 +136,10 @@ jobs:
     name: Chaos Tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    continue-on-error: true
 
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:17-alpine@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: test_password
@@ -137,7 +147,7 @@ jobs:
         ports:
           - 5432:5432
       redis:
-        image: redis:7-alpine
+        image: redis:7-alpine@sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2
         ports:
           - 6379:6379
 
@@ -148,6 +158,18 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Verify non-production placeholders
+        env:
+          ENV: test
+          RUNTIME_MODE: test
+          TEST_SECRET_KEY: ${{ format('chaos-test-{0}-{1}', github.run_id, github.run_attempt) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$ENV" in test|development) ;; *) echo "FAIL: ENV=$ENV is not an approved nightly test environment"; exit 1 ;; esac
+          case "$RUNTIME_MODE" in test) ;; *) echo "FAIL: RUNTIME_MODE=$RUNTIME_MODE is not an approved chaos mode"; exit 1 ;; esac
+          [[ "$TEST_SECRET_KEY" == chaos-test-* ]] || { echo "FAIL: chaos test secret key is not a run-scoped nightly placeholder"; exit 1; }
 
       - name: Install dependencies
         run: |
@@ -165,15 +187,22 @@ jobs:
           RUNTIME_MODE: test
           FEATURE_BACKGROUND_TASKS: "false"
         run: |
+          set -euo pipefail
           cd backend
-          make chaos 2>&1 | tee chaos-results.log
+          python -m pytest \
+            tests/test_chaos_survival.py \
+            tests/kernel_hardening/test_chaos_engineering.py \
+            tests/test_disaster_recovery.py \
+            -v --tb=long -ra --junitxml=chaos-results.xml 2>&1 | tee chaos-results.log
 
       - name: Upload chaos results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: chaos-test-results
-          path: backend/chaos-results.log
+          path: |
+            backend/chaos-results.log
+            backend/chaos-results.xml
           retention-days: 14
 
   performance-benchmarks:
@@ -183,7 +212,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:17-alpine@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: test_password
@@ -191,7 +220,7 @@ jobs:
         ports:
           - 5432:5432
       redis:
-        image: redis:7-alpine
+        image: redis:7-alpine@sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2
         ports:
           - 6379:6379
 
@@ -202,6 +231,18 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Verify non-production placeholders
+        env:
+          ENV: development
+          RUNTIME_MODE: api
+          TEST_SECRET_KEY: ${{ format('bench-test-{0}-{1}', github.run_id, github.run_attempt) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$ENV" in test|development) ;; *) echo "FAIL: ENV=$ENV is not an approved nightly benchmark environment"; exit 1 ;; esac
+          case "$RUNTIME_MODE" in test|api) ;; *) echo "FAIL: RUNTIME_MODE=$RUNTIME_MODE is not an approved benchmark mode"; exit 1 ;; esac
+          [[ "$TEST_SECRET_KEY" == bench-test-* ]] || { echo "FAIL: benchmark secret key is not a run-scoped nightly placeholder"; exit 1; }
 
       - name: Install dependencies
         run: |
@@ -228,7 +269,7 @@ jobs:
 
       - name: Run Locust benchmark
         run: |
-          locust -f tests/performance/locustfile.py \
+          locust -f tests/load/locustfile.py \
             --host http://127.0.0.1:8000 \
             --headless \
             --users 50 \
@@ -257,34 +298,92 @@ jobs:
               'p99_response_time_ms': 1000,
               'error_rate_pct': 1.0,
           }
+          failures = []
+          stats_path = 'benchmark-results_stats.csv'
+          required_columns = {'Request Count', 'Failure Count', '95%', '99%'}
+          rows = []
+          fieldnames = []
+
+          def number(value):
+              if value in (None, '', 'N/A'):
+                  return None
+              try:
+                  return float(value)
+              except (TypeError, ValueError):
+                  return None
+
+          def count(value, label):
+              try:
+                  return int(value)
+              except (TypeError, ValueError):
+                  failures.append(f"invalid {label}: {value!r}")
+                  return 0
 
           try:
-              with open('benchmark-results_stats.csv') as f:
+              with open(stats_path, newline='', encoding='utf-8') as f:
                   reader = csv.DictReader(f)
-                  for row in reader:
-                      method = row.get('Method', '')
-                      p95 = float(row.get('95%', 0))
-                      p99 = float(row.get('99%', 0))
-                      if method and (p95 > thresholds['p95_response_time_ms'] or p99 > thresholds['p99_response_time_ms']):
-                          print(f"WARNING: {method} exceeds thresholds: p95={p95}, p99={p99}")
+                  fieldnames = reader.fieldnames or []
+                  rows = list(reader)
+              missing = sorted(required_columns - set(fieldnames))
+              if missing:
+                  failures.append(f"{stats_path} missing required columns: {', '.join(missing)}")
+              if not rows:
+                  failures.append(f"{stats_path} contains no data rows")
+              if 'Type' not in fieldnames and 'Method' not in fieldnames:
+                  failures.append(f"{stats_path} has neither Type nor Method column")
           except FileNotFoundError:
-              print("No benchmark stats file found")
+              failures.append(f"missing {stats_path}: benchmark produced no measurable results")
 
-          try:
-              with open('benchmark-results_stats.csv') as f:
-                  reader = csv.DictReader(f)
-                  total_requests = 0
-                  total_failures = 0
-                  for row in reader:
-                      total_requests += int(row.get('Request Count', 0))
-                      total_failures += int(row.get('Failure Count', 0))
-                  if total_requests > 0:
-                      error_rate = (total_failures / total_requests) * 100
-                      print(f"Total requests: {total_requests}, Failures: {total_failures}, Error rate: {error_rate:.2f}%")
-                      if error_rate > thresholds['error_rate_pct']:
-                          print(f"WARNING: Error rate {error_rate:.2f}% exceeds threshold {thresholds['error_rate_pct']}%")
-          except FileNotFoundError:
-              print("No benchmark stats file found")
+          endpoint_rows = [
+              row for row in rows
+              if row.get('Name') != 'Aggregated'
+              and (row.get('Type') or row.get('Method'))
+          ]
+          aggregate_row = next((row for row in rows if row.get('Name') == 'Aggregated'), None)
+
+          def int_value(value):
+              try:
+                  return int(value)
+              except (TypeError, ValueError):
+                  return None
+
+          def check_latency(label, row, require_latency=False):
+              p95_raw = row.get('95%')
+              p99_raw = row.get('99%')
+              p95 = number(p95_raw)
+              p99 = number(p99_raw)
+              requests = int_value(row.get('Request Count')) or 0
+              if p95 is None or p99 is None:
+                  if require_latency or requests > 0:
+                      failures.append(
+                          f"{label} missing numeric p95/p99: p95={p95_raw!r}, p99={p99_raw!r}"
+                      )
+                  return
+              if p95 > thresholds['p95_response_time_ms']:
+                  failures.append(f"{label} p95={p95:.0f}ms exceeds {thresholds['p95_response_time_ms']}ms")
+              if p99 > thresholds['p99_response_time_ms']:
+                  failures.append(f"{label} p99={p99:.0f}ms exceeds {thresholds['p99_response_time_ms']}ms")
+
+          for row in endpoint_rows:
+              label = f"{(row.get('Type') or row.get('Method'))} {row.get('Name')}"
+              check_latency(label, row)
+          if aggregate_row is not None:
+              check_latency('Aggregated', aggregate_row, require_latency=True)
+
+          total_source = [aggregate_row] if aggregate_row is not None else endpoint_rows
+          total_requests = sum(count(row.get('Request Count'), 'Request Count') for row in total_source)
+          total_failures = sum(count(row.get('Failure Count'), 'Failure Count') for row in total_source)
+          if total_requests > 0:
+              error_rate = (total_failures / total_requests) * 100
+              print(f"Total requests: {total_requests}, Failures: {total_failures}, Error rate: {error_rate:.2f}%")
+              if error_rate > thresholds['error_rate_pct']:
+                  failures.append(f"error rate {error_rate:.2f}% exceeds {thresholds['error_rate_pct']}%")
+          else:
+              failures.append("benchmark recorded zero requests")
+
+          for failure in failures:
+              print(f"FAIL: {failure}")
+          sys.exit(1 if failures else 0)
           PYEOF
 
   container-security:
@@ -297,7 +396,7 @@ jobs:
 
       - name: Build Docker image
         run: |
-          docker build -t gula-backend:nightly ./backend
+          docker build -f backend/Dockerfile -t gula-backend:nightly .
 
       - name: Run Trivy scan
         uses: aquasecurity/trivy-action@b44c78ccb9cc27ad34ca1432d23e745cf7728c34  # v0.30.0 - pinned by digest
@@ -306,7 +405,7 @@ jobs:
           format: table
           severity: CRITICAL,HIGH,MEDIUM
           output: trivy-report.txt
-          exit-code: 0
+          exit-code: 1
 
       - name: Run Grype scan
         uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2
@@ -327,11 +426,17 @@ jobs:
     name: Nightly Report
     needs: [android-nightly, ios-nightly, desktop-nightly, backend-integration, chaos-tests, performance-benchmarks, container-security]
     if: always()
+    permissions:
+      issues: write
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
     steps:
+      - name: Set UTC date for notifications
+        run: echo "DATE_UTC=$(date -u +%Y-%m-%d)" >> "$GITHUB_ENV"
+
       - name: Generate nightly report
+        id: report
         env:
           REPORT_REF_NAME: ${{ github.ref_name }}
           REPORT_SHA: ${{ github.sha }}
@@ -344,11 +449,13 @@ jobs:
           PERFORMANCE_RESULT: ${{ needs.performance-benchmarks.result }}
           CONTAINER_RESULT: ${{ needs.container-security.result }}
         run: |
+          set -euo pipefail
           echo "# Nightly Build Report - $(date -u)" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "**Branch:** \`$REPORT_REF_NAME\`" >> "$GITHUB_STEP_SUMMARY"
           echo "**Commit:** \`$REPORT_SHA\`" >> "$GITHUB_STEP_SUMMARY"
           echo "**Trigger:** $REPORT_EVENT" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Started (UTC):** $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "## Results" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -362,16 +469,41 @@ jobs:
           echo "| Performance Benchmarks | $PERFORMANCE_RESULT |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Container Security | $CONTAINER_RESULT |" >> "$GITHUB_STEP_SUMMARY"
 
+          components=(
+            "Android Nightly:$ANDROID_RESULT"
+            "iOS Nightly:$IOS_RESULT"
+            "Desktop Nightly:$DESKTOP_RESULT"
+            "Backend Integration:$BACKEND_RESULT"
+            "Chaos Tests:$CHAOS_RESULT"
+            "Performance Benchmarks:$PERFORMANCE_RESULT"
+            "Container Security:$CONTAINER_RESULT"
+          )
+          failures=()
+          for entry in "${components[@]}"; do
+            [[ "${entry#*:}" == "success" ]] || failures+=("$entry")
+          done
+          if (( ${#failures[@]} > 0 )); then
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "## Overall outcome: FAILED" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            printf -- '- %s\n' "${failures[@]}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "failed=false" >> "$GITHUB_OUTPUT"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "## Overall outcome: PASSED" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Create issue on failure
-        if: failure()
+        if: steps.report.outputs.failed == 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         with:
           script: |
-            github.rest.issues.create({
+            await github.rest.issues.create({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              title: `🌙 Nightly Build Failed - $(date -u +'%Y-%m-%d')`,
-              body: `## Nightly Build Failure\n\n**Date:** $(date -u)\n` +
+              title: `🌙 Nightly Build Failed - ${{ env.DATE_UTC }}`,
+              body: `## Nightly Build Failure\n\n**Date:** ${{ env.DATE_UTC }}\n` +
                 `**Run:** https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}\n\n` +
                 `### Failed Components\n` +
                 `- Android: ${{ needs.android-nightly.result }}\n` +
@@ -394,7 +526,7 @@ jobs:
               "channel": "#nightly-builds",
               "username": "GULA Nightly Bot",
               "icon_emoji": ":night_with_stars:",
-              "text": "🌙 Nightly Build Report - $(date -u +'%Y-%m-%d')\nAndroid: ${{ needs.android-nightly.result }}\niOS: ${{ needs.ios-nightly.result }}\nDesktop: ${{ needs.desktop-nightly.result }}\nBackend: ${{ needs.backend-integration.result }}\nChaos: ${{ needs.chaos-tests.result }}\nPerf: ${{ needs.performance-benchmarks.result }}\nSecurity: ${{ needs.container-security.result }}"
+              "text": "🌙 Nightly Build Report - ${{ env.DATE_UTC }}\nAndroid: ${{ needs.android-nightly.result }}\niOS: ${{ needs.ios-nightly.result }}\nDesktop: ${{ needs.desktop-nightly.result }}\nBackend: ${{ needs.backend-integration.result }}\nChaos: ${{ needs.chaos-tests.result }}\nPerf: ${{ needs.performance-benchmarks.result }}\nSecurity: ${{ needs.container-security.result }}"
             }
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
@@ -408,7 +540,7 @@ jobs:
           to: ${{ secrets.TELEGRAM_CHAT_ID }}
           token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           message: |
-            🌙 *GULA Nightly Build* — $(date -u +'%Y-%m-%d')
+            🌙 *GULA Nightly Build* — ${{ env.DATE_UTC }}
             Android: ${{ needs.android-nightly.result }}
             iOS: ${{ needs.ios-nightly.result }}
             Desktop: ${{ needs.desktop-nightly.result }}

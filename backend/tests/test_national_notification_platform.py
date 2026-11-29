@@ -463,6 +463,299 @@ class TestTemplates:
         assert body == "Body: Test"
 
     @pytest.mark.asyncio
+    async def test_render_jinja2_escapes_html_channel_body_data(self, svc, repos):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-escape", channel=NotificationChannel.EMAIL,
+            subject_template="Hi {{user}}", body_template="Body: {{msg}}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        subject, body = await svc.render_template(
+            t.id,
+            NotificationChannel.EMAIL,
+            {"user": "<script>alert(1)</script>", "msg": "A & B <img src=x onerror=alert(1)>"},
+        )
+        # Subjects remain plain text; HTML-capable bodies must escape untrusted data.
+        assert subject == "Hi <script>alert(1)</script>"
+        assert body == "Body: A &amp; B &lt;img src=x onerror=alert(1)&gt;"
+        assert "<script>" not in body
+        assert "<img" not in body
+
+    @pytest.mark.asyncio
+    async def test_render_jinja2_escapes_in_app_body_data(self, svc, repos):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-in-app", channel=NotificationChannel.IN_APP,
+            subject_template="Hi {{user}}", body_template="Body: {{msg}}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        _subject, body = await svc.render_template(
+            t.id,
+            NotificationChannel.IN_APP,
+            {"user": "Ali", "msg": "<b>unsafe</b>"},
+        )
+        assert body == "Body: &lt;b&gt;unsafe&lt;/b&gt;"
+
+    @pytest.mark.asyncio
+    async def test_render_jinja2_keeps_plain_text_body_data_literal(self, svc, repos):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-plain", channel=NotificationChannel.SMS,
+            subject_template="Hi {{user}}", body_template="Body: {{msg}}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        subject, body = await svc.render_template(
+            t.id,
+            NotificationChannel.SMS,
+            {"user": "Ali", "msg": "A & B <pending>"},
+        )
+        assert subject == "Hi Ali"
+        assert body == "Body: A & B <pending>"
+
+    # Template source is trusted configuration stored by administrators; template
+    # data is untrusted. The sandbox limits damage if stored source is tampered with.
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("channel", list(NotificationChannel))
+    async def test_render_jinja2_channel_escaping_policy_all_channels(self, svc, repos, channel):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name=f"J-{channel.value}", channel=channel,
+            subject_template="Hi {{user}}", body_template="Body: {{msg}}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        payload = "A & B <pending>"
+        _subject, body = await svc.render_template(t.id, channel, {"user": "Ali", "msg": payload})
+        html_capable = channel in {NotificationChannel.EMAIL, NotificationChannel.IN_APP}
+        assert body == ("Body: A &amp; B &lt;pending&gt;" if html_capable else f"Body: {payload}")
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("channel", list(NotificationChannel))
+    async def test_render_jinja2_safe_filter_all_channels(self, svc, repos, channel):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name=f"J-safe-{channel.value}", channel=channel,
+            subject_template="Hi", body_template="Body: {{ msg|safe }}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        payload = "<script>alert(1)</script> & <pending>"
+        _subject, body = await svc.render_template(t.id, channel, {"msg": payload})
+        html_capable = channel in {NotificationChannel.EMAIL, NotificationChannel.IN_APP}
+        if html_capable:
+            assert body == "Body: &lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;pending&gt;"
+            assert "<script>" not in body
+        else:
+            assert body == f"Body: {payload}"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("channel", "expected"),
+        [
+            (NotificationChannel.EMAIL, "Body: &lt;b&gt;unsafe&lt;/b&gt;"),
+            (NotificationChannel.SMS, "Body: <b>unsafe</b>"),
+        ],
+    )
+    async def test_render_jinja2_markup_data_cannot_bypass_html_escaping(self, svc, repos, channel, expected):
+        from markupsafe import Markup
+
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name=f"J-markup-{channel.value}", channel=channel,
+            subject_template="Hi", body_template="Body: {{ msg }}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        _subject, body = await svc.render_template(t.id, channel, {"msg": Markup("<b>unsafe</b>")})
+        assert body == expected
+
+    @pytest.mark.asyncio
+    async def test_render_jinja2_html_markup_object_data_is_escaped(self, svc, repos):
+        class HtmlishData:
+            def __html__(self):
+                return "<b>unsafe</b>"
+
+            def __str__(self):
+                return "<b>unsafe</b>"
+
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-htmlish", channel=NotificationChannel.EMAIL,
+            subject_template="Hi", body_template="Body: {{ msg }}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        _subject, body = await svc.render_template(
+            t.id, NotificationChannel.EMAIL, {"msg": HtmlishData()},
+        )
+        assert body == "Body: &lt;b&gt;unsafe&lt;/b&gt;"
+
+    @pytest.mark.asyncio
+    async def test_render_jinja2_str_returning_markup_cannot_bypass_escaping(self, svc, repos):
+        from markupsafe import Markup
+
+        class StrReturnsMarkup:
+            def __html__(self):
+                return Markup("<b>html</b>")
+
+            def __str__(self):
+                # str(value) preserves this subclass; the unmark helper must
+                # return an exact str before Jinja autoescaping runs.
+                return Markup("<script>str</script>")
+
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-str-markup", channel=NotificationChannel.EMAIL,
+            subject_template="Hi", body_template="Body: {{ msg }}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        _subject, body = await svc.render_template(
+            t.id, NotificationChannel.EMAIL, {"msg": StrReturnsMarkup()},
+        )
+        assert body == "Body: &lt;script&gt;str&lt;/script&gt;"
+        assert "<script>" not in body
+
+    @pytest.mark.asyncio
+    async def test_render_jinja2_safe_filter_with_str_returning_markup_is_escaped(self, svc, repos):
+        from markupsafe import Markup
+
+        class SafeFilterProbe:
+            def __str__(self):
+                return Markup("<script>safe</script>")
+
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-safe-markup", channel=NotificationChannel.EMAIL,
+            subject_template="Hi", body_template="Body: {{ msg|safe }}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        _subject, body = await svc.render_template(
+            t.id, NotificationChannel.EMAIL, {"msg": SafeFilterProbe()},
+        )
+        assert body == "Body: &lt;script&gt;safe&lt;/script&gt;"
+        assert "<script>" not in body
+
+    @pytest.mark.asyncio
+    async def test_render_jinja2_email_subject_stays_plain_text_through_sandbox(self, svc, repos):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-subject", channel=NotificationChannel.EMAIL,
+            subject_template="Result: {{ subject }} / {{ 2 + 2 }}", body_template="Body: {{ msg }}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        payload = "A & B <pending> {{ 7*7 }} {{ value.__class__ }}"
+        subject, body = await svc.render_template(
+            t.id, NotificationChannel.EMAIL, {"subject": payload, "msg": "ok"},
+        )
+        assert subject == f"Result: {payload} / 4"
+        assert "A &amp; B" not in subject
+        assert "&lt;" not in subject
+        assert body == "Body: ok"
+
+    @pytest.mark.asyncio
+    async def test_render_jinja2_data_expressions_are_not_evaluated(self, svc, repos):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-inert-data", channel=NotificationChannel.SMS,
+            subject_template="S: {{ payload }}",
+            body_template="{{ payload }} | source={{ 7*7 }}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        payload = "{{ 7*7 }}"
+        subject, body = await svc.render_template(t.id, NotificationChannel.SMS, {"payload": payload})
+        assert subject == f"S: {payload}"
+        assert body == f"{payload} | source=49"
+
+    @pytest.mark.asyncio
+    async def test_render_jinja2_sandbox_blocks_dunder_traversal(self, svc, repos):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-ssti", channel=NotificationChannel.SMS,
+            subject_template="Hi", body_template="{{ payload.__class__.__base__ }}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        with pytest.raises(TemplateRenderError) as exc_info:
+            await svc.render_template(t.id, NotificationChannel.SMS, {"payload": "text"})
+        assert "unsafe" in str(exc_info.value)
+
+    @pytest.mark.asyncio
+    async def test_render_jinja2_sandbox_blocks_globals_traversal(self, svc, repos):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-globals", channel=NotificationChannel.SMS,
+            subject_template="Hi", body_template="{{ cycler.__init__.__globals__ }}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        with pytest.raises(TemplateRenderError):
+            await svc.render_template(t.id, NotificationChannel.SMS, {})
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "expression",
+        [
+            "{{ payload.__class__.__mro__[1].__subclasses__() }}",
+            "{{ cycler.__init__.__globals__['os'] }}",
+            "{{ payload.__init__.__globals__ }}",
+        ],
+    )
+    async def test_render_jinja2_sandbox_blocks_ssti_expression_variants(
+        self, svc, repos, expression
+    ):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-ssti-variants", channel=NotificationChannel.EMAIL,
+            subject_template="Hi", body_template=f"Body: {expression}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        with pytest.raises(TemplateRenderError):
+            await svc.render_template(t.id, NotificationChannel.EMAIL, {"payload": "text"})
+
+    @pytest.mark.asyncio
+    async def test_render_jinja2_subject_template_expression_is_sandboxed(self, svc, repos):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-subject-ssti", channel=NotificationChannel.EMAIL,
+            subject_template="Result: {{ payload.__class__.__base__ }}", body_template="ok",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        with pytest.raises(TemplateRenderError):
+            await svc.render_template(t.id, NotificationChannel.EMAIL, {"payload": "text"})
+
+    @pytest.mark.asyncio
+    async def test_render_jinja2_single_step_dunder_does_not_leak_object(self, svc, repos):
+        # SandboxedEnvironment turns a single unsafe attribute lookup into an
+        # empty value rather than exposing the object; chained traversal raises.
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-single-dunder", channel=NotificationChannel.EMAIL,
+            subject_template="Result: {{ payload.__class__ }}",
+            body_template="Body: {{ payload|attr('__class__') }}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        subject, body = await svc.render_template(
+            t.id, NotificationChannel.EMAIL, {"payload": "text"},
+        )
+        assert subject == "Result: "
+        assert body == "Body: "
+        assert "<class" not in subject + body
+
+    @pytest.mark.asyncio
+    async def test_render_jinja2_html_attribute_injection_is_escaped(self, svc, repos):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-attr", channel=NotificationChannel.EMAIL,
+            subject_template="Hi",
+            body_template='<a href="{{ url }}" title="{{ label }}">{{ label }}</a>',
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        url = 'javascript:alert(1)" onload="alert(2)'
+        label = '" onmouseover="alert(3)'
+        _subject, body = await svc.render_template(
+            t.id, NotificationChannel.EMAIL, {"url": url, "label": label},
+        )
+        assert 'href="javascript:alert(1)&#34; onload=&#34;alert(2)"' in body
+        assert 'title="&#34; onmouseover=&#34;alert(3)"' in body
+        assert 'onload="alert(2)' not in body
+        assert 'onmouseover="alert(3)' not in body
+
+    @pytest.mark.asyncio
+    async def test_render_jinja2_nested_markup_data_is_escaped(self, svc, repos):
+        from markupsafe import Markup
+
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-nested-markup", channel=NotificationChannel.IN_APP,
+            subject_template="Hi", body_template="Body: {{ outer.inner[0] }}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        _subject, body = await svc.render_template(
+            t.id,
+            NotificationChannel.IN_APP,
+            {"outer": {"inner": [Markup("<script>alert(1)</script>")]}},
+        )
+        assert body == "Body: &lt;script&gt;alert(1)&lt;/script&gt;"
+        assert "<script>" not in body
+
+    @pytest.mark.asyncio
     async def test_render_mustache(self, svc, repos):
         t = await repos["template"].save(NotificationTemplate(
             id=_ulid(), name="M", channel=NotificationChannel.EMAIL,
@@ -472,6 +765,171 @@ class TestTemplates:
         subject, body = await svc.render_template(t.id, NotificationChannel.EMAIL, {"user": "Ali", "msg": "Test"})
         assert "Hi Ali" in subject
         assert "Body: Test" in body
+
+    @pytest.mark.asyncio
+    async def test_render_mustache_behavior_unchanged(self, svc, repos):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="M-unchanged", channel=NotificationChannel.EMAIL,
+            subject_template="Hi {{user}}", body_template="Body: {{msg}}",
+            template_engine=TemplateEngine.MUSTACHE,
+        ))
+        payload = "A & B <pending> {{ 7*7 }}"
+        subject, body = await svc.render_template(
+            t.id, NotificationChannel.EMAIL, {"user": payload, "msg": payload},
+        )
+        # Chevron keeps its own Mustache escaping; the Jinja policy does not apply.
+        assert subject == "Hi A &amp; B &lt;pending&gt; {{ 7*7 }}"
+        assert body == "Body: A &amp; B &lt;pending&gt; {{ 7*7 }}"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("channel", [NotificationChannel.EMAIL, NotificationChannel.IN_APP])
+    async def test_render_mustache_html_channels_escape_all_interpolation_forms(
+        self, svc, repos, channel
+    ):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name=f"M-html-{channel.value}", channel=channel,
+            subject_template="Hi {{user}}",
+            body_template="Body: {{msg}} | {{{msg}}} | {{& msg}}",
+            template_engine=TemplateEngine.MUSTACHE,
+        ))
+        payload = 'A & B <pending> "quoted"'
+        escaped = "A &amp; B &lt;pending&gt; &quot;quoted&quot;"
+        _subject, body = await svc.render_template(t.id, channel, {"msg": payload})
+        assert body == f"Body: {escaped} | {escaped} | {escaped}"
+        assert "<pending>" not in body
+        assert '"quoted"' not in body
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("channel", [NotificationChannel.EMAIL, NotificationChannel.IN_APP])
+    async def test_render_mustache_html_subject_escapes_raw_interpolation(
+        self, svc, repos, channel
+    ):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name=f"M-subject-{channel.value}", channel=channel,
+            subject_template="S: {{{subject}}} / {{& subject}}", body_template="ok",
+            template_engine=TemplateEngine.MUSTACHE,
+        ))
+        payload = '<script>x</script> & "q"'
+        escaped = "&lt;script&gt;x&lt;/script&gt; &amp; &quot;q&quot;"
+        subject, body = await svc.render_template(t.id, channel, {"subject": payload})
+        assert subject == f"S: {escaped} / {escaped}"
+        assert body == "ok"
+        assert "<script>" not in subject
+
+    @pytest.mark.asyncio
+    async def test_render_mustache_html_channel_escapes_attribute_injection(self, svc, repos):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="M-attr", channel=NotificationChannel.EMAIL,
+            subject_template="Hi",
+            body_template='<a href="{{url}}" title="{{& title}}">{{{label}}}</a>',
+            template_engine=TemplateEngine.MUSTACHE,
+        ))
+        _subject, body = await svc.render_template(
+            t.id,
+            NotificationChannel.EMAIL,
+            {
+                "url": 'x" onerror="alert(1)',
+                "title": "<script>alert(2)</script>",
+                "label": '" onmouseover="alert(3)',
+            },
+        )
+        assert body == (
+            '<a href="x&quot; onerror=&quot;alert(1)" '
+            'title="&lt;script&gt;alert(2)&lt;/script&gt;">'
+            '&quot; onmouseover=&quot;alert(3)</a>'
+        )
+        assert 'onerror="alert(1)' not in body
+        assert 'onmouseover="alert(3)' not in body
+        assert "<script>" not in body
+
+    @pytest.mark.asyncio
+    async def test_render_mustache_html_channel_escapes_nested_data_and_keeps_sections(
+        self, svc, repos
+    ):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="M-nested", channel=NotificationChannel.IN_APP,
+            subject_template="Hi",
+            body_template="{{#show}}{{nested.value}}|{{{nested.value}}}{{/show}}",
+            template_engine=TemplateEngine.MUSTACHE,
+        ))
+        _subject, body = await svc.render_template(
+            t.id,
+            NotificationChannel.IN_APP,
+            {"show": True, "nested": {"value": "<b>&</b>"}},
+        )
+        assert body == "&lt;b&gt;&amp;&lt;/b&gt;|&lt;b&gt;&amp;&lt;/b&gt;"
+
+    @pytest.mark.asyncio
+    async def test_render_mustache_custom_delimiter_plain_tags_double_escape_safely(
+        self, svc, repos
+    ):
+        import html
+
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="M-custom-delims", channel=NotificationChannel.EMAIL,
+            subject_template="Hi",
+            body_template="{{=<% %>=}}Body: <%msg%> | <%{msg}%>",
+            template_engine=TemplateEngine.MUSTACHE,
+        ))
+        payload = '<script>alert(1)</script> & "q"'
+        escaped = html.escape(payload, quote=True)
+        # The plain custom-delimiter tag is escaped twice (display corruption
+        # only); the non-standard raw form is dropped by chevron. Neither form
+        # emits the unescaped payload. This pins the documented residual.
+        double_escaped = html.escape(escaped, quote=True)
+        _subject, body = await svc.render_template(
+            t.id, NotificationChannel.EMAIL, {"msg": payload},
+        )
+        assert body == f"Body: {double_escaped} | "
+        assert payload not in body
+        assert "<script>" not in body
+
+    @pytest.mark.asyncio
+    async def test_render_mustache_partial_plain_tags_double_escape_safely(
+        self, svc, repos, tmp_path, monkeypatch
+    ):
+        import html
+
+        (tmp_path / "part.mustache").write_text("P: {{msg}} | {{{raw}}}", encoding="utf-8")
+        monkeypatch.chdir(tmp_path)
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="M-partial", channel=NotificationChannel.EMAIL,
+            subject_template="Hi", body_template="Before {{>part}} After",
+            template_engine=TemplateEngine.MUSTACHE,
+        ))
+        payload = '<script>alert(1)</script> & "q"'
+        escaped = html.escape(payload, quote=True)
+        # Partials are expanded by chevron after source rewriting, so their
+        # plain tags are escaped twice and raw tags once; both stay inert.
+        double_escaped = html.escape(escaped, quote=True)
+        _subject, body = await svc.render_template(
+            t.id, NotificationChannel.EMAIL, {"msg": payload, "raw": payload},
+        )
+        assert body == f"Before P: {double_escaped} | {escaped} After"
+        assert payload not in body
+        assert "<script>" not in body
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "channel",
+        [c for c in NotificationChannel if c not in (NotificationChannel.EMAIL, NotificationChannel.IN_APP)],
+    )
+    async def test_render_mustache_plain_text_channels_keep_preexisting_semantics(
+        self, svc, repos, channel
+    ):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name=f"M-plain-{channel.value}", channel=channel,
+            subject_template="Hi",
+            body_template="Body: {{msg}} | {{{msg}}} | {{& msg}}",
+            template_engine=TemplateEngine.MUSTACHE,
+        ))
+        payload = 'A & B <pending> "quoted"'
+        escaped = "A &amp; B &lt;pending&gt; &quot;quoted&quot;"
+        subject, body = await svc.render_template(t.id, channel, {"msg": payload})
+        # Only HTML-capable channels changed. Plain-text channels retain
+        # chevron's existing escaped/raw tag semantics and clinical literals.
+        assert subject == "Hi"
+        assert body == f"Body: {escaped} | {payload} | {payload}"
 
     @pytest.mark.asyncio
     async def test_render_nonexistent_template_raises(self, svc):
@@ -707,6 +1165,3 @@ class TestStats:
         await svc.send(channel=NotificationChannel.EMAIL, recipients=["a@b.com"])
         stats = await svc.get_stats()
         assert stats["total"] >= 1
-
-
-

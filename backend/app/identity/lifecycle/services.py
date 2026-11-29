@@ -1,7 +1,14 @@
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Any
+import hashlib
+import hmac
+import json
+import re
+import secrets
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any, Protocol
 
 from sqlalchemy.orm import Session
 
@@ -372,9 +379,139 @@ class GovernmentHRService:
         return appt
 
 
+class ChallengeStore(Protocol):
+    """Minimal surface shared by the canonical security store and test fakes."""
+
+    def set(self, key: str, value: str, ex: int | None = None) -> None: ...
+
+    def get(self, key: str) -> str | None: ...
+
+    def set_if_absent(self, key: str, value: str, ex: int | None = None) -> bool: ...
+
+    def incr(self, key: str) -> int: ...
+
+    def expire(self, key: str, seconds: int) -> None: ...
+
+    def delete(self, key: str) -> None: ...
+
+
+class OtpError(ValueError):
+    """Base class for fail-closed OTP failures."""
+
+
+class OtpChallengeError(OtpError):
+    """Invalid, expired, replayed or rate-limited challenge."""
+
+
+class OtpAuthorizationError(OtpError):
+    """Missing or mismatched actor/tenant scope."""
+
+
+@dataclass(frozen=True)
+class CitizenOtpChallenge:
+    challenge_id: str
+    citizen_id: str
+    actor_id: str
+    tenant_id: str
+    code_hash: str
+    salt: str
+    expires_at: str
+    purpose: str
+
+
+@dataclass(frozen=True)
+class OtpSendResult:
+    citizen: CitizenLifecycle
+    challenge_id: str
+
+
+_OTP_PURPOSE = "citizen_lifecycle_otp"
+_OTP_CODE_LENGTH = 6
+_OTP_TTL_SECONDS = 300
+_OTP_MAX_ATTEMPTS = 5
+_OTP_SEND_LIMIT = 3
+_OTP_SEND_WINDOW_SECONDS = 900
+_OTP_CODE_RE = re.compile(r"^\d{6}$")
+
+
+def _otp_namespace(*parts: str) -> str:
+    # Hashing the tuple avoids delimiter injection through identifiers.
+    raw = json.dumps(parts, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(raw.encode("ascii")).hexdigest()
+
+
+def _otp_key(citizen_id: str, actor_id: str, tenant_id: str) -> str:
+    return "otp:lifecycle:" + _otp_namespace(tenant_id, actor_id, citizen_id)
+
+
+def _otp_code_hash(salt: str, code: str) -> str:
+    return hashlib.sha256(f"{salt}:{code}".encode("ascii")).hexdigest()
+
+
+def _require_otp_scope(actor_id: str | None, tenant_id: str | None) -> tuple[str, str]:
+    if not isinstance(actor_id, str) or not actor_id:
+        raise OtpAuthorizationError("OTP requires an authenticated actor scope")
+    if not isinstance(tenant_id, str) or not tenant_id:
+        raise OtpAuthorizationError("OTP requires a tenant scope")
+    return actor_id, tenant_id
+
+
 class CitizenService:
 
-    def register_citizen(self, db: Session, person_id: str, citizen_id: str | None = None) -> CitizenLifecycle:
+    def __init__(
+        self,
+        challenge_store: ChallengeStore | None = None,
+        *,
+        clock: Any = None,
+        otp_ttl_seconds: int = _OTP_TTL_SECONDS,
+        max_otp_attempts: int = _OTP_MAX_ATTEMPTS,
+        otp_send_limit: int = _OTP_SEND_LIMIT,
+    ) -> None:
+        self._challenge_store = challenge_store
+        self._clock = clock or (lambda: datetime.now(UTC))
+        self._otp_ttl_seconds = otp_ttl_seconds
+        self._max_otp_attempts = max_otp_attempts
+        self._otp_send_limit = otp_send_limit
+
+    def _store(self) -> ChallengeStore:
+        if self._challenge_store is None:
+            # Canonical, fail-closed security state. Import is lazy so unit
+            # tests can inject a deterministic store without touching Redis.
+            from app.security.redis_client import security_store
+
+            self._challenge_store = security_store("citizen lifecycle OTP")
+        return self._challenge_store
+
+    def _audit_otp(
+        self,
+        db: Session,
+        citizen: CitizenLifecycle,
+        *,
+        actor_id: str,
+        tenant_id: str,
+        challenge_id: str,
+        outcome: str,
+        reason: str = "",
+    ) -> None:
+        from app.services.audit_service import log_action
+
+        log_action(
+            db,
+            action="niam.citizen.otp",
+            resource_type="niam_citizen_otp",
+            resource_id=getattr(citizen, "id", None),
+            user_role="niam_control_plane",
+            details={
+                "outcome": outcome,
+                "reason": reason,
+                "actor_id": actor_id,
+                "tenant_id": tenant_id,
+                "challenge_id": challenge_id,
+                "citizen_id": citizen.citizen_id,
+            },
+        )
+
+    async def register_citizen(self, db: Session, person_id: str, citizen_id: str | None = None) -> CitizenLifecycle:
         cid = citizen_id or person_id
         citizen = CitizenLifecycle(
             uuid=cid,
@@ -388,21 +525,162 @@ class CitizenService:
         db.flush()
         return citizen
 
-    def send_otp(self, db: Session, citizen_id: str) -> CitizenLifecycle:
+    async def send_otp(
+        self,
+        db: Session,
+        citizen_id: str,
+        *,
+        actor_id: str | None = None,
+        tenant_id: str | None = None,
+    ) -> OtpSendResult:
+        """Issue a single-use, actor/tenant-bound OTP challenge.
+
+        The code itself is never logged, stored in the lifecycle row, or
+        returned to the caller. Only its salted digest lives in the canonical
+        challenge store, which is shared across workers.
+        """
+        actor_id, tenant_id = _require_otp_scope(actor_id, tenant_id)
         citizen = self._get_citizen(db, citizen_id)
-        citizen.otp_sent_at = datetime.now(UTC)
+        if not citizen.is_active or citizen.status in {"deactivated", "deceased"}:
+            raise OtpAuthorizationError("OTP cannot be issued for an inactive citizen")
+
+        store = self._store()
+        key = _otp_key(citizen_id, actor_id, tenant_id)
+        send_key = f"{key}:send_count"
+        sends = store.incr(send_key)
+        store.expire(send_key, _OTP_SEND_WINDOW_SECONDS)
+        if sends > self._otp_send_limit:
+            self._audit_otp(
+                db, citizen, actor_id=actor_id, tenant_id=tenant_id,
+                challenge_id="", outcome="denied", reason="send_rate_limit",
+            )
+            raise OtpChallengeError("OTP send rate limit exceeded")
+
+        now = self._clock()
+        code = f"{secrets.randbelow(10 ** _OTP_CODE_LENGTH):0{_OTP_CODE_LENGTH}d}"
+        salt = secrets.token_hex(16)
+        challenge = CitizenOtpChallenge(
+            challenge_id=str(uuid.uuid4()),
+            citizen_id=citizen_id,
+            actor_id=actor_id,
+            tenant_id=tenant_id,
+            code_hash=_otp_code_hash(salt, code),
+            salt=salt,
+            expires_at=(now + timedelta(seconds=self._otp_ttl_seconds)).isoformat(),
+            purpose=_OTP_PURPOSE,
+        )
+        store.set(key, json.dumps(challenge.__dict__, sort_keys=True), ex=self._otp_ttl_seconds)
+        # A new ceremony invalidates any prior claim for this scope.
+        store.delete(f"{key}:consumed")
+        store.delete(f"{key}:attempts")
+
+        citizen.otp_sent_at = now
         citizen.status = "otp_sent"
         db.flush()
-        return citizen
+        self._audit_otp(
+            db, citizen, actor_id=actor_id, tenant_id=tenant_id,
+            challenge_id=challenge.challenge_id, outcome="sent",
+        )
+        return OtpSendResult(citizen=citizen, challenge_id=challenge.challenge_id)
 
-    def verify_otp(self, db: Session, citizen_id: str) -> CitizenLifecycle:
+    async def verify_otp(
+        self,
+        db: Session,
+        citizen_id: str,
+        *,
+        code: str,
+        challenge_id: str,
+        actor_id: str | None = None,
+        tenant_id: str | None = None,
+    ) -> CitizenLifecycle:
+        """Verify possession of a server-issued OTP, consuming it exactly once."""
+        actor_id, tenant_id = _require_otp_scope(actor_id, tenant_id)
+        if not isinstance(code, str) or not _OTP_CODE_RE.fullmatch(code):
+            raise OtpChallengeError("Invalid OTP code format")
+        if not isinstance(challenge_id, str) or not challenge_id:
+            raise OtpChallengeError("Invalid OTP challenge identifier")
+
         citizen = self._get_citizen(db, citizen_id)
-        citizen.otp_verified_at = datetime.now(UTC)
+        if not citizen.is_active or citizen.status in {"deactivated", "deceased"}:
+            raise OtpAuthorizationError("OTP cannot be verified for an inactive citizen")
+
+        store = self._store()
+        key = _otp_key(citizen_id, actor_id, tenant_id)
+        # A consumed challenge is replay even though its live key was deleted.
+        if store.get(f"{key}:consumed") == "1":
+            raise OtpChallengeError("OTP challenge has already been used")
+        raw = store.get(key)
+        if not raw:
+            raise OtpChallengeError("OTP challenge is missing or expired")
+        try:
+            data = json.loads(raw)
+            challenge = CitizenOtpChallenge(**data)
+        except (TypeError, ValueError):
+            store.delete(key)
+            raise OtpChallengeError("OTP challenge is malformed") from None
+
+        now = self._clock()
+        if challenge.purpose != _OTP_PURPOSE:
+            raise OtpChallengeError("OTP challenge purpose mismatch")
+        if not hmac.compare_digest(challenge.citizen_id, citizen_id):
+            raise OtpChallengeError("OTP challenge citizen mismatch")
+        if not hmac.compare_digest(challenge.actor_id, actor_id):
+            raise OtpAuthorizationError("OTP challenge actor mismatch")
+        if not hmac.compare_digest(challenge.tenant_id, tenant_id):
+            raise OtpAuthorizationError("OTP challenge tenant mismatch")
+        if not hmac.compare_digest(challenge.challenge_id, challenge_id):
+            raise OtpChallengeError("OTP challenge identifier mismatch")
+        try:
+            expires_at = datetime.fromisoformat(challenge.expires_at)
+        except ValueError:
+            store.delete(key)
+            raise OtpChallengeError("OTP challenge expiry is malformed") from None
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+        if now >= expires_at:
+            store.delete(key)
+            raise OtpChallengeError("OTP challenge expired")
+
+        attempts_key = f"{key}:attempts"
+        attempts = store.incr(attempts_key)
+        store.expire(attempts_key, self._otp_ttl_seconds)
+        if attempts > self._max_otp_attempts:
+            store.delete(key)
+            self._audit_otp(
+                db, citizen, actor_id=actor_id, tenant_id=tenant_id,
+                challenge_id=challenge_id, outcome="denied", reason="attempt_limit",
+            )
+            raise OtpChallengeError("OTP attempt limit exceeded")
+
+        computed = _otp_code_hash(challenge.salt, code)
+        if not hmac.compare_digest(computed, challenge.code_hash):
+            self._audit_otp(
+                db, citizen, actor_id=actor_id, tenant_id=tenant_id,
+                challenge_id=challenge_id, outcome="denied", reason="invalid_code",
+            )
+            raise OtpChallengeError("Invalid OTP code")
+
+        if not store.set_if_absent(
+            f"{key}:consumed", "1", ex=self._otp_ttl_seconds,
+        ):
+            self._audit_otp(
+                db, citizen, actor_id=actor_id, tenant_id=tenant_id,
+                challenge_id=challenge_id, outcome="denied", reason="replay",
+            )
+            raise OtpChallengeError("OTP challenge has already been used")
+
+        store.delete(key)
+        store.delete(attempts_key)
+        citizen.otp_verified_at = now
         citizen.status = "otp_verified"
         db.flush()
+        self._audit_otp(
+            db, citizen, actor_id=actor_id, tenant_id=tenant_id,
+            challenge_id=challenge_id, outcome="verified",
+        )
         return citizen
 
-    def verify_identity(self, db: Session, citizen_id: str, verified_by: str) -> CitizenLifecycle:
+    async def verify_identity(self, db: Session, citizen_id: str, verified_by: str) -> CitizenLifecycle:
         citizen = self._get_citizen(db, citizen_id)
         citizen.identity_verified_at = datetime.now(UTC)
         citizen.document_verification = citizen.document_verification or {}
@@ -412,14 +690,14 @@ class CitizenService:
         db.flush()
         return citizen
 
-    def issue_health_id(self, db: Session, citizen_id: str, health_id: str) -> CitizenLifecycle:
+    async def issue_health_id(self, db: Session, citizen_id: str, health_id: str) -> CitizenLifecycle:
         citizen = self._get_citizen(db, citizen_id)
         citizen.health_id = health_id
         citizen.status = "health_id_issued"
         db.flush()
         return citizen
 
-    def link_guardian(
+    async def link_guardian(
         self, db: Session, citizen_id: str,
         guardian_person_id: str, relationship: str,
     ) -> GuardianAccount:
@@ -441,7 +719,7 @@ class CitizenService:
         db.flush()
         return guardian
 
-    def link_family_member(
+    async def link_family_member(
         self, db: Session, citizen_id: str,
         relative_id: str, relationship: str,
     ) -> FamilyLink:
@@ -461,7 +739,7 @@ class CitizenService:
         db.flush()
         return link
 
-    def record_consent(
+    async def record_consent(
         self, db: Session, citizen_id: str,
         consent_type: str, granted_to: str | None = None,
         scope: dict[str, Any] | None = None,
@@ -482,7 +760,7 @@ class CitizenService:
         db.flush()
         return consent
 
-    def deactivate(self, db: Session, citizen_id: str, reason: str) -> CitizenLifecycle:
+    async def deactivate(self, db: Session, citizen_id: str, reason: str) -> CitizenLifecycle:
         citizen = self._get_citizen(db, citizen_id)
         citizen.deactivated_at = datetime.now(UTC)
         citizen.deactivation_reason = reason
@@ -491,7 +769,7 @@ class CitizenService:
         db.flush()
         return citizen
 
-    def record_death(
+    async def record_death(
         self, db: Session, citizen_id: str,
         death_date: datetime, death_certificate_id: str,
     ) -> CitizenLifecycle:
@@ -503,7 +781,7 @@ class CitizenService:
         db.flush()
         return citizen
 
-    def get_citizen_status(self, db: Session, person_id: str) -> CitizenLifecycle | None:
+    async def get_citizen_status(self, db: Session, person_id: str) -> CitizenLifecycle | None:
         return db.query(CitizenLifecycle).filter(
             CitizenLifecycle.person_id == person_id,
         ).order_by(CitizenLifecycle.created_at.desc()).first()

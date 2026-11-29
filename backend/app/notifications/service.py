@@ -1,10 +1,11 @@
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 
 from shared.circuit_breaker import CircuitBreaker, CircuitState
-from shared.notifications.sender import get_sender
-from shared.notifications.template import render_template
+from shared.notifications.sender import NotificationMessage, get_sender
+from shared.notifications.template import content_type_for_channel, render_template
 
 logger = logging.getLogger("gula.notifications")
 
@@ -51,31 +52,44 @@ class NotificationService:
         template_id: str = "",
         template_data: dict[str, Any] | None = None,
         priority: str = "normal",
+        content_type: str | None = None,
     ) -> NotificationResult:
+        rendered_content_type: str | None = None
         if template_id:
             rendered = render_template(template_id, channel, template_data)
             if rendered:
                 subject = rendered.get("subject", subject)
                 body = rendered.get("body", body)
+                rendered_content_type = rendered.get("content_type")
 
+        # Explicit caller choice wins; otherwise the template/channel decides.
+        effective_content_type = content_type or rendered_content_type or content_type_for_channel(channel)
         sender = get_sender()
         if channel == "email":
-            deliver = lambda: sender.send_email(to, subject, body)
+            def deliver() -> bool:
+                return sender.send_email(
+                    to, subject, body, content_type=effective_content_type,
+                )
         elif channel == "sms":
-            deliver = lambda: sender.send_sms(to, body)
+            def deliver() -> bool:
+                return sender.send_sms(to, body)
         elif channel == "whatsapp":
-            deliver = lambda: sender.send_whatsapp(to, body)
+            def deliver() -> bool:
+                return sender.send_whatsapp(to, body)
         elif channel == "push":
-            deliver = lambda: sender.send_push(to, subject, body, template_data)
+            def deliver() -> bool:
+                return sender.send_push(to, subject, body, template_data)
         elif channel == "ntfy":
             ntfy_data = template_data or {}
-            deliver = lambda: sender.send_ntfy(
-                body,
-                title=subject or "GULA alert",
-                topic=to,
-                priority=str(ntfy_data.get("priority", priority)),
-                tags=str(ntfy_data.get("tags", "")),
-            )
+
+            def deliver() -> bool:
+                return sender.send_ntfy(
+                    body,
+                    title=subject or "GULA alert",
+                    topic=to,
+                    priority=str(ntfy_data.get("priority", priority)),
+                    tags=str(ntfy_data.get("tags", "")),
+                )
         else:
             return NotificationResult(
                 success=False,
@@ -95,8 +109,25 @@ class NotificationService:
             error=error,
         )
 
-    def send_email(self, to: str, subject: str, body: str) -> NotificationResult:
-        return self.send("email", to, subject=subject, body=body)
+    def send_from_message(self, message: NotificationMessage) -> NotificationResult:
+        """Propagate an explicit content_type from a structured message."""
+        return self.send(
+            "email",
+            message.to,
+            subject=message.subject,
+            body=message.body,
+            template_id=message.template_id,
+            template_data=message.template_data or None,
+            priority=message.priority,
+            content_type=message.content_type or None,
+        )
+
+    def send_email(
+        self, to: str, subject: str, body: str, content_type: str = "plain",
+    ) -> NotificationResult:
+        return self.send(
+            "email", to, subject=subject, body=body, content_type=content_type,
+        )
 
     def send_sms(self, to: str, body: str) -> NotificationResult:
         return self.send("sms", to, body=body)
@@ -157,6 +188,7 @@ class NotificationService:
             to,
             subject=rendered.get("subject", ""),
             body=rendered.get("body", ""),
+            content_type=rendered.get("content_type"),
         )
 
 
