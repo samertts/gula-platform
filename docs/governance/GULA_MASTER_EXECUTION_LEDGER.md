@@ -237,3 +237,21 @@ Evidence:
 - No GitHub Actions run was executed locally; remote workflow execution remains unverified. `HOLD` unchanged.
 
 Residual open CI items (not claimed fixed): unpinned install tools, disagreement between `requirements-lock.txt` and `uv.lock`, mutable `ubuntu-latest`/service tags, unpinned Pages actions, `safety` replacement needing security approval, production-secret environment checks, deployment approval gates, release artifact existence assertions, and Flutter cache hashing the wrong file.
+
+### 11.6 Deepened SSRF guard and independent review findings
+
+Deepened guard (same two owned files, no new dependency): stdlib resolver/IPv4/IPv6 canonicalization rejects private, loopback, link-local, multicast, reserved, unspecified, CGNAT and non-global answers (including numeric and IPv6-embedded IPv4 tricks); non-loopback targets are limited to HTTPS on ports 80/443; requests connect to the validated IP literal with `Host`/`sni_hostname` preserved to prevent connect-time DNS rebinding; responses are streamed with a 64 KiB cap; 2 s timeouts, one connection and no keep-alive are enforced; redirects remain disabled. Loopback requires explicit opt-in except for the pre-existing literal loopback policy. Evidence: `48 passed, 1 warning in 0.31s, exit 0`; Ruff exit 0; Bandit exit 0. Details and residuals: `docs/security/SECURITY_FIX_EVIDENCE_2026_11_29.md` section 2a.
+
+Independent review of the committed range `2206654d..86d27676` (4 commits, 12 files, +1074/-12) returned these verified facts and open items:
+
+| Review finding | Disposition |
+|---|---|
+| No committed protected governance/clinical/workflow/dependency changes; no committed skip/xfail/filter/test deletion | Independently verified |
+| Invoice temp-file sanitization and exclusive `0600` creation are correct for the stated defect | Independently verified |
+| Hook script statically invokes the configured pre-commit hooks | Independently verified, but uncommitted and not equivalent to the inherited governance hook |
+| `backend/tests/test_parity_fk_core_classification_matrix.py` imports untracked `scripts/parity_audit_core.py` | **OPEN reproducibility defect** — 50/121/122 counts are not reproducible from a clean checkout |
+| Ledger HEAD/upstream/commit-list claims and DB/no-DB wording were stale | Being corrected in this ledger |
+| No adversarial symlink/concurrency test or cleanup policy for invoice temp files | Open residual |
+| Ownership authorization rests on the owner mandate, not a committed ownership record | Disclosed; no gate awarded |
+
+No gate was awarded by the reviewer; `HOLD` remains unchanged.

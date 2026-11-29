@@ -4,7 +4,7 @@
 **Repository:** `gula-integration`, isolated branch `execution/gula-master-security-and-parity-20261129`, baseline HEAD `2206654dc713ea2de8c564a3207dfe05fde23549`
 **Release posture:** `HOLD`; no gate closure, no `PRODUCTION READY`, no certification award.
 
-This report records two source-level engineering-security remediations performed under the owner's 2026-11-29 mandate. All tests are local and synthetic; no network connection, database, deployment, secret, production system, or external integration was used.
+This report records source-level engineering-security remediations performed under the owner's 2026-11-29 mandate. The source-level tests are local and synthetic: no network connection, deployment, secret, production system, or external integration was used. One historical combined regression run used a disposable local PostgreSQL test database; that dependency is recorded explicitly in section 2 and is not part of the source-level remediations.
 
 ## 1. Jinja2 body autoescape
 
@@ -86,7 +86,33 @@ Open residuals recorded by the reviewer and not closed by this change:
 - Full `docs/goc/05_SECURITY_AND_GOVERNANCE.md:70-80` P0-4 control set and F-03 alignment remain incomplete.
 - Some edge tests were added after review; reviewer-identified items such as a fake 302 second-call assertion remain future work.
 
-### Combined regression run
+### 2a. Deepened SSRF guard — root-cause continuation
+
+The residuals above were subsequently remediated in the same two owned files. The public API `validate_health_endpoint(url) -> str` and `HealthAggregator.check_component(name)` are unchanged; no dependency was added.
+
+| Residual | Remediation |
+|---|---|
+| DNS/private-IP resolution and rebinding | Stdlib `getaddrinfo` validation rejects any private, loopback, link-local, multicast, reserved, unspecified, CGNAT or non-global answer. Numeric IPv4 spellings (decimal/hex/octal/shorthand) and IPv4 embedded in IPv6 mapped/6to4/compatible forms are canonicalized and checked. Requests connect to the validated IP literal with the original hostname preserved in `Host` and `sni_hostname`, so no second lookup occurs at connect time. |
+| Arbitrary ports | Non-loopback targets are limited to ports 80/443; credentials, userinfo, fragments and non-HTTP(S) schemes remain rejected. |
+| Response size / resources | Response bodies are streamed with a 64 KiB cap; 2 s connect/read/write/pool timeouts, one connection and no keep-alive are enforced. Oversized bodies, invalid JSON and timeouts fail closed. |
+| Redirects | Redirects remain disabled at client and request level; a regression test asserts exactly one request for a 302 response. |
+| Loopback policy | The pre-existing literal loopback hosts remain usable but must resolve to loopback. Other loopback targets require the explicit `GULA_CONTROL_PLANE_HEALTH_ALLOW_LOOPBACK` opt-in (fail closed by default). |
+
+Environment variables: `GULA_CONTROL_PLANE_HEALTH_ALLOWED_HOSTS` (existing allow-list) and `GULA_CONTROL_PLANE_HEALTH_ALLOW_LOOPBACK` (new opt-in).
+
+Evidence (executed in this worktree, exit codes shown):
+
+```bash
+PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest backend/tests/test_control_plane_health_ssrf_guard.py -q
+/home/samertts/.cache/gula-int-py312/bin/python -m ruff check backend/app/control_plane/registry/health.py backend/tests/test_control_plane_health_ssrf_guard.py
+bandit backend/app/control_plane/registry/health.py -ll -q
+```
+
+Results: **48 passed, 1 warning in 0.31s, exit 0**; Ruff `All checks passed!`, exit 0; Bandit exit 0 with no findings. An autouse fixture fails on any unexpected `socket.getaddrinfo` call and `httpx.AsyncClient` is fully faked, so no test opens a network connection.
+
+Residual limits: the guard trusts the resolver answer validated at configuration time (a compromised resolver/hosts file is out of scope); TLS hostname verification relies on httpcore honoring `sni_hostname` and otherwise fails closed; only the first validated address is used, with no fallback to an unvalidated address; `trust_env=False` ignores proxy/CA environment settings. Documentation outside this evidence file and the two owned source files was not changed. No release gate is awarded.
+
+### Combined regression run (historical baseline)
 
 ```bash
 PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest \
@@ -119,5 +145,6 @@ Result: **121 passed, 1 warning in 35.65s, exit 0**. The DB-dependent subprocess
 - They do not close D-020, SEC-002/003/004/010/011/012/013, B-005, B-006, or G-08…G-12.
 - They do not prove production configuration, DNS-rebinding resistance at the network layer, email-client rendering safety for every client, tenant isolation, clinical workflow safety, or release readiness.
 - The Jinja2 change explicitly does not remediate template-source injection/SSTI, subject autoescape, `|safe` bypass semantics, or every notification channel.
-- The SSRF guard explicitly does not remediate DNS rebinding, allowlisted-host private-IP resolution, loopback/port/path restrictions, response-size caps, or concurrency limits.
+- The original 16-test SSRF guard did not remediate DNS rebinding, private-IP resolution, port restrictions or response-size caps; those items are addressed by section 2a. Remaining SSRF limits in section 2a are resolver trust, `sni_hostname` transport reliance, single-address selection and ignored proxy/CA environment settings.
+- Combined-run counts above are the historical 16-test baseline. The 48-test guard must be included in a fresh combined regression run before the counts are reused as current evidence.
 - Independent review status is recorded in `docs/governance/GULA_MASTER_EXECUTION_LEDGER.md`.
