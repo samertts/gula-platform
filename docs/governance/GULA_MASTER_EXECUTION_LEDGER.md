@@ -6,8 +6,8 @@
 **Executor:** OpenCode
 **Repository:** `/home/samertts/workspace/projects/gula-integration`
 **Branch:** `execution/gula-master-security-and-parity-20261129`
-**HEAD:** `2e1d833e0686a4cfd7bb64af2ec86aabbf2d17f1` (baseline `2206654dc713ea2de8c564a3207dfe05fde23549`)
-**Upstream:** `origin/main` (`ssh://git@ssh.github.com:443/samertts/gula-platform.git`)
+**HEAD:** `fedf4aed231fa6d614e0f2f732725e20819cab31` (baseline `2206654dc713ea2de8c564a3207dfe05fde23549`)
+**Upstream:** `origin/execution/gula-master-security-and-parity-20261129` (remote `ssh://git@ssh.github.com:443/samertts/gula-platform.git`; PR base `main`)
 **Program release position:** `HOLD`
 **Ledger rule:** every entry must be evidence-backed, reversible where applicable, and must not upgrade a gate by assertion.
 
@@ -19,8 +19,8 @@
 |---|---|---|
 | Repository root | `/home/samertts/workspace/projects/gula-integration` | `git rev-parse --show-toplevel` |
 | Branch | `execution/gula-master-security-and-parity-20261129` | `git branch --show-current` |
-| HEAD | `2e1d833e0686a4cfd7bb64af2ec86aabbf2d17f1` | `git rev-parse HEAD` |
-| Branch upstream | `origin/main` | `git rev-parse --abbrev-ref --symbolic-full-name @{u}` |
+| HEAD | `fedf4aed231fa6d614e0f2f732725e20819cab31` | `git rev-parse HEAD` |
+| Branch upstream | `origin/execution/gula-master-security-and-parity-20261129` | `git rev-parse --abbrev-ref --symbolic-full-name @{u}` |
 | Remote fetch/push | `ssh://git@ssh.github.com:443/samertts/gula-platform.git` | `git remote -v` |
 | Working-tree entries | 554 at mission start | `git status --short \| wc -l` |
 | Whitespace check | clean | `git diff --check` |
@@ -28,9 +28,9 @@
 | MPI final audit | unchanged MD5 `1a02c01563c93b07a7cdb92c0462bf36` | recorded baseline |
 | MPI findings | unchanged MD5 `ea3969d09aaf7b0b28a065838b44a594` | recorded baseline |
 | Sibling `gula-platform` | read-only; not entered as working directory | mission constraint and prior evidence |
-| New commits in this mission | `0361ef4a4433fb500293dc0a37cf919699c23fc8`, `2e1d833e0686a4cfd7bb64af2ec86aabbf2d17f1` | `git log` |
+| New commits in this mission | `0361ef4a`, `2e1d833e`, `7e1809ef`, `86d27676`, `a2cecbb0`, `1b9ad02e`, `1c1fe213`, `0f336f3b`, `17c050dc`, `fedf4aed`; full hashes in section 8 | `git log 2206654d..HEAD` |
 
-**Working-tree preservation:** all pre-existing tracked, staged, untracked, renamed and generated files are preserved. No `git add .`, reset, clean, checkout discard, rebase, force-push, merge, PR, deploy, operational database connection, external system call, test weakening, or protected governance edit has been performed.
+**Working-tree preservation:** all pre-existing tracked, staged, untracked, renamed and generated files are preserved. No `git add .`, reset, clean, checkout discard, rebase, force-push, merge, deploy, operational database connection, external system call, test weakening, or protected governance edit has been performed. PR #320 was opened earlier in this mission and remains open; PR #319 was untouched. All commits use individually staged mission files.
 
 ---
 
@@ -140,30 +140,40 @@ No strict 872-test gate result, PostgreSQL migration rehearsal, production datab
 
 ## 8. Commit / PR references
 
-- New commit: `0361ef4a4433fb500293dc0a37cf919699c23fc8` — `feat(security): harden rendering and health probes` (10 files, +941/-5).
-- New isolated branch: `execution/gula-master-security-and-parity-20261129` from baseline HEAD `2206654dc713ea2de8c564a3207dfe05fde23549` (not `main`).
-- New worktrees: none created by this mission; the existing `gula-integration` worktree was reused.
-- New PR: #320 (`Security hardening and parity evidence (GULA-MASTER-EXECUTION-2026-001)`), base `main`, head `execution/gula-master-security-and-parity-20261129`; open, not merged.
-- Push: normal `git push -u origin HEAD:execution/gula-master-security-and-parity-20261129`; pre-push validation passed with non-blocking warnings; no force-push, no direct `main` push.
-- Remote branch updates: new non-protected branch created; no protected branch or tag updated.
-- Commit gate: inherited sibling-worktree hook failed because `scripts/validate_constitution.py` is absent here; no `--no-verify` was used. A per-command local hook path (`/tmp/opencode/gula_hooks/pre-commit`) ran staged whitespace checks, protected MD5s, protected-path policy, `py_compile`, Bandit and focused pytest (94 passed) before the commit succeeded.
-- Existing PR #319 (`WAVES A-I: autonomous core engineering evidence`) is `OPEN`, base `main`, head `execution/gula-autonomous-core-engineering-001-20261127`, last updated `2026-11-27T12:52:28Z`; it contains a large multi-domain file set and is not merged by this mission.
-- Other open PRs are primarily Dependabot updates and earlier branch proposals; none was created, reviewed-for-merge, updated, or merged by this mission.
+New isolated branch: `execution/gula-master-security-and-parity-20261129` from baseline HEAD `2206654dc713ea2de8c564a3207dfe05fde23549` (not `main`). New worktrees: none created by this mission; the existing `gula-integration` worktree was reused.
+
+| Commit | Subject |
+|---|---|
+| `0361ef4a4433fb500293dc0a37cf919699c23fc8` | `feat(security): harden rendering and health probes` |
+| `2e1d833e0686a4cfd7bb64af2ec86aabbf2d17f1` | `docs(governance): record execution branch, commit and PR` |
+| `7e1809ef63e3b8ac20b8fa64f0a978bda05909e1` | `fix(hooks): repair worktree pre-commit validation` |
+| `86d276765c343a4baa4f9df0e6219d2731757198` | `fix(security): use secure temp files for generated invoices` |
+| `a2cecbb0f1794f08d4b712a11f40e5481d4c2987` | `fix(ci): correct nightly, auto-merge and release workflow defects` |
+| `1b9ad02e064a07dd3ddcbc551eb9090dc0e24162` | `fix(security): harden health probes against SSRF and DNS rebinding` |
+| `1c1fe213c9296ea5643f3b907d7fdeedc68e5b6e` | `fix(security): sandbox notification template rendering` |
+| `0f336f3b315f74e69def7fb682d4632601bffe49` | `fix(parity): make committed parity evidence reproducible` |
+| `17c050dc0ab1e2ec7f95fad879ee8b0f99ce0414` | `evidence(verify): record disposable PG16 migration and parity results` |
+| `fedf4aed231fa6d614e0f2f732725e20819cab31` | `fix(review): correct latency gate, dry-run builds and bounded reads` |
+
+- Current PR #320: `OPEN`, not merged, base `main`, head `execution/gula-master-security-and-parity-20261129`, head OID `fedf4aed231fa6d614e0f2f732725e20819cab31`, URL `https://github.com/samertts/gula-platform/pull/320`.
+- Normal pushes only to `origin/execution/gula-master-security-and-parity-20261129`; no force-push, no direct `main` push, no protected branch/tag update.
+- Hereditary sibling-worktree hook could not run its validator in this branch topology; no `--no-verify` was used. Worktree-local `.gula-hooks/pre-commit` ran whitespace checks, protected MD5s, path policy, repository pre-commit hooks, Bandit and focused pytest. Latest commit gate: **58 passed, 1 warning in 0.47s, exit 0**.
+- PR #319 remains `OPEN`, base `main`, head `execution/gula-autonomous-core-engineering-001-20261127`, untouched and not merged by this mission.
 
 ---
 
 ## 9. Security and acceptance status
 
-- Security status: inventory complete; two source-level hardening changes implemented with tests; Jinja2 review `PARTIAL`, SSRF guard independently verified for engineering scope only; dependency lockfile and workflow corrections blocked; no alert suppression, false green dashboard, or new certification.
-- Residual security work: SSTI/subject/channel coverage for notifications; DNS rebinding, port/path/response-size and P0-4 alignment for health probes; axios/proxy-addr/shell-quote/TinyPool/@trpc/server/pnpm advisory resolution; stale scan refresh; CI workflow corrections pending approval.
-- Acceptance status: `HOLD`; no gate closed; no `PRODUCTION READY` awarded; stable v1.0.0 not declared.
-- Independent verification: completed for the narrow SSRF engineering scope only; required again for any critical migration, clinical, identity, tenant-isolation, synchronization or build-reproducibility change before it is marked verified.
+- Security status: source-level Jinja2, SSRF/DNS-rebinding, health-response memory bound and invoice temporary-file defects have engineering tests; Jinja2 assurance remains `PARTIALLY VERIFIED / NOT CERTIFIED` without a CodeQL rescan; dependency advisories and lockfile regeneration remain unresolved; no alert suppression, false green dashboard, or new certification.
+- Residual security work: MUSTACHE unescaped-data policy decision; template-source trust boundary; resolver/proxy/CA limits for health probes; axios/proxy-addr/shell-quote/TinyPool/@trpc/server/pnpm/react-router advisory resolution; stale scan refresh; production-secret checks and approval gates.
+- Acceptance status: `HOLD`; `production_ready_items=0`; no gate closed; no `PRODUCTION READY` awarded; stable v1.0.0 not declared.
+- Independent verification: narrow engineering reviews completed for SSRF, Jinja2, CI correction tranches and invoice/streaming residuals; no gate awarded. Required again for any critical migration, clinical, identity, tenant-isolation, synchronization or build-reproducibility change before it is marked verified.
 
 ---
 
 ## 10. Next exact action
 
-Record this ledger update in a follow-up documentation commit on the same isolated branch and push it normally. Keep PR #320 open for owner review; do not merge. Continue remaining authorized work only within approved boundaries: finish residual notification/SSRF engineering if independently reviewed, resolve dependency advisories with authorized lock changes, and await approval for workflow/build corrections. Do not stage pre-existing dirty/untracked Pharmacy or workflow/build files, force-push, push directly to `main`, merge to `main`, bypass reviews/checks, deploy, connect to production, alter HOLD, or certify D-020/D-021.
+Commit and push the final ledger reconciliation on the same isolated branch. Keep PR #320 open for owner review; do not merge. Continue remaining authorized work only within approved boundaries: resolve dependency advisories with authorized lock changes, decide MUSTACHE policy, obtain independent review of new work, and await approval for protected workflow/build corrections. Do not stage pre-existing dirty/untracked Pharmacy or workflow/build files, force-push, push directly to `main`, merge to `main`, bypass reviews/checks, deploy, connect to production, alter HOLD, or certify D-020/D-021.
 
 ---
 
@@ -175,9 +185,9 @@ Record this ledger update in a follow-up documentation commit on the same isolat
 |---|---|
 | Repository root | `/home/samertts/workspace/projects/gula-integration` |
 | Git topology | linked worktree of `gula-platform`; git dir `/home/samertts/workspace/projects/gula-platform/.git/worktrees/gula-integration` |
-| Branch / HEAD | `execution/gula-master-security-and-parity-20261129` / `2e1d833e0686a4cfd7bb64af2ec86aabbf2d17f1` |
-| Expected commits | `0361ef4a4433fb500293dc0a37cf919699c23fc8`, `2e1d833e0686a4cfd7bb64af2ec86aabbf2d17f1` — both present |
-| PR #320 | OPEN, base `main`, head `execution/gula-master-security-and-parity-20261129`, author `samertts` |
+| Branch / HEAD | `execution/gula-master-security-and-parity-20261129` / `fedf4aed231fa6d614e0f2f732725e20819cab31` |
+| Expected commits | All ten commits listed in section 8 are present in `2206654d..HEAD` |
+| PR #320 | OPEN, not merged, base `main`, head `execution/gula-master-security-and-parity-20261129`, head OID `fedf4aed231fa6d614e0f2f732725e20819cab31` |
 | PR #319 | OPEN, untouched, base `main`, head `execution/gula-autonomous-core-engineering-001-20261127` |
 | Protected MD5s | all three unchanged |
 | Remote | `ssh://git@ssh.github.com:443/samertts/gula-platform.git`, repo owner `samertts`, viewer permission `ADMIN` |
@@ -355,3 +365,18 @@ PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest \
 ```
 
 Result: **191 passed, 1 warning in 35.20s, exit 0**. Supersedes the 184-test run. This is a targeted regression set, not a full-suite result. `HOLD=TRUE`, `production_ready_items=0`, G1–G12 not passed, no certification, no merge to `main`, no deployment and no production data operation.
+
+### 11.15 Final topology reconciliation
+
+Verified after commit `fedf4aed`:
+
+| Check | Result |
+|---|---|
+| `git rev-parse HEAD` | `fedf4aed231fa6d614e0f2f732725e20819cab31` |
+| Branch / upstream | `execution/gula-master-security-and-parity-20261129` / `origin/execution/gula-master-security-and-parity-20261129` |
+| Worktree status | branch tracks remote with no ahead/behind divergence; pre-existing unrelated dirty files preserved |
+| PR #320 | `OPEN`, `mergedAt: null`, `mergeCommit: null`, base `main`, head OID `fedf4aed…` |
+| PR #319 | `OPEN`, `mergedAt: null`, base `main`, untouched |
+| Protected governance MD5s | `effdfeaf10234678d83b2668c4489552`, `1a02c01563c93b07a7cdb92c0462bf36`, `ea3969d09aaf7b0b28a065838b44a594` — unchanged |
+
+Open blockers are unchanged in authority: D-020 security certification, D-021 clinical safety certification, G1–G12, B-005/B-006, protected/dirty workflow and manifest files, dependency-alert closure, CodeQL CLI absence, authentic GitHub Actions runs, `actionlint`, and all production/deployment/external-integration actions. No gate was awarded.
