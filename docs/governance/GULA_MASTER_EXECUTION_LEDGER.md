@@ -6,7 +6,7 @@
 **Executor:** OpenCode
 **Repository:** `/home/samertts/workspace/projects/gula-integration`
 **Branch:** `execution/gula-master-security-and-parity-20261129`
-**HEAD at last topology verification:** `fedf4aed231fa6d614e0f2f732725e20819cab31` (baseline `2206654dc713ea2de8c564a3207dfe05fde23549`). This ledger cannot record its own final tip without another commit; use `git rev-parse HEAD` for the live value.
+**HEAD at start of Wave 03 verification:** `ff194e057e1a63d803ee36fc155b1c4d99912d2b` (baseline `2206654dc713ea2de8c564a3207dfe05fde23549`). This ledger cannot record its own final tip without another commit; use `git rev-parse HEAD` for the live value.
 **Upstream:** `origin/execution/gula-master-security-and-parity-20261129` (remote `ssh://git@ssh.github.com:443/samertts/gula-platform.git`; PR base `main`)
 **Program release position:** `HOLD`
 **Ledger rule:** every entry must be evidence-backed, reversible where applicable, and must not upgrade a gate by assertion.
@@ -19,7 +19,7 @@
 |---|---|---|
 | Repository root | `/home/samertts/workspace/projects/gula-integration` | `git rev-parse --show-toplevel` |
 | Branch | `execution/gula-master-security-and-parity-20261129` | `git branch --show-current` |
-| HEAD at last topology verification | `fedf4aed231fa6d614e0f2f732725e20819cab31` | `git rev-parse HEAD` immediately before the ledger reconciliation commits |
+| HEAD at start of Wave 03 verification | `ff194e057e1a63d803ee36fc155b1c4d99912d2b` | `git rev-parse HEAD` immediately before Wave 03 integration |
 | Branch upstream | `origin/execution/gula-master-security-and-parity-20261129` | `git rev-parse --abbrev-ref --symbolic-full-name @{u}` |
 | Remote fetch/push | `ssh://git@ssh.github.com:443/samertts/gula-platform.git` | `git remote -v` |
 | Working-tree entries | 554 at mission start | `git status --short \| wc -l` |
@@ -28,7 +28,7 @@
 | MPI final audit | unchanged MD5 `1a02c01563c93b07a7cdb92c0462bf36` | recorded baseline |
 | MPI findings | unchanged MD5 `ea3969d09aaf7b0b28a065838b44a594` | recorded baseline |
 | Sibling `gula-platform` | read-only; not entered as working directory | mission constraint and prior evidence |
-| New commits in this mission | `0361ef4a`, `2e1d833e`, `7e1809ef`, `86d27676`, `a2cecbb0`, `1b9ad02e`, `1c1fe213`, `0f336f3b`, `17c050dc`, `fedf4aed`; full hashes in section 8 | `git log 2206654d..HEAD` |
+| New commits in this mission | Ten prior commits in section 8 plus six Wave 03 workstream commits in section 12.6; full hashes in sections 8 and 12.6 | `git log 2206654d..HEAD` |
 
 **Working-tree preservation:** all pre-existing tracked, staged, untracked, renamed and generated files are preserved. No `git add .`, reset, clean, checkout discard, rebase, force-push, merge, deploy, operational database connection, external system call, test weakening, or protected governance edit has been performed. PR #320 was opened earlier in this mission and remains open; PR #319 was untouched. All commits use individually staged mission files.
 
@@ -82,18 +82,23 @@ The owner mandate does not itself rewrite the decision registry, certify D-020/D
 | L-003 | Dependency-security inventory | OpenCode / read-only investigation | `COMPLETE` | Inventory recorded; two source-level security remediations selected and implemented; lockfile changes remain blocked |
 | L-004 | CI/nightly workflow defect inventory | OpenCode / read-only investigation | `COMPLETE` | Defects and stale claims recorded; corrections remain `BLOCKED_PENDING_APPROVAL` for shared-read/dirty workflow files |
 | L-005 | Governance/authority reconciliation | OpenCode / read-only investigation | `COMPLETE` | Owner mandate reconciled against GECS; isolated branch operations authorized, release gates unchanged |
-| L-006 | Durable ledger | OpenCode | `ACTIVE` | Update at every checkpoint, after each deliverable and before/after branch operations |
-| L-007 | Independent verification of security changes | OpenCode / independent review agents | `COMPLETE` | Jinja2 review `PARTIAL`; SSRF guard `INDEPENDENTLY VERIFIED` for engineering scope only; no gate award |
+| L-006 | Durable ledger | OpenCode | `COMPLETE` | Wave 03 reconciled in section 12; no gate award |
+| L-007 | Independent verification of security changes | OpenCode / independent review agents | `COMPLETE` | Wave 03 A re-review `VERIFIED WITH RESIDUALS`; six F-APP findings remain `OPEN / NOT FIXED`; no gate award |
+| L-008 | Wave 03 dependency assurance evidence | OpenCode / independent review agents | `COMPLETE` | 862-alert export reconciled; all closures/upgrades `BLOCKED`; no gate award |
+| L-009 | Wave 03 DB-drift and Inspector FK normalization | OpenCode / independent review agents | `COMPLETE` | Composite comparator fixed and re-reviewed; migration/schema changes `BLOCKED`; no gate award |
+| L-010 | Wave 03 CI/release hardening | OpenCode / independent review agents | `COMPLETE` | Clean owned workflows corrected and re-reviewed; remote execution not performed; no gate award |
+| L-011 | Wave 03 synthetic functional slices | OpenCode / independent review agents | `COMPLETE` | Eight slices implemented; canonical authorization and domain-emission gaps corrected; owner-gated items remain `BLOCKED` |
+| L-012 | Wave 03 bounded reliability evidence | OpenCode / independent review agents | `COMPLETE` | Corrected harness and evidence re-reviewed; no national-capacity extrapolation; no gate award |
 
 ---
 
 ## 5. Remaining work
 
-1. Preserve the completed DB-DRIFT-012 synthetic matrix; the live-Inspector FK matrix, MyPy, NR-012 regeneration, parity-report sync, migration and DDL work remain separate and constrained.
-2. Complete the dependency-security root-cause remediation with regression tests where versions are available locally and changes are reversible.
-3. Correct concrete CI workflow defects that are source-verified, without disabling checks or masking failures.
-4. Continue pharmacy clinical, EHR-ownership, database-integrity, workflow-coverage and national-integration closure only within approval boundaries.
-5. Maintain independent verification for critical security, database, clinical, identity, tenant-isolation, synchronization and build changes.
+1. Preserve the completed DB-DRIFT-012 synthetic matrix and the Wave 03 Inspector-shape/composite-list correction; baseline-pinned live tests, MyPy, NR-012 regeneration, parity-report sync, migration and DDL work remain separate and constrained.
+2. Dependency alert closure, lockfile regeneration and package upgrades remain `BLOCKED`; the Wave 03 export and approval requests are evidence and proposals only.
+3. Clean owned CI workflows were corrected in Wave 03; protected/dirty workflow, Dockerfile, manifest, lockfile and commercial-tool substitutions remain `BLOCKED_PENDING_APPROVAL`.
+4. Pharmacy clinical, EHR-ownership, public-health declaration, pharmacy kernel emission, national identity, tenant-isolation and external-integration closure remain owner-gated and are not claimed by synthetic tests.
+5. Independent review was completed for all six Wave 03 workstreams; each disposition is `VERIFIED WITH RESIDUALS` for engineering evidence only, with no gate award.
 6. Stage, verify, commit and propose only this mission's individually identified files on an isolated branch; keep all release-gate, HOLD, D-020/D-021, ADR, external-contract and production actions blocked until named approval and evidence exist.
 
 ---
@@ -108,8 +113,9 @@ The owner mandate does not itself rewrite the decision registry, certify D-020/D
 | D-021 clinical safety certification | Clinical Safety Owner | `PENDING_APPROVAL` |
 | ADR-C…ADR-J category changes | Named decision owners | `PENDING_APPROVAL` |
 | Operational DB migration, DDL, destructive rehearsal | Database/Operations owner in disposable environment only | `BLOCKED` |
-| Workflow/build/dependency-manifest corrections from CI inventory | Workflow/CI semantics approval; clean-file rule; A04 security approval for commercial-tool replacement | `BLOCKED_PENDING_APPROVAL`; files untouched |
-| Dependency lockfile regeneration and package upgrades | Authorized dependency change with offline/online verification | `BLOCKED` for this mission; inventory only |
+| Protected/dirty workflow, Dockerfile, manifest and lockfile corrections from CI inventory | Workflow/CI semantics approval; clean-file rule; A04 security approval for commercial-tool replacement | `BLOCKED_PENDING_APPROVAL`; protected/dirty files untouched. Three clean owned workflows were corrected in Wave 03 and independently reviewed with residuals; no remote run claimed |
+| Dependency lockfile regeneration and package upgrades | Authorized dependency change with offline/online verification | `BLOCKED` for this mission; Wave 03 export, matrix and approval requests are `PROPOSED` evidence only |
+| Operational schema/migration correction for `20260815_0023` | Database/Operations owner and Program Director approval | `BLOCKED`; disposable PG16 evidence only, no migration file edited |
 | Real government identity verification / external API activation | Legal + technical authorization + written contract | `BLOCKED` |
 | Production deployment, secrets, real PHI | Explicit production authority | `BLOCKED` |
 | Test weakening, skip, xfail, filter, deletion | Never authorized | `PROHIBITED` |
@@ -164,16 +170,16 @@ New isolated branch: `execution/gula-master-security-and-parity-20261129` from b
 
 ## 9. Security and acceptance status
 
-- Security status: source-level Jinja2, SSRF/DNS-rebinding, health-response memory bound and invoice temporary-file defects have engineering tests; Jinja2 assurance remains `PARTIALLY VERIFIED / NOT CERTIFIED` without a CodeQL rescan; dependency advisories and lockfile regeneration remain unresolved; no alert suppression, false green dashboard, or new certification.
-- Residual security work: MUSTACHE unescaped-data policy decision; template-source trust boundary; resolver/proxy/CA limits for health probes; axios/proxy-addr/shell-quote/TinyPool/@trpc/server/pnpm/react-router advisory resolution; stale scan refresh; production-secret checks and approval gates.
-- Acceptance status: `HOLD`; `production_ready_items=0`; no gate closed; no `PRODUCTION READY` awarded; stable v1.0.0 not declared.
-- Independent verification: narrow engineering reviews completed for SSRF, Jinja2, CI correction tranches and invoice/streaming residuals; no gate awarded. Required again for any critical migration, clinical, identity, tenant-isolation, synchronization or build-reproducibility change before it is marked verified.
+- Security status: source-level Jinja2/SSTI, MUSTACHE EMAIL/IN_APP escaping, IDN-safe SSRF health probes, bounded health responses and invoice temporary-file defects have engineering tests; Wave 03 security re-review is `VERIFIED WITH RESIDUALS` but D-020 is `NOT APPROVED`. Six `F-APP-*` findings remain `OPEN / NOT FIXED`; CodeQL remains unavailable and no certification is claimed.
+- Residual security work: MUSTACHE custom-delimiter/partial display corruption and already-escaped input policy; template-source trust boundary; resolver/proxy/CA and global concurrency limits for health probes; 381 open dependency advisories, reachability disabled, stale Trivy/Grype scan state; production-secret checks and approval gates.
+- Acceptance status: `HOLD=TRUE`; `production_ready_items=0`; G1–G12 `NOT PASSED`; `STABLE_V1_0_0=NOT DECLARED`; `PRODUCTION_READY=NOT DECLARED`; no gate closed and no merge to `main`.
+- Independent verification: six Wave 03 engineering reviews and all correction-cycle re-reviews closed with `VERIFIED WITH RESIDUALS`; no gate awarded. Required again for any critical migration, clinical, identity, tenant-isolation, synchronization or build-reproducibility change before it is marked verified.
 
 ---
 
-## 10. Next exact action
+## 10. Prior next exact action (superseded by section 12)
 
-Commit and push the final ledger reconciliation on the same isolated branch. Keep PR #320 open for owner review; do not merge. Continue remaining authorized work only within approved boundaries: resolve dependency advisories with authorized lock changes, decide MUSTACHE policy, obtain independent review of new work, and await approval for protected workflow/build corrections. Do not stage pre-existing dirty/untracked Pharmacy or workflow/build files, force-push, push directly to `main`, merge to `main`, bypass reviews/checks, deploy, connect to production, alter HOLD, or certify D-020/D-021.
+Commit and push the final ledger reconciliation on the same isolated branch. Keep PR #320 open for owner review; do not merge. Continue remaining authorized work only within approved boundaries: resolve dependency advisories with authorized lock changes, decide MUSTACHE policy, obtain independent review of new work, and await approval for protected workflow/build corrections. Do not stage pre-existing dirty/untracked Pharmacy or workflow/build files, force-push, push directly to `main`, merge to `main`, bypass reviews/checks, deploy, connect to production, alter HOLD, or certify D-020/D-021. Section 12 records the completed Wave 03 integration and current posture.
 
 ---
 
@@ -380,3 +386,98 @@ Verified after commit `fedf4aed`:
 | Protected governance MD5s | `effdfeaf10234678d83b2668c4489552`, `1a02c01563c93b07a7cdb92c0462bf36`, `ea3969d09aaf7b0b28a065838b44a594` — unchanged |
 
 Open blockers are unchanged in authority: D-020 security certification, D-021 clinical safety certification, G1–G12, B-005/B-006, protected/dirty workflow and manifest files, dependency-alert closure, CodeQL CLI absence, authentic GitHub Actions runs, `actionlint`, and all production/deployment/external-integration actions. No gate was awarded.
+
+---
+
+## 12. Wave 03 coordinated engineering integration
+
+### 12.1 Scope, topology and preservation
+
+Wave 03 began at verified HEAD `ff194e057e1a63d803ee36fc155b1c4d99912d2b` on branch `execution/gula-master-security-and-parity-20261129`, tracking `origin/execution/gula-master-security-and-parity-20261129` with `0 0` ahead/behind. PR #320 was `OPEN`, `mergedAt: null`, `mergeCommit: null`, base `main`, head OID `ff194e05…`; PR #319 remained `OPEN` and untouched. Protected MD5s were and remain `effdfeaf10234678d83b2668c4489552`, `1a02c01563c93b07a7cdb92c0462bf36` and `ea3969d09aaf7b0b28a065838b44a594`. No reset, clean, checkout discard, rebase, merge, force-push, direct `main` push, hook bypass, dispatch, deployment, production DB operation, real PHI, real identity data or secret access occurred. All pre-existing dirty/untracked paths were left in place; only the explicitly owned Wave 03 paths listed below were staged.
+
+Environment: Linux host; cached interpreter `/home/samertts/.cache/gula-int-py312/bin/python` (`Python 3.12.13`, `pytest 9.2.0`, `pluggy 1.7.0`); `PYTHONPATH=.` or `PYTHONPATH=backend:.` as recorded; system `python` absent from `PATH` and default Python 3.10.12 cannot import the canonical cache module. Disposable database evidence used cached `postgres:16` (`16.16-1.pgdg13+1`, image `sha256:a026aff735540e5492c2ac4a782edd7dffa9b3b816dbda710d63b7a84f2c9b82`) in container `gula_wave03_db_verify_20261129` on port `55440`; cleanup exit `0`. CodeQL CLI and `actionlint` were unavailable and were not run. Syft `1.49.0` succeeded; Trivy `0.72.0` and Grype `0.116.0` failed honestly because no local vulnerability database existed.
+
+### 12.2 Workstream evidence and exact results
+
+| Workstream | Deliverables and evidence | Exact verification | Reviewer disposition |
+|---|---|---|---|
+| A — application security | `backend/app/national/notification_platform/application/service.py`, `backend/app/control_plane/registry/health.py`, two test modules, `docs/security/SECURITY_FIX_EVIDENCE_2026_11_29.md`, `docs/security/SECURITY_FINDING_REGISTER_2026_11_29.md` | `PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest backend/tests/test_national_notification_platform.py backend/tests/test_control_plane_health_ssrf_guard.py -q` → **172 passed, 1 warning in 35.52s, exit 0**; warning: pre-existing `StarletteDeprecationWarning`. Bandit `-ll -q` exit `0`; Ruff exit `1` with only pre-existing `E402 service.py:667`, `I001 test_national_notification_platform.py:1`, `SIM114 test_national_notification_platform.py:69`; `git diff --check` exit `0`. | `VERIFIED WITH RESIDUALS`; no new actionable defect after IDN `Host`/SNI and exact-`str` fixes. Six `F-APP-*` findings remain `OPEN / NOT FIXED`. |
+| B — dependency assurance | `docs/governance/DEPENDENCY_SECURITY_INVENTORY_2026_11_29.md`, `DEPENDENCY_REMEDIATION_MATRIX_2026_11_29.md`, `DEPENDENCY_APPROVAL_REQUESTS_2026_11_29.md`; raw evidence in `/tmp/opencode/wave03_deps/` | `gh api /repos/samertts/gula-platform/dependabot/alerts --paginate` exported **862** alerts: **381 open** (`20 critical`, `191 high`, `142 medium`, `28 low`), **474 fixed**, **7 auto_dismissed**; direct/transitive `217/164`; scope runtime/development/null `301/77/3`; all open reachability `INFERRED_UNVERIFIED`. Advisory checks cover **34 unique GHSAs**, all exit `0`, all `withdrawn_at: null`. Syft SBOM: **3,341 components**. `sha256sum -c SHA256SUMS_repo.txt` → **102 OK, exit 0**; evidence manifest → **35 OK, exit 0**. Doc hashes: inventory `1bffe6ca1c48d2377c4a8a2dcb12a89ac83966f9b2db52ed6dc49abb67aa723c`, matrix `08fb89e1a4a9ca9aeefb4869ee78e04df0edc91b919447f7f5149019b7210c58`, approvals `e5dfc42c299722da8923658d0ea287505d0efa942b5f4665c10dc40725589cb3`. | `VERIFIED WITH RESIDUALS`; live freshness, disabled reachability, absent fresh Trivy/Grype DBs and dirty/local-vs-GitHub snapshot drift remain. No alert was closed. |
+| C — DB parity | `scripts/parity_audit_core.py`, three test modules, `docs/pharmacy-platform/DB_DRIFT_006_012_CLOSURE_2026_11_29.md`; raw evidence in `/tmp/opencode/wave03_db/` | `PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest backend/tests/test_parity_audit_core.py backend/tests/test_parity_fk_classifications.py backend/tests/test_parity_fk_core_classification_matrix.py backend/tests/test_parity_audit_subprocess.py backend/tests/test_parity_inspector_integration_db.py -q` → **82 collected, 79 passed, 3 skipped, 1 warning in 2.07s, exit 0**; Ruff exit `0`. Live Inspector: **497 tables**, **27 pharmacy tables**, **1,068 FKs**, `RESOLVED_INTERNAL_FK: 1068`, `INVALID_FK_DEFINITION: 0`. Committed `20260815_0023` fails fresh PG16 with `DatatypeMismatch`; uncommitted working-tree repair passes fresh upgrade/downgrade/re-upgrade but remains owner-gated. | `VERIFIED WITH RESIDUALS`; comparator correction verified with 12 new non-skipped tests distributed 5/5/2 across three owned test files. Baseline pins, MyPy, migration authority and full ORM drift remain blocked. |
+| D — CI/release | `.github/workflows/nightly.yml`, `.github/workflows/opt-in-pr-auto-merge.yml`, `.github/workflows/release.yml`, `docs/governance/CI_RELEASE_ENGINEERING_EVIDENCE_2026_11_29.md`; raw evidence in `/tmp/opencode/wave03_ci/` | Chaos/DR: `PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest tests/test_chaos_survival.py tests/kernel_hardening/test_chaos_engineering.py tests/test_disaster_recovery.py -v --tb=long -ra --junitxml=/tmp/opencode/wave03_ci/chaos-results.xml` → **40 passed, 1 warning in 330.97s, exit 0**; JUnit `tests=40 failures=0 errors=0 skipped=0 time=330.939`. Final `run_final_validation.py` → **7 passed, 0 failed, exit 0**; perf `10`, auto-merge `19`, release `4`, static `39`, all `0 failed`; YAML parse **32 workflows**, exit `0`; pre-commit exit `0`. | `VERIFIED WITH RESIDUALS`; lockfile install, strict success-only auto-merge and false SLSA labeling were corrected. No modified workflow executed remotely; `HOLD / NOT CERTIFIED` unchanged. |
+| E — functional slices | `backend/tests/wave03_functional/**` (11 files), `docs/integration/WAVE03_FUNCTIONAL_SLICES_2026_11_29.md` | `PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest backend/tests/wave03_functional -q` → **9 passed, 2 warnings in 6.47s, exit 0**; warnings: `StarletteDeprecationWarning` and pre-existing `datetime.utcnow()` deprecation at `backend/app/national/services/citizen_service.py:75`. Ruff exit `0`; exactly **12 owned untracked paths** before commit; no skip/xfail/filter/weakening. | `VERIFIED WITH RESIDUALS`; canonical `AuthorizationService`, domain-emitted events and meaningful in-memory persistence verified. Public-health declaration creation, public-health/pharmacy kernel event emission and pharmacy-specific offline protocol remain `BLOCKED`. |
+| F — reliability | `scripts/reliability/wave03_benchmark.py`, `backend/tests/test_wave03_reliability.py`, `docs/engineering/RELIABILITY_WAVE03_EVIDENCE_2026_11_29.md`; raw evidence in `/tmp/opencode/wave03_reliability/` | Corrected benchmark command with explicit `--output-dir /tmp/opencode/wave03_reliability` → exit `0`; raw JSON `wave03_reliability_20261129T100152173227Z_pid186138.json` SHA-256 `97e5f6ab3e13679caa1d834c436775ab49e900fba82a1d4cf4f0d21ba07b4bc9`, size `2,364,117` bytes. **68,808** synthetic operations, terminal error rate `0.00%`; no national-capacity extrapolation. Reliability test `11 passed, 1 warning`; combined `39 passed, 1 warning`; Ruff exit `0`. Central Bandit `B108` fix uses `tempfile.gettempdir()`; Bandit `-ll -q` exit `0`, smoke run exit `0`, 39-test re-run exit `0`. | `VERIFIED WITH RESIDUALS`; both prior medium timing/sampling defects fixed. Final lint correction separately `VERIFIED`. Harness remains synthetic and in-process. |
+
+Central combined targeted regression:
+
+```bash
+PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest \
+  backend/tests/test_control_plane_health_ssrf_guard.py \
+  backend/tests/test_national_notification_platform.py \
+  backend/tests/test_parity_audit_core.py \
+  backend/tests/test_parity_fk_core_classification_matrix.py \
+  backend/tests/test_parity_inspector_integration_db.py \
+  backend/tests/wave03_functional \
+  backend/tests/test_wave03_reliability.py -q
+```
+
+Result: **264 passed, 2 skipped, 2 warnings in 39.58s, exit 0** (`/tmp/opencode/wave03_integration/combined_targeted_pytest.log`). The two skips are pre-existing baseline guards; the two warnings are the documented `StarletteDeprecationWarning` and the pre-existing `utcnow()` deprecation. This is a targeted synthetic regression set, not the full suite, and it awards no gate.
+
+### 12.3 Independent-review correction cycle
+
+Every workstream initially produced engineering evidence only; independent review found and required corrections before integration:
+
+1. A: IDN `Host` header was raw Unicode and unusable by real httpx; `str()` could return safe-marked `Markup`. Both were fixed with punycode/IDNA `Host`/SNI and exact-`str` coercion; custom-delimiter/partial double-escaping was pinned as display corruption only, with no unescaped-output bypass.
+2. B: advisory cross-check wording overstated 10 checks; `.github/dependabot.yml` was absent from provenance. Checks expanded to 34 unique GHSAs, manifests were regenerated, and one stale “10 calls” wording was corrected.
+3. C: the first Inspector-shape fix compared only the first composite FK column. Full ordered constrained/referred list comparison was added with 12 regression tests and re-reviewed.
+4. D: nightly lockfile-only installs omitted `signxml` and test tooling; auto-merge accepted `skipped`/`neutral`/null conclusions; release provenance falsely claimed SLSA v0.2. All three were corrected in owned files without editing dependency files.
+5. E: slices 4–8 used a synthetic authorization engine outside its boundary, pharmacy/public-health coverage was incomplete, events were manually injected, and fake persistence was too weak. Canonical authorization, real emissions/absence, stronger in-memory semantics and explicit `BLOCKED` items were added.
+6. F: admission timing excluded bounded-bridge rejection time and `ResourceMeter` was sampled before context exit. Both medium defects were fixed; a later Bandit `B108` default-path finding was also fixed during central integration.
+
+All re-reviews closed with `VERIFIED WITH RESIDUALS`; the F lint-only correction closed `VERIFIED`. No reviewer awarded a gate, certification, HOLD change or production approval.
+
+### 12.4 Approval requests and blocked items
+
+`PROPOSED` approval material was recorded, not executed: `docs/governance/DEPENDENCY_APPROVAL_REQUESTS_2026_11_29.md` for lockfile/package changes; `docs/pharmacy-platform/DB_DRIFT_006_012_CLOSURE_2026_11_29.md` for migration/database owner and Program Director approval; `docs/governance/CI_RELEASE_ENGINEERING_EVIDENCE_2026_11_29.md` for CI/dependency owner decisions, registry digest verification and environment protection; `docs/security/SECURITY_FINDING_REGISTER_2026_11_29.md` for the six `F-APP-*` findings; and the functional evidence for public-health declaration authority, pharmacy kernel emission and pharmacy-specific offline protocol.
+
+D-020 security certification, D-021 clinical safety certification, G1–G12, Stable v1.0.0, production readiness, deployment, real PHI/government data, external integrations and operational DB operations remain `BLOCKED / NOT APPROVED`. No approval was inferred from test success.
+
+### 12.5 Evidence manifest
+
+Repository deliverables and the Wave 03 evidence document are checksummed in `docs/governance/WAVE03_DELIVERABLES_SHA256SUMS_2026_11_29.txt`; scope, external `/tmp/opencode/wave03_*` raw-artifact hashes and verification commands are recorded in `docs/governance/WAVE03_EVIDENCE_MANIFEST_2026_11_29.md`. The expected repository manifest verification is:
+
+```bash
+sha256sum -c docs/governance/WAVE03_DELIVERABLES_SHA256SUMS_2026_11_29.txt
+```
+
+Expected: **35 entries OK, exit 0**. The checksum file does not hash itself, and the final central ledger commit cannot record its own SHA; live values must come from `git rev-parse HEAD`. External evidence is point-in-time only and remains under `/tmp/opencode/`; its hashes are recorded for chain-of-custody, not as a claim that remote artifacts are permanently stored.
+
+### 12.6 Wave 03 integration commits and status matrix
+
+| Commit | Subject |
+|---|---|
+| `ff95ed1ac7fdd5e332018a69e280c64964cbbb54` | `fix(security): harden template rendering and IDN health probes` |
+| `c76080874e90fa201703c09e386e6b3a9b970149` | `evidence(deps): reconcile GitHub alerts and approval blockers` |
+| `048504baf482c0b7c8e8da7c47ee13174588417f` | `fix(parity): normalize composite inspector foreign keys` |
+| `a15a377b3c5e996f7c61f52d1480628cd5fe5597` | `fix(ci): harden nightly, auto-merge and release gates` |
+| `84d347154ddeab392318bdd6d4393fb2dff4686b` | `test(integration): add synthetic cross-domain functional slices` |
+| `3069a627129ab147d2cade1f4e7075a617a7057c` | `test(reliability): add bounded synthetic wave03 benchmark` |
+
+Each commit ran the worktree pre-commit gate without bypass: staged whitespace check, protected MD5s, staged path policy, repository pre-commit hooks, Bandit on staged Python files and focused pytest. PR #320 remains open for owner review; no merge to `main` was performed. A normal push is the only authorized remote write; live PR head must be verified with `gh pr view 320`.
+
+| Status area | Final status | Basis |
+|---|---|---|
+| A application rendering/SSRF | `IMPLEMENTED`; `TESTED`; `PARTIALLY VERIFIED` | 172 tests, Bandit and independent re-review; residual rendering/SSRF limits and six `F-APP-*` findings remain |
+| B dependency assurance | `IMPLEMENTED`; `PARTIALLY VERIFIED`; `PROPOSED` | 862-alert export and 381-row matrix reconciled; advisories/upgrades `BLOCKED`, approvals proposed, no closure |
+| C DB parity | `IMPLEMENTED`; `TESTED`; `PARTIALLY VERIFIED` | 82-test targeted run and disposable PG16 evidence; schema/migration correction `BLOCKED / NOT APPROVED` |
+| D CI/release | `IMPLEMENTED`; `TESTED`; `PARTIALLY VERIFIED` | 40 chaos/DR tests and 7-part fixture validation; modified workflows `NOT EXECUTED` remotely; protected items `BLOCKED` |
+| E functional slices | `IMPLEMENTED`; `TESTED`; `PARTIALLY VERIFIED` | 9 synthetic tests on canonical services; declaration/emission/offline items `BLOCKED` |
+| F reliability | `IMPLEMENTED`; `TESTED`; `PARTIALLY VERIFIED` | Bounded synthetic benchmark, 11/39-test evidence, no national extrapolation; in-process limits remain |
+| D-020 / D-021 / G1–G12 | `BLOCKED`; `NOT APPROVED` | Named approvals and certification evidence absent |
+| Stable v1.0.0 / production readiness | `BLOCKED`; `NOT DECLARED` | `HOLD=TRUE`; `production_ready_items=0`; no deployment or production DB operation |
+
+### 12.7 Remaining risks and final posture
+
+Remaining risks: 381 open dependency advisories with disabled production reachability; no fresh Trivy/Grype vulnerability database; stale repository scan artifacts; six open application findings outside ownership; trusted-template-source boundary; MUSTACHE custom-delimiter/partial display corruption; application-level-only SSRF protection with resolver/proxy/CA and global-concurrency limits unproven; committed migration `20260815_0023` failing fresh PG16; full ORM/migration drift and baseline-pinned PostgreSQL tests blocked; MyPy plugin missing; CodeQL/`actionlint` unavailable; CI workflows not executed remotely; mutable runners and unpinned Locust; no proof of GitHub environment protections; pharmacy/public-health owner-gated behavior; synthetic in-memory functional and reliability evidence only; and host-contention-sensitive benchmark numbers that are not an SLA.
+
+Final posture: `HOLD=TRUE`; `production_ready_items=0`; G1–G12 `NOT PASSED`; `STABLE_V1_0_0=NOT DECLARED`; `PRODUCTION_READY=NOT DECLARED`. No gate, certification, deployment, merge, force-push, hook bypass, production DB operation, real PHI/government data use or external integration was performed or approved.
