@@ -13,6 +13,8 @@ import hashlib
 import io
 import json
 import logging
+import re
+import tempfile
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -875,10 +877,19 @@ class InvoiceGenerator:
         return (amount * tax_rate / Decimal(100)).quantize(Decimal("0.01"))
 
     def generate_invoice_pdf(self, invoice_id: str) -> str:
-        filename = f"/tmp/invoice_{invoice_id}.pdf"
-        with open(filename, "w") as f:
-            f.write(json.dumps({"invoice_id": invoice_id, "generated_at": datetime.now(UTC).isoformat()}))
-        return filename
+        # Never derive a predictable shared-path filename from caller data: that
+        # permits symlink races and traversal. Use an exclusive 0600 temp file
+        # and sanitize the caller value before using it as a prefix.
+        safe_id = re.sub(r"[^A-Za-z0-9_-]+", "_", invoice_id).strip("_")[:64] or "unknown"
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            prefix=f"invoice_{safe_id}_",
+            suffix=".pdf",
+            delete=False,
+        ) as handle:
+            handle.write(json.dumps({"invoice_id": invoice_id, "generated_at": datetime.now(UTC).isoformat()}))
+            return handle.name
 
 
 # =========================================================================

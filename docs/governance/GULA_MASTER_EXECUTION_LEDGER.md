@@ -202,3 +202,13 @@ Record this ledger update in a follow-up documentation commit on the same isolat
 | Remaining separation | `scripts/constitution_enforcer.py --pre-commit` still reports baseline/tooling failures (import duplication, flake8 E501 style, architecture-guardian timeout, heuristic dead code); it is recorded as a separate quality metric, not claimed as satisfied or equivalent |
 
 No `--no-verify` was used. PR #320 remains open and unmerged.
+
+### 11.4 Additional application security — insecure invoice temp file
+
+- Defect: `backend/app/insurance/financial/engine.py:877-881` wrote to predictable `/tmp/invoice_{invoice_id}.pdf`, permitting symlink races and path traversal from caller-supplied `invoice_id`.
+- Correction: exclusive `tempfile.NamedTemporaryFile` (0600), delimited sanitization of the caller value for the filename prefix, and preservation of the original value inside the JSON payload.
+- Regression file: `backend/tests/test_insurance_invoice_pdf_temp_security.py` — uniqueness, 0600 mode, traversal sanitization and empty-ID fallback.
+- Evidence:
+  - `PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest backend/tests/test_insurance_invoice_pdf_temp_security.py -q` → `3 passed, 1 warning in 0.81s`, exit `0`.
+  - `/home/samertts/.cache/gula-int-py312/bin/python -m ruff check backend/app/insurance/financial/engine.py backend/tests/test_insurance_invoice_pdf_temp_security.py` → `All checks passed!`, exit `0`.
+- No clinical rule, external integration, protected file or release gate was changed.
