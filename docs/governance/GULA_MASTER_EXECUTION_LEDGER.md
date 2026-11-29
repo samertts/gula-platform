@@ -585,9 +585,19 @@ rule source/version/precedence, controlled medicines, cold chain, recall,
 F-083 ownership, event contracts and KIMADIA/external contracts remain
 `NOT APPROVED`; F-APP-003/F-APP-004 wiring remains `PROPOSED / BLOCKED`.
 
-Integration commit: `PENDING_COMMIT_HASH`. PR #320 and PR #319 status after push:
-`PENDING_PR_STATUS`. Until those fields are updated after explicit staging,
-review, commit, and normal push, Wave 04 remains uncommitted.
+Wave 04 engineering integration commit:
+`71fd6cae56546a2f820de87c00730746e2663ea3` (`Wave 04 coordinated engineering
+integration`). It was staged by explicit path (64 mission-owned paths only),
+verified with `git diff --cached --check` exit `0`, committed with hooks enabled,
+and normal-pushed to `execution/gula-master-security-and-parity-20261129`; branch
+divergence remained `0 0` and the staged index was empty after the push.
+Post-push verification: PR #320 `OPEN`, `mergedAt: null`, `mergeCommit: null`,
+base `main`, head OID `71fd6cae56546a2f820de87c00730746e2663ea3`; PR #319
+`OPEN`, `mergedAt: null`, base `main`, head OID
+`f29feb5365117c5d835b7072d34fd6229f4ef48b`, untouched. The remote advisory
+count reported by `git push` was 381 (20 critical, 191 high, 142 moderate,
+28 low), matching the unapplied plan. This ledger reconciliation is recorded in
+a separate follow-up commit; no approval, gate, or production claim is made.
 
 Final posture: `HOLD=TRUE`; `production_ready_items=0`; G1–G12 `NOT PASSED`;
 `STABLE_V1_0_0=NOT DECLARED`; `PRODUCTION_READY=NOT DECLARED`. No gate,
