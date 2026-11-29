@@ -92,6 +92,70 @@ def test_explicit_fk_classification_is_preserved(classification: str) -> None:
     assert result["fk_classification"] == classification
 
 
+@pytest.mark.parametrize(
+    ("inspector_fk", "internal_table_names", "expected"),
+    [
+        (
+            {
+                "constrained_columns": ["parent_id"],
+                "referred_table": "parents",
+                "referred_columns": ["id"],
+            },
+            {"parents"},
+            FK_CLASS_RESOLVED_INTERNAL,
+        ),
+        (
+            {
+                "constrained_columns": ["external_id"],
+                "referred_table": "external_users",
+                "referred_columns": ["id"],
+            },
+            {"parents"},
+            FK_CLASS_RESOLVED_EXTERNAL,
+        ),
+        (
+            {
+                "constrained_columns": [],
+                "referred_table": "parents",
+                "referred_columns": [],
+            },
+            {"parents"},
+            FK_CLASS_INVALID,
+        ),
+    ],
+)
+def test_classify_inspector_shape_fk_matrix(
+    inspector_fk: dict[str, object],
+    internal_table_names: set[str],
+    expected: str,
+) -> None:
+    original = dict(inspector_fk)
+
+    result = classify_orm_fk_dict(inspector_fk, internal_table_names=internal_table_names)
+
+    assert result["fk_classification"] == expected
+    assert inspector_fk == original
+    assert result is not inspector_fk
+
+
+def test_inspector_shape_internal_fk_without_database_fk_emits_missing_database_note() -> None:
+    inspector_fk = {
+        "constrained_columns": ["parent_id"],
+        "referred_table": "parents",
+        "referred_columns": ["id"],
+    }
+
+    notes = classify_fk_comparison_notes(
+        [inspector_fk],
+        [],
+        internal_table_names={"parents"},
+    )
+
+    assert [note["kind"] for note in notes] == [FK_CLASS_MISSING_DB]
+    assert notes[0]["detail"]["column"] == "parent_id"
+    assert notes[0]["detail"]["constrained_columns"] == ["parent_id"]
+
+
 def _db_fk(
     *,
     column: str = "parent_id",
@@ -104,6 +168,97 @@ def _db_fk(
         "referred_columns": referred_columns if referred_columns is not None else ["id"],
         "options": {},
     }
+
+
+@pytest.mark.parametrize(
+    ("orm_fk", "db_fks", "expected_kinds"),
+    [
+        (
+            {
+                "constrained_columns": ["tenant_id", "drug_id"],
+                "referred_table": "parents",
+                "referred_columns": ["tenant_id", "id"],
+            },
+            [
+                {
+                    "constrained_columns": ["tenant_id", "drug_id"],
+                    "referred_table": "parents",
+                    "referred_columns": ["tenant_id", "id"],
+                }
+            ],
+            [],
+        ),
+        (
+            {
+                "constrained_columns": ["tenant_id", "drug_id"],
+                "referred_table": "parents",
+                "referred_columns": ["tenant_id", "id"],
+            },
+            [
+                {
+                    "constrained_columns": ["tenant_id", "drug_id"],
+                    "referred_table": "parents",
+                    "referred_columns": ["tenant_id", "other_id"],
+                }
+            ],
+            [FK_CLASS_ORM_DB_MISMATCH],
+        ),
+        (
+            {
+                "constrained_columns": ["tenant_id", "drug_id"],
+                "referred_table": "parents",
+                "referred_columns": ["tenant_id", "id"],
+            },
+            [
+                {
+                    "constrained_columns": ["tenant_id", "other_drug_id"],
+                    "referred_table": "parents",
+                    "referred_columns": ["tenant_id", "id"],
+                }
+            ],
+            [FK_CLASS_MISSING_DB],
+        ),
+        (
+            {"column": "parent_id", "referred_table": "parents", "referred_column": "id"},
+            [_db_fk()],
+            [],
+        ),
+        (
+            {
+                "column": "canonical_parent_id",
+                "referred_column": "canonical_id",
+                "constrained_columns": ["list_parent_id"],
+                "referred_table": "parents",
+                "referred_columns": ["list_id"],
+            },
+            [
+                {
+                    "constrained_columns": ["canonical_parent_id"],
+                    "referred_table": "parents",
+                    "referred_columns": ["canonical_id"],
+                }
+            ],
+            [],
+        ),
+    ],
+)
+def test_fk_comparison_note_matrix(
+    orm_fk: dict,
+    db_fks: list[dict],
+    expected_kinds: list[str],
+) -> None:
+    original_orm = dict(orm_fk)
+    original_db = [dict(fk) for fk in db_fks]
+
+    notes = classify_fk_comparison_notes(
+        [orm_fk],
+        db_fks,
+        internal_table_names={"parents"},
+    )
+
+    assert [note["kind"] for note in notes] == expected_kinds
+    assert orm_fk == original_orm
+    assert db_fks == original_db
 
 
 def test_internal_fk_with_exact_database_match_emits_no_note() -> None:

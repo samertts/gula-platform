@@ -4,6 +4,13 @@ from __future__ import annotations
 import json
 
 from scripts.parity_audit_core import (
+    FK_CLASS_INVALID,
+    FK_CLASS_MISSING_DB,
+    FK_CLASS_ORM_DB_MISMATCH,
+    FK_CLASS_RESOLVED_EXTERNAL,
+    FK_CLASS_RESOLVED_INTERNAL,
+    classify_fk_comparison_notes,
+    classify_orm_fk_dict,
     compare_checks,
     compare_columns,
     compare_fk_lists,
@@ -159,3 +166,232 @@ def test_repeated_runs_produce_identical_normalized_output():
     a = json.dumps(data, sort_keys=True, indent=2, default=str)
     b = json.dumps(data, sort_keys=True, indent=2, default=str)
     assert a == b
+
+
+def test_inspector_shape_fk_classifies_as_resolved_internal_without_mutation():
+    fk = {
+        "name": "fk_substitution_original",
+        "constrained_columns": ["original_drug_catalog_id"],
+        "referred_table": "pharmacy_drug_catalog",
+        "referred_columns": ["id"],
+        "options": {"ondelete": "CASCADE"},
+    }
+    original = dict(fk)
+
+    result = classify_orm_fk_dict(fk, internal_table_names={"pharmacy_drug_catalog"})
+
+    assert fk == original
+    assert result is not fk
+    assert result["fk_classification"] == FK_CLASS_RESOLVED_INTERNAL
+    assert result["column"] == "original_drug_catalog_id"
+    assert result["referred_column"] == "id"
+    assert result["constrained_columns"] == ["original_drug_catalog_id"]
+    assert result["referred_columns"] == ["id"]
+    assert result["fk_shape_normalized_from"] == "inspector_constrained_columns_referred_columns"
+
+
+def test_inspector_shape_fk_classifies_as_resolved_external():
+    fk = {
+        "constrained_columns": ["external_id"],
+        "referred_table": "external_users",
+        "referred_columns": ["id"],
+        "options": {},
+    }
+
+    result = classify_orm_fk_dict(fk, internal_table_names={"pharmacy_drug_catalog"})
+
+    assert result["fk_classification"] == FK_CLASS_RESOLVED_EXTERNAL
+    assert result["column"] == "external_id"
+    assert result["referred_column"] == "id"
+
+
+def test_inspector_shape_empty_column_lists_are_invalid_not_resolved():
+    fk = {"constrained_columns": [], "referred_table": "pharmacy_drug_catalog", "referred_columns": []}
+
+    result = classify_orm_fk_dict(fk, internal_table_names={"pharmacy_drug_catalog"})
+
+    assert result["fk_classification"] == FK_CLASS_INVALID
+
+
+def test_canonical_none_column_wins_over_inspector_lists():
+    fk = {
+        "column": None,
+        "referred_column": None,
+        "constrained_columns": ["drug_id"],
+        "referred_table": "pharmacy_drug_catalog",
+        "referred_columns": ["id"],
+    }
+
+    result = classify_orm_fk_dict(fk, internal_table_names={"pharmacy_drug_catalog"})
+
+    assert result["fk_classification"] == FK_CLASS_INVALID
+    assert "fk_shape_normalized_from" not in result
+
+
+def test_inspector_composite_fk_keeps_full_lists_and_classifies_from_first_pair():
+    fk = {
+        "constrained_columns": ["tenant_id", "drug_id"],
+        "referred_table": "pharmacy_drug_catalog",
+        "referred_columns": ["tenant_id", "id"],
+        "options": {},
+    }
+
+    result = classify_orm_fk_dict(fk, internal_table_names={"pharmacy_drug_catalog"})
+
+    assert result["fk_classification"] == FK_CLASS_RESOLVED_INTERNAL
+    assert result["column"] == "tenant_id"
+    assert result["referred_column"] == "tenant_id"
+    assert result["constrained_columns"] == ["tenant_id", "drug_id"]
+    assert result["referred_columns"] == ["tenant_id", "id"]
+
+
+def test_inspector_shape_fk_comparison_notes_match_db_fk():
+    orm_fks = [
+        {
+            "constrained_columns": ["original_drug_catalog_id"],
+            "referred_table": "pharmacy_drug_catalog",
+            "referred_columns": ["id"],
+            "options": {},
+        }
+    ]
+    db_fks = [
+        {
+            "constrained_columns": ["original_drug_catalog_id"],
+            "referred_table": "pharmacy_drug_catalog",
+            "referred_columns": ["id"],
+            "options": {},
+        }
+    ]
+
+    notes = classify_fk_comparison_notes(
+        orm_fks,
+        db_fks,
+        internal_table_names={"pharmacy_drug_catalog"},
+    )
+
+    assert notes == []
+
+
+def test_composite_inspector_fk_matches_composite_db_fk_without_mutation():
+    orm_fk = {
+        "constrained_columns": ["tenant_id", "drug_id"],
+        "referred_table": "pharmacy_drug_catalog",
+        "referred_columns": ["tenant_id", "id"],
+        "options": {},
+    }
+    db_fk = {
+        "constrained_columns": ["tenant_id", "drug_id"],
+        "referred_table": "pharmacy_drug_catalog",
+        "referred_columns": ["tenant_id", "id"],
+        "options": {},
+    }
+    original_orm = dict(orm_fk)
+    original_db = dict(db_fk)
+
+    notes = classify_fk_comparison_notes(
+        [orm_fk],
+        [db_fk],
+        internal_table_names={"pharmacy_drug_catalog"},
+    )
+
+    assert notes == []
+    assert orm_fk == original_orm
+    assert db_fk == original_db
+
+
+def test_composite_inspector_fk_referred_list_mismatch_is_reported():
+    orm_fk = {
+        "constrained_columns": ["tenant_id", "drug_id"],
+        "referred_table": "pharmacy_drug_catalog",
+        "referred_columns": ["tenant_id", "id"],
+        "options": {},
+    }
+    db_fk = {
+        "constrained_columns": ["tenant_id", "drug_id"],
+        "referred_table": "pharmacy_drug_catalog",
+        "referred_columns": ["tenant_id", "other_id"],
+        "options": {},
+    }
+
+    notes = classify_fk_comparison_notes(
+        [orm_fk],
+        [db_fk],
+        internal_table_names={"pharmacy_drug_catalog"},
+    )
+
+    assert [note["kind"] for note in notes] == [FK_CLASS_ORM_DB_MISMATCH]
+    assert notes[0]["detail"]["orm"]["constrained_columns"] == ["tenant_id", "drug_id"]
+    assert notes[0]["detail"]["db"]["referred_columns"] == ["tenant_id", "other_id"]
+    assert FK_CLASS_MISSING_DB not in [note["kind"] for note in notes]
+
+
+def test_composite_inspector_fk_constrained_list_mismatch_is_missing_db():
+    orm_fk = {
+        "constrained_columns": ["tenant_id", "drug_id"],
+        "referred_table": "pharmacy_drug_catalog",
+        "referred_columns": ["tenant_id", "id"],
+        "options": {},
+    }
+    db_fk = {
+        "constrained_columns": ["tenant_id", "other_drug_id"],
+        "referred_table": "pharmacy_drug_catalog",
+        "referred_columns": ["tenant_id", "id"],
+        "options": {},
+    }
+
+    notes = classify_fk_comparison_notes(
+        [orm_fk],
+        [db_fk],
+        internal_table_names={"pharmacy_drug_catalog"},
+    )
+
+    assert [note["kind"] for note in notes] == [FK_CLASS_MISSING_DB]
+    assert notes[0]["detail"]["constrained_columns"] == ["tenant_id", "drug_id"]
+
+
+def test_canonical_scalar_fk_comparison_path_unchanged():
+    orm_fk = {"column": "parent_id", "referred_table": "parents", "referred_column": "id"}
+    db_fk = {
+        "constrained_columns": ["parent_id"],
+        "referred_table": "parents",
+        "referred_columns": ["id"],
+        "options": {},
+    }
+
+    notes = classify_fk_comparison_notes(
+        [orm_fk],
+        [db_fk],
+        internal_table_names={"parents"},
+    )
+
+    assert notes == []
+
+
+def test_canonical_explicit_keys_win_over_conflicting_inspector_lists_in_comparison():
+    orm_fk = {
+        "column": "canonical_parent_id",
+        "referred_column": "canonical_id",
+        "constrained_columns": ["list_parent_id"],
+        "referred_table": "parents",
+        "referred_columns": ["list_id"],
+    }
+    canonical_db_fk = {
+        "constrained_columns": ["canonical_parent_id"],
+        "referred_table": "parents",
+        "referred_columns": ["canonical_id"],
+        "options": {},
+    }
+    original = dict(orm_fk)
+
+    classified = classify_orm_fk_dict(orm_fk, internal_table_names={"parents"})
+    notes = classify_fk_comparison_notes(
+        [orm_fk],
+        [canonical_db_fk],
+        internal_table_names={"parents"},
+    )
+
+    assert classified["column"] == "canonical_parent_id"
+    assert classified["referred_column"] == "canonical_id"
+    assert "fk_shape_normalized_from" not in classified
+    assert notes == []
+    assert orm_fk == original

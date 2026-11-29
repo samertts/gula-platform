@@ -11,10 +11,36 @@ FK_CLASS_MISSING_DB = "MISSING_DATABASE_FK"
 FK_CLASS_ORM_DB_MISMATCH = "ORM_DATABASE_FK_MISMATCH"
 FK_CLASS_UNKNOWN = "UNKNOWN"
 FK_CLASS_NOT_VERIFIED = "NOT_VERIFIED"
+FK_SHAPE_NORMALIZED_FROM_INSPECTOR = "inspector_constrained_columns_referred_columns"
+
+
+def _canonical_fk_shape(orm_fk: dict[str, Any]) -> dict[str, Any]:
+    """Copy an FK dict and add canonical scalar keys for Inspector-shaped input.
+
+    SQLAlchemy Inspector emits ``constrained_columns`` and ``referred_columns``
+    lists, while the canonical auditor shape uses scalar ``column`` and
+    ``referred_column`` keys. The Inspector lists are preserved; scalar aliases
+    are derived from their first elements and labeled as a projection. Explicit
+    canonical keys (including ``None``) always win, so a canonical
+    ``INVALID_FK_DEFINITION`` is never repaired from list metadata.
+    """
+    out = dict(orm_fk)
+    if "column" in out or "referred_column" in out:
+        return out
+    constrained = out.get("constrained_columns")
+    referred = out.get("referred_columns")
+    if not isinstance(constrained, (list, tuple)) or not isinstance(referred, (list, tuple)):
+        return out
+    if not constrained or not referred:
+        return out
+    out["column"] = constrained[0]
+    out["referred_column"] = referred[0]
+    out["fk_shape_normalized_from"] = FK_SHAPE_NORMALIZED_FROM_INSPECTOR
+    return out
 
 
 def classify_orm_fk_dict(orm_fk: dict[str, Any], *, internal_table_names: set | None = None) -> dict[str, Any]:
-    """Canonical classification for an ORM FK dict (auditor-style shape).
+    """Canonical classification for an auditor- or Inspector-shaped ORM FK dict.
 
     Semantics (canonical):
     - RESOLVED_INTERNAL_FK: referred_table/column resolved and referred_table is in internal_table_names (known ORM set) OR
@@ -23,9 +49,13 @@ def classify_orm_fk_dict(orm_fk: dict[str, Any], *, internal_table_names: set | 
     - UNRESOLVED_EXTERNAL_FK: cannot resolve target (missing table/col or resolution error) — metadata incomplete.
     - INVALID_FK_DEFINITION: structurally invalid definition (e.g. missing parent column context) — not the same as unresolved metadata.
     - MISSING_DATABASE_FK / ORM_DATABASE_FK_MISMATCH / UNKNOWN / NOT_VERIFIED are comparison outcomes (set by comparator), not pure ORM resolution.
+
+    Inspector-shaped input is accepted without mutating the caller's dict. The
+    canonical auditor keys are added as first-element projections while the
+    original list fields remain intact for full-fidelity comparison.
     """
     internal_table_names = internal_table_names or set()
-    out = dict(orm_fk)
+    out = _canonical_fk_shape(orm_fk)
     # If already classified by a richer source, preserve unless it is a generic placeholder
     existing = out.get("fk_classification")
     if existing in (
@@ -163,9 +193,22 @@ def compare_fk_lists(orm_fks: list[dict[str, Any]], db_fks: list[dict[str, Any]]
 
 
 def classify_fk_comparison_notes(orm_fks: list[dict[str, Any]], db_fks: list[dict[str, Any]], *, internal_table_names: set | None = None) -> list[dict[str, Any]]:
-    """Canonical FK classification notes for a table pair (pure)."""
+    """Canonical FK classification notes for a table pair (pure).
+
+    Inspector-shaped ORM FKs are compared by their full ordered constrained and
+    referred column lists. Canonical scalar FKs keep the existing scalar path,
+    and explicit canonical keys always win over any list metadata present.
+    """
     internal_table_names = internal_table_names or set()
     notes: list[dict[str, Any]] = []
+
+    def _column_lists(fk: dict[str, Any]) -> tuple[tuple[Any, ...], tuple[Any, ...]] | None:
+        constrained = fk.get("constrained_columns")
+        referred = fk.get("referred_columns")
+        if not isinstance(constrained, (list, tuple)) or not isinstance(referred, (list, tuple)):
+            return None
+        return tuple(constrained), tuple(referred)
+
     for f in orm_fks or []:
         cf = classify_orm_fk_dict(f, internal_table_names=internal_table_names)
         cls = cf.get("fk_classification")
@@ -178,8 +221,24 @@ def classify_fk_comparison_notes(orm_fks: list[dict[str, Any]], db_fks: list[dic
         elif cls == FK_CLASS_RESOLVED_INTERNAL:
             found = False
             mismatch = False
+            orm_lists = (
+                _column_lists(cf)
+                if cf.get("fk_shape_normalized_from") == FK_SHAPE_NORMALIZED_FROM_INSPECTOR
+                else None
+            )
             for dbf in db_fks or []:
-                if dbf.get("referred_table") == cf.get("referred_table") and list(dbf.get("constrained_columns") or []) == [cf.get("column")]:
+                if dbf.get("referred_table") != cf.get("referred_table"):
+                    continue
+                db_lists = _column_lists(dbf)
+                if orm_lists is not None and db_lists is not None:
+                    if db_lists[0] != orm_lists[0]:
+                        continue
+                    if db_lists[1] != orm_lists[1]:
+                        notes.append({"kind": FK_CLASS_ORM_DB_MISMATCH, "detail": {"orm": cf, "db": dbf}})
+                        mismatch = True
+                    else:
+                        found = True
+                elif list(dbf.get("constrained_columns") or []) == [cf.get("column")]:
                     if list(dbf.get("referred_columns") or []) != [cf.get("referred_column")]:
                         notes.append({"kind": FK_CLASS_ORM_DB_MISMATCH, "detail": {"orm": cf, "db": dbf}})
                         mismatch = True
