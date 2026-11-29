@@ -5,8 +5,8 @@
 **Owner:** Repository Owner
 **Executor:** OpenCode
 **Repository:** `/home/samertts/workspace/projects/gula-integration`
-**Branch:** `integration/gula-unification-v1`
-**HEAD:** `2206654dc713ea2de8c564a3207dfe05fde23549`
+**Branch:** `execution/gula-master-security-and-parity-20261129`
+**HEAD:** `2e1d833e0686a4cfd7bb64af2ec86aabbf2d17f1` (baseline `2206654dc713ea2de8c564a3207dfe05fde23549`)
 **Upstream:** `origin/main` (`ssh://git@ssh.github.com:443/samertts/gula-platform.git`)
 **Program release position:** `HOLD`
 **Ledger rule:** every entry must be evidence-backed, reversible where applicable, and must not upgrade a gate by assertion.
@@ -18,8 +18,8 @@
 | Item | Verified value | Evidence |
 |---|---|---|
 | Repository root | `/home/samertts/workspace/projects/gula-integration` | `git rev-parse --show-toplevel` |
-| Branch | `integration/gula-unification-v1` | `git branch --show-current` |
-| HEAD | `2206654dc713ea2de8c564a3207dfe05fde23549` | `git rev-parse HEAD` |
+| Branch | `execution/gula-master-security-and-parity-20261129` | `git branch --show-current` |
+| HEAD | `2e1d833e0686a4cfd7bb64af2ec86aabbf2d17f1` | `git rev-parse HEAD` |
 | Branch upstream | `origin/main` | `git rev-parse --abbrev-ref --symbolic-full-name @{u}` |
 | Remote fetch/push | `ssh://git@ssh.github.com:443/samertts/gula-platform.git` | `git remote -v` |
 | Working-tree entries | 554 at mission start | `git status --short \| wc -l` |
@@ -28,7 +28,7 @@
 | MPI final audit | unchanged MD5 `1a02c01563c93b07a7cdb92c0462bf36` | recorded baseline |
 | MPI findings | unchanged MD5 `ea3969d09aaf7b0b28a065838b44a594` | recorded baseline |
 | Sibling `gula-platform` | read-only; not entered as working directory | mission constraint and prior evidence |
-| New commits in this mission | none | HEAD unchanged |
+| New commits in this mission | `0361ef4a4433fb500293dc0a37cf919699c23fc8`, `2e1d833e0686a4cfd7bb64af2ec86aabbf2d17f1` | `git log` |
 
 **Working-tree preservation:** all pre-existing tracked, staged, untracked, renamed and generated files are preserved. No `git add .`, reset, clean, checkout discard, rebase, force-push, merge, PR, deploy, operational database connection, external system call, test weakening, or protected governance edit has been performed.
 
@@ -164,3 +164,41 @@ No strict 872-test gate result, PostgreSQL migration rehearsal, production datab
 ## 10. Next exact action
 
 Record this ledger update in a follow-up documentation commit on the same isolated branch and push it normally. Keep PR #320 open for owner review; do not merge. Continue remaining authorized work only within approved boundaries: finish residual notification/SSRF engineering if independently reviewed, resolve dependency advisories with authorized lock changes, and await approval for workflow/build corrections. Do not stage pre-existing dirty/untracked Pharmacy or workflow/build files, force-push, push directly to `main`, merge to `main`, bypass reviews/checks, deploy, connect to production, alter HOLD, or certify D-020/D-021.
+
+---
+
+## 11. Continuation Directive 002 — state audit and hook repair
+
+### 11.1 Verified state and remote authority
+
+| Check | Result |
+|---|---|
+| Repository root | `/home/samertts/workspace/projects/gula-integration` |
+| Git topology | linked worktree of `gula-platform`; git dir `/home/samertts/workspace/projects/gula-platform/.git/worktrees/gula-integration` |
+| Branch / HEAD | `execution/gula-master-security-and-parity-20261129` / `2e1d833e0686a4cfd7bb64af2ec86aabbf2d17f1` |
+| Expected commits | `0361ef4a4433fb500293dc0a37cf919699c23fc8`, `2e1d833e0686a4cfd7bb64af2ec86aabbf2d17f1` — both present |
+| PR #320 | OPEN, base `main`, head `execution/gula-master-security-and-parity-20261129`, author `samertts` |
+| PR #319 | OPEN, untouched, base `main`, head `execution/gula-autonomous-core-engineering-001-20261127` |
+| Protected MD5s | all three unchanged |
+| Remote | `ssh://git@ssh.github.com:443/samertts/gula-platform.git`, repo owner `samertts`, viewer permission `ADMIN` |
+| Authority determination | prior owner mandate + ledger authority table authorize normal pushes/PRs to this owner repository; no additional remote write performed before verification |
+
+### 11.2 PR #320 diff audit
+
+- Diff `2206654d..0361ef4a`: 10 files, `941` insertions, `5` deletions; second commit changes only this ledger (`8` insertions, `7` deletions).
+- No `.github/workflows/**`, Dockerfile, dependency manifest, gate script, clinical rule, ADR or protected governance document was added or modified.
+- Modified production code is limited to notification rendering and control-plane health validation. All test diffs are additions; no skip, xfail, filter, deletion or weakening was found.
+- `AI_OPERATING_CONSTITUTION.md` is absent on this branch, so the inherited sibling-worktree hook cannot run its validator here. This is a branch-topology defect, not evidence of a disabled control.
+
+### 11.3 Hook incident and repair
+
+| Stage | Finding |
+|---|---|
+| Inherited hook | calls `scripts/validate_constitution.py`, absent on this branch; copy from sibling branch also fails because `AI_OPERATING_CONSTITUTION.md` is absent |
+| Earlier local hook | ran whitespace, checksums, protected paths, `py_compile`, Bandit and focused pytest but did **not** run `.pre-commit-config.yaml`; **not formally equivalent** |
+| Repository-configured hooks | `.pre-commit-config.yaml` defines check-yaml/toml/json, merge conflicts, EOF fixer, trailing whitespace, large files, private keys, flake8 `E9,F821`, migration policy and backend `py_compile` |
+| Repair | enabled `extensions.worktreeConfig`, set worktree-local `core.hooksPath` to `.gula-hooks`, and installed a hook that runs the full `pre-commit run --hook-stage commit --files ...` configuration plus protected-path, Bandit, and focused-pytest checks |
+| Configuration hook result | `pre-commit run --hook-stage commit --files <10 PR files>` initially failed at `end-of-file-fixer` on `backend/tests/test_national_notification_platform.py`; the EOF fix is included in this repair commit |
+| Remaining separation | `scripts/constitution_enforcer.py --pre-commit` still reports baseline/tooling failures (import duplication, flake8 E501 style, architecture-guardian timeout, heuristic dead code); it is recorded as a separate quality metric, not claimed as satisfied or equivalent |
+
+No `--no-verify` was used. PR #320 remains open and unmerged.

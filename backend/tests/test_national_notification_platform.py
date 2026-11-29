@@ -754,6 +754,3 @@ class TestStats:
         await svc.send(channel=NotificationChannel.EMAIL, recipients=["a@b.com"])
         stats = await svc.get_stats()
         assert stats["total"] >= 1
-
-
-
