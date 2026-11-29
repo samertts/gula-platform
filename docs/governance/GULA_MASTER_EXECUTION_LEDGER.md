@@ -6,7 +6,7 @@
 **Executor:** OpenCode
 **Repository:** `/home/samertts/workspace/projects/gula-integration`
 **Branch:** `execution/gula-master-security-and-parity-20261129`
-**HEAD:** `fedf4aed231fa6d614e0f2f732725e20819cab31` (baseline `2206654dc713ea2de8c564a3207dfe05fde23549`)
+**HEAD at last topology verification:** `fedf4aed231fa6d614e0f2f732725e20819cab31` (baseline `2206654dc713ea2de8c564a3207dfe05fde23549`). This ledger cannot record its own final tip without another commit; use `git rev-parse HEAD` for the live value.
 **Upstream:** `origin/execution/gula-master-security-and-parity-20261129` (remote `ssh://git@ssh.github.com:443/samertts/gula-platform.git`; PR base `main`)
 **Program release position:** `HOLD`
 **Ledger rule:** every entry must be evidence-backed, reversible where applicable, and must not upgrade a gate by assertion.
@@ -19,7 +19,7 @@
 |---|---|---|
 | Repository root | `/home/samertts/workspace/projects/gula-integration` | `git rev-parse --show-toplevel` |
 | Branch | `execution/gula-master-security-and-parity-20261129` | `git branch --show-current` |
-| HEAD | `fedf4aed231fa6d614e0f2f732725e20819cab31` | `git rev-parse HEAD` |
+| HEAD at last topology verification | `fedf4aed231fa6d614e0f2f732725e20819cab31` | `git rev-parse HEAD` immediately before the ledger reconciliation commits |
 | Branch upstream | `origin/execution/gula-master-security-and-parity-20261129` | `git rev-parse --abbrev-ref --symbolic-full-name @{u}` |
 | Remote fetch/push | `ssh://git@ssh.github.com:443/samertts/gula-platform.git` | `git remote -v` |
 | Working-tree entries | 554 at mission start | `git status --short \| wc -l` |
@@ -155,7 +155,7 @@ New isolated branch: `execution/gula-master-security-and-parity-20261129` from b
 | `17c050dc0ab1e2ec7f95fad879ee8b0f99ce0414` | `evidence(verify): record disposable PG16 migration and parity results` |
 | `fedf4aed231fa6d614e0f2f732725e20819cab31` | `fix(review): correct latency gate, dry-run builds and bounded reads` |
 
-- Current PR #320: `OPEN`, not merged, base `main`, head `execution/gula-master-security-and-parity-20261129`, head OID `fedf4aed231fa6d614e0f2f732725e20819cab31`, URL `https://github.com/samertts/gula-platform/pull/320`.
+- PR #320 at last topology verification: `OPEN`, not merged, base `main`, head `execution/gula-master-security-and-parity-20261129`, head OID `fedf4aed231fa6d614e0f2f732725e20819cab31`, URL `https://github.com/samertts/gula-platform/pull/320`. Subsequent ledger-only commits advance the PR head; use `gh pr view 320` for the live value.
 - Normal pushes only to `origin/execution/gula-master-security-and-parity-20261129`; no force-push, no direct `main` push, no protected branch/tag update.
 - Hereditary sibling-worktree hook could not run its validator in this branch topology; no `--no-verify` was used. Worktree-local `.gula-hooks/pre-commit` ran whitespace checks, protected MD5s, path policy, repository pre-commit hooks, Bandit and focused pytest. Latest commit gate: **58 passed, 1 warning in 0.47s, exit 0**.
 - PR #319 remains `OPEN`, base `main`, head `execution/gula-autonomous-core-engineering-001-20261127`, untouched and not merged by this mission.
@@ -375,7 +375,7 @@ Verified after commit `fedf4aed`:
 | `git rev-parse HEAD` | `fedf4aed231fa6d614e0f2f732725e20819cab31` |
 | Branch / upstream | `execution/gula-master-security-and-parity-20261129` / `origin/execution/gula-master-security-and-parity-20261129` |
 | Worktree status | branch tracks remote with no ahead/behind divergence; pre-existing unrelated dirty files preserved |
-| PR #320 | `OPEN`, `mergedAt: null`, `mergeCommit: null`, base `main`, head OID `fedf4aed…` |
+| PR #320 at that verification | `OPEN`, `mergedAt: null`, `mergeCommit: null`, base `main`, head OID `fedf4aed…` |
 | PR #319 | `OPEN`, `mergedAt: null`, base `main`, untouched |
 | Protected governance MD5s | `effdfeaf10234678d83b2668c4489552`, `1a02c01563c93b07a7cdb92c0462bf36`, `ea3969d09aaf7b0b28a065838b44a594` — unchanged |
 
