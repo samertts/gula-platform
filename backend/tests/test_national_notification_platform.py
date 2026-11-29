@@ -463,6 +463,53 @@ class TestTemplates:
         assert body == "Body: Test"
 
     @pytest.mark.asyncio
+    async def test_render_jinja2_escapes_html_channel_body_data(self, svc, repos):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-escape", channel=NotificationChannel.EMAIL,
+            subject_template="Hi {{user}}", body_template="Body: {{msg}}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        subject, body = await svc.render_template(
+            t.id,
+            NotificationChannel.EMAIL,
+            {"user": "<script>alert(1)</script>", "msg": "A & B <img src=x onerror=alert(1)>"},
+        )
+        # Subjects remain plain text; HTML-capable bodies must escape untrusted data.
+        assert subject == "Hi <script>alert(1)</script>"
+        assert body == "Body: A &amp; B &lt;img src=x onerror=alert(1)&gt;"
+        assert "<script>" not in body
+        assert "<img" not in body
+
+    @pytest.mark.asyncio
+    async def test_render_jinja2_escapes_in_app_body_data(self, svc, repos):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-in-app", channel=NotificationChannel.IN_APP,
+            subject_template="Hi {{user}}", body_template="Body: {{msg}}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        _subject, body = await svc.render_template(
+            t.id,
+            NotificationChannel.IN_APP,
+            {"user": "Ali", "msg": "<b>unsafe</b>"},
+        )
+        assert body == "Body: &lt;b&gt;unsafe&lt;/b&gt;"
+
+    @pytest.mark.asyncio
+    async def test_render_jinja2_keeps_plain_text_body_data_literal(self, svc, repos):
+        t = await repos["template"].save(NotificationTemplate(
+            id=_ulid(), name="J-plain", channel=NotificationChannel.SMS,
+            subject_template="Hi {{user}}", body_template="Body: {{msg}}",
+            template_engine=TemplateEngine.JINJA2,
+        ))
+        subject, body = await svc.render_template(
+            t.id,
+            NotificationChannel.SMS,
+            {"user": "Ali", "msg": "A & B <pending>"},
+        )
+        assert subject == "Hi Ali"
+        assert body == "Body: A & B <pending>"
+
+    @pytest.mark.asyncio
     async def test_render_mustache(self, svc, repos):
         t = await repos["template"].save(NotificationTemplate(
             id=_ulid(), name="M", channel=NotificationChannel.EMAIL,

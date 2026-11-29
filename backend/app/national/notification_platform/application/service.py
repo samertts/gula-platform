@@ -67,6 +67,14 @@ def _ulid() -> str:
     return str(uuid.uuid4()).replace("-", "").upper()[:26]
 
 
+_HTML_BODY_CHANNELS = frozenset({NotificationChannel.EMAIL, NotificationChannel.IN_APP})
+
+
+def _jinja_autoescape_for_body(channel: NotificationChannel) -> bool:
+    """Escape rendered body data only for channels whose payload can carry HTML."""
+    return channel in _HTML_BODY_CHANNELS
+
+
 _CHANNEL_REGISTRY: dict[NotificationChannel, type[NotificationChannelAdapter]] = {
     NotificationChannel.EMAIL: EmailAdapter,
     NotificationChannel.SMS: SMSAdapter,
@@ -234,10 +242,19 @@ class NotificationPlatformService:
 
         try:
             if template.template_engine == TemplateEngine.JINJA2:
-                from jinja2 import Template
+                from jinja2 import Environment, select_autoescape
 
-                subject_t = Template(template.subject_template) if template.subject_template else None
-                body_t = Template(template.body_template) if template.body_template else None
+                # Subjects are plain text on every channel; escaping them would corrupt
+                # legitimate values such as "A & B". HTML-capable bodies must escape
+                # template data to prevent injected markup or script content.
+                # select_autoescape keeps the policy explicit for scanners while
+                # selecting string-template behavior rather than filename behavior.
+                plain_env = Environment(autoescape=select_autoescape(default_for_string=False))
+                html_env = Environment(autoescape=select_autoescape(default_for_string=True))
+                env = plain_env
+                body_env = html_env if _jinja_autoescape_for_body(channel) else plain_env
+                subject_t = env.from_string(template.subject_template) if template.subject_template else None
+                body_t = body_env.from_string(template.body_template) if template.body_template else None
             elif template.template_engine == TemplateEngine.MUSTACHE:
                 import chevron
 

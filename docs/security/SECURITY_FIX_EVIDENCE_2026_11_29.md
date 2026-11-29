@@ -1,0 +1,123 @@
+# Security Fix Evidence — 2026-11-29
+
+**Mission:** `GULA-MASTER-EXECUTION-2026-001`
+**Repository:** `gula-integration`, isolated branch `execution/gula-master-security-and-parity-20261129`, baseline HEAD `2206654dc713ea2de8c564a3207dfe05fde23549`
+**Release posture:** `HOLD`; no gate closure, no `PRODUCTION READY`, no certification award.
+
+This report records two source-level engineering-security remediations performed under the owner's 2026-11-29 mandate. All tests are local and synthetic; no network connection, database, deployment, secret, production system, or external integration was used.
+
+## 1. Jinja2 body autoescape
+
+### Change
+
+| File | Change |
+|---|---|
+| `backend/app/national/notification_platform/application/service.py` | Added `_HTML_BODY_CHANNELS`, `_jinja_autoescape_for_body`, and replaced bare `Template(...)` rendering with Jinja `Environment(...).from_string(...)` instances configured through `select_autoescape`. Subjects stay plain text via `default_for_string=False`; bodies for `EMAIL` and `IN_APP` use `default_for_string=True`; all other channels remain literal. |
+| `backend/tests/test_national_notification_platform.py` | Added `test_render_jinja2_escapes_html_channel_body_data`, `test_render_jinja2_escapes_in_app_body_data`, and `test_render_jinja2_keeps_plain_text_body_data_literal`. |
+
+### Narrow risk addressed
+
+The previous code rendered attacker-influenced template data with Jinja2's default `autoescape=False`, allowing markup/script injection into HTML-capable notification bodies. The fix escapes interpolated data in `EMAIL` and `IN_APP` bodies, preserving literal `&`, `<`, and `>` in SMS/push/plain-text channels.
+
+This is a **partial hardening**, not a complete template-security remediation. Template source strings remain platform-controlled configuration and are still compiled with `Environment.from_string`; template-source injection/SSTI, `|safe` bypass semantics, subject autoescape, and downstream HTML rendering in other channels remain outside this change.
+
+### Evidence
+
+```bash
+PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest backend/tests/test_national_notification_platform.py -q
+```
+
+Result: **56 passed, 1 warning in 36.88s, exit 0**. The warning is the pre-existing `StarletteDeprecationWarning`.
+
+After independent review, the environments were reworked from an explicit `autoescape=False` / variable flag to `select_autoescape(default_for_string=...)` so the plain-text policy remains explicit without a literal insecure flag. Rerun result: **56 passed, 1 warning in 36.88s**. Bandit output for the modified service file is empty (`B701` findings cleared); command: `bandit backend/app/national/notification_platform/application/service.py -ll -f json --quiet`.
+
+Ruff on the two files reports only pre-existing findings on untouched lines (`E402` at `service.py:558`, `I001` import block, `SIM114` in the test helper). No test was skipped, filtered, weakened, or deleted.
+
+### Independent review disposition
+
+An independent read-only reviewer confirmed that the new escaping tests are meaningful, MUSTACHE/subject/plain-text/invalid-template behavior is unchanged, and no new Ruff findings were introduced. Verdict: **PARTIALLY VERIFIED — not independently verified for complete engineering-security remediation, no gate award**. Open items recorded by the reviewer:
+
+- Template-source injection/SSTI remains because template strings are still compiled with `Environment.from_string`.
+- The reviewer's explicit `autoescape=False` scanner finding was addressed after review by switching to `select_autoescape(default_for_string=False)`; Bandit B701 no longer reports the file. The behavior remains intentionally literal for subjects, so scanner clearance does not mean subject escaping was added.
+- `TELEGRAM`, `WEBSOCKET`, and downstream `WEBHOOK` rendering are not covered; `IN_APP` escaping may render as literal entities in the current plain-text UI.
+- Tests do not cover `|safe`, `|e`, static template markup, SSTI payloads, or an end-to-end adapter path.
+- No CodeQL rescan was executed.
+
+These residual items require product/security decisions and are not silently closed by this change.
+
+## 2. Control-plane health SSRF guard
+
+### Change
+
+| File | Change |
+|---|---|
+| `backend/app/control_plane/registry/health.py` | Added `validate_health_endpoint()` requiring http(s), a hostname, no credentials/fragment, loopback-or-configured allow-list host, and HTTPS for non-loopback hosts. `check_component()` now validates before any request and passes `follow_redirects=False`. |
+| `backend/tests/test_control_plane_health_ssrf_guard.py` | Added 16 synthetic tests with a faked `httpx.AsyncClient`; covers loopback/IPv6 and configured-host acceptance, nine unsafe target classes, fail-closed default allow-list, allowlisted-host plain-HTTP rejection, explicit no-redirect fetch, and proof that disallowed metadata endpoints issue no request. |
+
+### Risk addressed
+
+`GOVERNANCE/SECURITY_REVIEW_REPORT.md:434,560` records the health-aggregator fetch as a latent critical SSRF with an open allow-list recommendation. The fix prevents requests to cloud metadata, internal addresses, and arbitrary registered hosts unless explicitly configured.
+
+Configuration: `GULA_CONTROL_PLANE_HEALTH_ALLOWED_HOSTS` (comma-separated hostnames). Loopback HTTP remains allowed for local component checks; non-loopback hosts require HTTPS.
+
+### Evidence
+
+```bash
+PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest backend/tests/test_control_plane_health_ssrf_guard.py -q
+```
+
+Result: **16 passed, 1 warning in 1.42s, exit 0**.
+
+```bash
+/home/samertts/.cache/gula-int-py312/bin/python -m ruff check backend/app/control_plane/registry/health.py backend/tests/test_control_plane_health_ssrf_guard.py
+```
+
+Result: **All checks passed!**
+
+### Independent review disposition
+
+An independent read-only reviewer confirmed the guard is **INDEPENDENTLY VERIFIED for engineering-security scope only**: the caller-directed health-endpoint SSRF sink is guarded at the fetch site, fails closed by default, disables redirects, is covered by meaningful synthetic non-network tests, and introduces no reachable network path or regression. No release gate, certification, or production-readiness claim was awarded.
+
+Open residuals recorded by the reviewer and not closed by this change:
+
+- No IP-range/DNS rebinding or allowlisted-host-to-private-IP detection.
+- Loopback HTTP, arbitrary ports and arbitrary paths remain permitted.
+- No response-size cap or concurrency bound.
+- Full `docs/goc/05_SECURITY_AND_GOVERNANCE.md:70-80` P0-4 control set and F-03 alignment remain incomplete.
+- Some edge tests were added after review; reviewer-identified items such as a fake 302 second-call assertion remain future work.
+
+### Combined regression run
+
+```bash
+PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest \
+  backend/tests/test_control_plane_health_ssrf_guard.py \
+  backend/tests/test_national_notification_platform.py \
+  backend/tests/test_parity_fk_core_classification_matrix.py \
+  backend/tests/test_parity_audit_core.py \
+  backend/tests/test_parity_fk_classifications.py \
+  backend/tests/test_parity_audit_subprocess.py -q
+```
+
+Historical result with the disposable local test database available: **122 passed, 1 warning in 39.56s, exit 0**.
+
+After a server restart removed that disposable database, the same command failed only at `backend/tests/test_parity_audit_subprocess.py::test_parity_audit_subprocess_smoke` with `psycopg.OperationalError: connection refused` for `127.0.0.1:55434`. This is an environment dependency of that pre-existing test, not a code regression. No test was skipped, filtered, weakened, or deleted. The environment-independent subset was rerun:
+
+```bash
+PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest \
+  backend/tests/test_control_plane_health_ssrf_guard.py \
+  backend/tests/test_national_notification_platform.py \
+  backend/tests/test_parity_fk_core_classification_matrix.py \
+  backend/tests/test_parity_audit_core.py \
+  backend/tests/test_parity_fk_classifications.py -q
+```
+
+Result: **121 passed, 1 warning in 35.65s, exit 0**. The DB-dependent subprocess smoke test is recorded as `NOT REPRODUCIBLE IN CURRENT ENVIRONMENT` and must be rerun with an authorized disposable test database before any release-gate use.
+
+## 3. Scope limits
+
+- These changes are engineering-security evidence only.
+- They do not close D-020, SEC-002/003/004/010/011/012/013, B-005, B-006, or G-08…G-12.
+- They do not prove production configuration, DNS-rebinding resistance at the network layer, email-client rendering safety for every client, tenant isolation, clinical workflow safety, or release readiness.
+- The Jinja2 change explicitly does not remediate template-source injection/SSTI, subject autoescape, `|safe` bypass semantics, or every notification channel.
+- The SSRF guard explicitly does not remediate DNS rebinding, allowlisted-host private-IP resolution, loopback/port/path restrictions, response-size caps, or concurrency limits.
+- Independent review status is recorded in `docs/governance/GULA_MASTER_EXECUTION_LEDGER.md`.

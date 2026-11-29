@@ -1,15 +1,39 @@
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 from app._compat import UTC
 from app.control_plane.registry.component import ComponentRegistry
 from app.core.self_healing import health as self_heal_health
 
 logger = logging.getLogger("gula.control_plane.registry.health")
+
+_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def _allowed_health_hosts() -> frozenset[str]:
+    configured = os.getenv("GULA_CONTROL_PLANE_HEALTH_ALLOWED_HOSTS", "")
+    return frozenset(host.strip().lower() for host in configured.split(",") if host.strip())
+
+
+def validate_health_endpoint(url: str) -> str:
+    """Reject non-allowlisted health targets before any network request is made."""
+    parsed = urlsplit(url)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme not in {"http", "https"} or not host:
+        raise ValueError("Health endpoints must use http(s) and include a hostname")
+    if parsed.username or parsed.password or parsed.fragment:
+        raise ValueError("Health endpoints may not contain credentials or fragments")
+    if host not in _LOOPBACK_HOSTS and host not in _allowed_health_hosts():
+        raise ValueError("Health endpoint host is not in GULA_CONTROL_PLANE_HEALTH_ALLOWED_HOSTS")
+    if parsed.scheme != "https" and host not in _LOOPBACK_HOSTS:
+        raise ValueError("Non-loopback health endpoints must use HTTPS")
+    return url
 
 
 @dataclass
@@ -36,8 +60,10 @@ class HealthAggregator:
         try:
             if comp.health_endpoint:
                 import httpx
+
+                target = validate_health_endpoint(comp.health_endpoint)
                 async with httpx.AsyncClient(timeout=5.0) as client:
-                    resp = await client.get(comp.health_endpoint)
+                    resp = await client.get(target, follow_redirects=False)
                     health.status = "healthy" if resp.is_success else "unhealthy"
                     health.details = resp.json() if resp.content else {}
             else:
