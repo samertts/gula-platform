@@ -5,6 +5,9 @@ import uuid
 from datetime import datetime
 from typing import Any
 
+from jinja2 import select_autoescape
+from jinja2.sandbox import SandboxedEnvironment
+
 from app._compat import UTC
 from app.national.notification_platform.application.interfaces import (
     EmailAdapter,
@@ -67,12 +70,57 @@ def _ulid() -> str:
     return str(uuid.uuid4()).replace("-", "").upper()[:26]
 
 
-_HTML_BODY_CHANNELS = frozenset({NotificationChannel.EMAIL, NotificationChannel.IN_APP})
+# Template source is trusted configuration stored by platform administrators;
+# template data is untrusted input. The escaping policy is explicit for every
+# channel: HTML-capable bodies escape interpolated data, while plain-text
+# bodies preserve literal clinical characters such as "&" and "<pending>".
+_BODY_AUTOESCAPE_POLICY: dict[NotificationChannel, bool] = {
+    NotificationChannel.EMAIL: True,
+    NotificationChannel.SMS: False,
+    NotificationChannel.PUSH: False,
+    NotificationChannel.WEBSOCKET: False,
+    NotificationChannel.IN_APP: True,
+    NotificationChannel.WHATSAPP: False,
+    NotificationChannel.TELEGRAM: False,
+    NotificationChannel.GOVERNMENT_GATEWAY: False,
+    NotificationChannel.WEBHOOK: False,
+    NotificationChannel.FAX: False,
+}
 
 
 def _jinja_autoescape_for_body(channel: NotificationChannel) -> bool:
-    """Escape rendered body data only for channels whose payload can carry HTML."""
-    return channel in _HTML_BODY_CHANNELS
+    """Return the explicit escaping policy for a channel body.
+
+    Unknown channels are rejected instead of silently rendering unescaped HTML.
+    """
+    return _BODY_AUTOESCAPE_POLICY[channel]
+
+
+def _neutralize_safe_filter(value: Any) -> str:
+    """Render |safe as a no-op so untrusted data cannot opt out of escaping."""
+    return str(value)
+
+
+def _unmark_untrusted_data(value: Any) -> Any:
+    """Strip safe-markup wrappers from untrusted data before HTML rendering."""
+    if hasattr(value, "__html__"):
+        return str(value)
+    if isinstance(value, dict):
+        return {key: _unmark_untrusted_data(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_unmark_untrusted_data(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_unmark_untrusted_data(item) for item in value)
+    return value
+
+
+def _jinja_environment(*, autoescape: bool) -> SandboxedEnvironment:
+    """Build a sandboxed Jinja environment with an explicit escaping policy."""
+    env = SandboxedEnvironment(autoescape=select_autoescape(default_for_string=autoescape))
+    if autoescape:
+        # A trusted template must not be able to mark untrusted data as safe.
+        env.filters["safe"] = _neutralize_safe_filter
+    return env
 
 
 _CHANNEL_REGISTRY: dict[NotificationChannel, type[NotificationChannelAdapter]] = {
@@ -240,20 +288,19 @@ class NotificationPlatformService:
         if template is None:
             raise TemplateNotFoundError(template_id)
 
+        render_data = data
         try:
             if template.template_engine == TemplateEngine.JINJA2:
-                from jinja2 import Environment, select_autoescape
-
-                # Subjects are plain text on every channel; escaping them would corrupt
-                # legitimate values such as "A & B". HTML-capable bodies must escape
-                # template data to prevent injected markup or script content.
-                # select_autoescape keeps the policy explicit for scanners while
-                # selecting string-template behavior rather than filename behavior.
-                plain_env = Environment(autoescape=select_autoescape(default_for_string=False))
-                html_env = Environment(autoescape=select_autoescape(default_for_string=True))
-                env = plain_env
-                body_env = html_env if _jinja_autoescape_for_body(channel) else plain_env
-                subject_t = env.from_string(template.subject_template) if template.subject_template else None
+                # Template source is trusted configuration; template data is not.
+                # The sandbox blocks attribute/call escape probes from data. Subjects
+                # stay plain text on every channel so legitimate values such as
+                # "A & B" are not corrupted. HTML-capable bodies escape data.
+                html_body = _jinja_autoescape_for_body(channel)
+                subject_env = _jinja_environment(autoescape=False)
+                body_env = _jinja_environment(autoescape=True) if html_body else subject_env
+                if html_body:
+                    render_data = _unmark_untrusted_data(data)
+                subject_t = subject_env.from_string(template.subject_template) if template.subject_template else None
                 body_t = body_env.from_string(template.body_template) if template.body_template else None
             elif template.template_engine == TemplateEngine.MUSTACHE:
                 import chevron
@@ -265,9 +312,9 @@ class NotificationPlatformService:
                 subject_t = None
                 body_t = None
 
-            rendered_subject = subject_t.render(**data) if subject_t else template.subject_template
+            rendered_subject = subject_t.render(**render_data) if subject_t else template.subject_template
 
-            rendered_body = body_t.render(**data) if body_t else template.body_template
+            rendered_body = body_t.render(**render_data) if body_t else template.body_template
 
             return rendered_subject, rendered_body
         except Exception as exc:

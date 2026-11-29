@@ -255,3 +255,21 @@ Independent review of the committed range `2206654d..86d27676` (4 commits, 12 fi
 | Ownership authorization rests on the owner mandate, not a committed ownership record | Disclosed; no gate awarded |
 
 No gate was awarded by the reviewer; `HOLD` remains unchanged.
+
+### 11.7 Broadened Jinja2 hardening and current combined regression
+
+Notification rendering now uses `SandboxedEnvironment`, an explicit escaping policy for all 10 channels, neutralized `|safe` for HTML-capable bodies, plain-text sandboxed subjects, and MUSTACHE behavior preserved. Evidence: **84 passed, 1 warning in 36.16s, exit 0** (28 new tests); Bandit B701 clean; Ruff reports only the same 3 pre-existing findings on untouched lines. CodeQL CLI is unavailable locally. Details: `docs/security/SECURITY_FIX_EVIDENCE_2026_11_29.md` section 1a.
+
+Current environment-independent combined regression (DB subprocess smoke test excluded because its hardcoded `127.0.0.1:55434` baseline is absent):
+
+```bash
+PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest \
+  backend/tests/test_control_plane_health_ssrf_guard.py \
+  backend/tests/test_national_notification_platform.py \
+  backend/tests/test_parity_fk_core_classification_matrix.py \
+  backend/tests/test_parity_audit_core.py \
+  backend/tests/test_parity_fk_classifications.py \
+  backend/tests/test_insurance_invoice_pdf_temp_security.py -q
+```
+
+Result: **184 passed, 1 warning in 32.59s, exit 0**. The historical 121/122 counts are superseded by this run. This is not a full-suite result and awards no gate.

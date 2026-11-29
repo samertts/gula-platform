@@ -19,7 +19,7 @@ This report records source-level engineering-security remediations performed und
 
 The previous code rendered attacker-influenced template data with Jinja2's default `autoescape=False`, allowing markup/script injection into HTML-capable notification bodies. The fix escapes interpolated data in `EMAIL` and `IN_APP` bodies, preserving literal `&`, `<`, and `>` in SMS/push/plain-text channels.
 
-This is a **partial hardening**, not a complete template-security remediation. Template source strings remain platform-controlled configuration and are still compiled with `Environment.from_string`; template-source injection/SSTI, `|safe` bypass semantics, subject autoescape, and downstream HTML rendering in other channels remain outside this change.
+This initial change was a **partial hardening**, not a complete template-security remediation. It was subsequently broadened in section 1a below.
 
 ### Evidence
 
@@ -44,6 +44,30 @@ An independent read-only reviewer confirmed that the new escaping tests are mean
 - No CodeQL rescan was executed.
 
 These residual items require product/security decisions and are not silently closed by this change.
+
+### 1a. Broadened template-security hardening
+
+The residuals above were addressed in the same two owned files, with no dependency and no external API change:
+
+| Residual | Remediation |
+|---|---|
+| Template-source injection / SSTI from data | `SandboxedEnvironment` replaces `Environment`; nested `__html__` wrappers in data are converted to plain text before HTML rendering. Tests cover `__class__`/globals traversal probes in data. |
+| Per-channel coverage | `_BODY_AUTOESCAPE_POLICY` explicitly covers all 10 `NotificationChannel` values; unknown channels raise `TemplateRenderError` instead of rendering unescaped. All channels are exercised by parametrized tests. |
+| `|safe` bypass | For HTML-capable bodies, the `safe` filter is replaced with a no-op returning plain `str`, so autoescape still escapes the result. Plain-text channels retain native `|safe` behavior. |
+| Email subject | Subjects render through a plain-text sandbox on every channel, so markup is not entity-corrupted while template-source expressions still evaluate. |
+| MUSTACHE | Branch untouched; a regression test pins its existing escaping behavior. |
+
+Template source remains trusted platform configuration, not untrusted data; that boundary is documented in code. Evidence:
+
+```bash
+PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest backend/tests/test_national_notification_platform.py -q
+/home/samertts/.cache/gula-int-py312/bin/python -m ruff check backend/app/national/notification_platform/application/service.py backend/tests/test_national_notification_platform.py
+bandit backend/app/national/notification_platform/application/service.py -ll -q
+```
+
+Results: **84 passed, 1 warning in 36.16s, exit 0** (28 new tests, no skip/xfail); Ruff exit 1 with the same 3 pre-existing findings (`E402 service.py:605`, `I001 test.py:1`, `SIM114 test.py:69`) and none on changed logic; Bandit exit 0, B701 clean.
+
+Residual limits: an attacker able to write template source can still use public template features; nested `__html__` wrappers inside arbitrary non-container objects are not stripped; no CodeQL CLI is available locally (`command -v codeql` empty), so no CodeQL rescan was executed. No gate is awarded.
 
 ## 2. Control-plane health SSRF guard
 
