@@ -273,3 +273,19 @@ PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest \
 ```
 
 Result: **184 passed, 1 warning in 32.59s, exit 0**. The historical 121/122 counts are superseded by this run. This is not a full-suite result and awards no gate.
+
+### 11.8 Clean-checkout reproducibility repair
+
+Independent review found that the committed `backend/tests/test_parity_fk_core_classification_matrix.py` imports `scripts.parity_audit_core.py`, which was untracked; therefore the 50/121/122/184 counts were not reproducible from a clean checkout. The minimal pre-existing file set required by those recorded commands is adopted on this branch without modification:
+
+- `scripts/parity_audit_core.py` (canonical FK classifier imported by the committed matrix test)
+- `scripts/parity_audit_dbdrift002.py` (auditor invoked by the subprocess smoke test)
+- `backend/tests/test_parity_audit_core.py`
+- `backend/tests/test_parity_fk_classifications.py`
+- `backend/tests/test_parity_audit_subprocess.py` (pre-existing `skipif`/`pytest.skip` remains documented as BLOCKED, not a pass)
+
+Pre-adoption checks: Ruff clean on all five files (exit 0); Bandit medium-and-above initially reported `B108` on the test's hardcoded `/tmp/dbdrift006_pytest_subproc` output path. That defect was fixed by switching the test to pytest's isolated `tmp_path` fixture, after which Bandit exit 0 and Ruff exit 0 were recorded. No real secrets were found (only the pre-existing literal `dummy-drift-002-secret` in test/auditor defaults). These files were pre-existing untracked work; adoption preserves them and restores importability. It does not assert ownership outside this isolated branch or change any gate.
+
+The database-dependent subprocess test remains explicitly `SKIPPED`/BLOCKED when its hardcoded `127.0.0.1:55434/gula_parity` baseline is unreachable: `1 skipped, 1 warning in 0.15s, exit 0`, reason `ConnectionRefusedError: [Errno 111] Connection refused`. This is recorded as `NOT VERIFIED`, never as a passed unit test, and no substitution to another database was made.
+
+Verification after adoption: `PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest backend/tests/test_parity_audit_core.py backend/tests/test_parity_fk_classifications.py backend/tests/test_parity_fk_core_classification_matrix.py -q` → **49 passed, 1 warning in 0.21s, exit 0** (20 + 7 + 22). The older `50 passed` claim from the historical run is not reused; the exact current count is recorded here.
