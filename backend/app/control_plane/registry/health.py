@@ -205,16 +205,43 @@ def validate_health_endpoint(url: str) -> str:
     return _validate_health_endpoint(url).url
 
 
+def _ascii_host(host: str) -> str:
+    """Return the IDNA-ASCII form of a validated host, leaving IP literals intact."""
+    if _parse_ip_literal(host) is not None:
+        return host
+    return host.encode("idna").decode("ascii")
+
+
+def _ascii_host_header(target: _ValidatedTarget) -> str:
+    """Build an ASCII ``Host`` value, preserving explicit ports and IPv6 brackets.
+
+    Real HTTP client transports encode header values as ASCII; a raw Unicode
+    IDN in ``Host`` raises ``UnicodeEncodeError`` in httpx 0.28.1.  The punycode
+    form is the on-wire equivalent of the configured IDN and keeps virtual
+    hosting intact.  IPv6 literals already contain colons and brackets, so the
+    original bracketed netloc is preserved rather than IDNA-encoded.
+    """
+    netloc = urlsplit(target.url).netloc
+    if netloc.startswith("["):
+        end = netloc.find("]")
+        if end != -1:
+            return netloc
+    _host_part, separator, port_part = netloc.rpartition(":")
+    if separator and port_part.isdigit():
+        return f"{_ascii_host(target.host)}:{port_part}"
+    return _ascii_host(target.host)
+
+
 def _pinned_request_url(target: _ValidatedTarget) -> tuple[str, dict[str, str], dict[str, str]]:
     """Build a request that connects only to the address validated earlier.
 
     DNS rebinding is prevented by connecting to the validated IP literal
     instead of the hostname, so httpx/httpcore cannot perform a second name
-    lookup at connect time.  The original hostname is preserved in the HTTP
-    ``Host`` header (virtual hosting) and, for HTTPS, in the httpcore
-    ``sni_hostname`` extension so certificate verification still uses the
-    configured name rather than the IP.  If a future transport ignores that
-    extension, certificate verification fails against the IP and the check
+    lookup at connect time.  The configured hostname is preserved in the HTTP
+    ``Host`` header (virtual hosting, IDNA-ASCII encoded) and, for HTTPS, in
+    the httpcore ``sni_hostname`` extension so certificate verification still
+    uses the configured name rather than the IP.  If a future transport ignores
+    that extension, certificate verification fails against the IP and the check
     fails closed instead of silently connecting elsewhere.  Only the first
     validated address is used: mixed or unsafe DNS answers were already
     rejected, and there is deliberately no fallback to an unvalidated address.
@@ -236,10 +263,10 @@ def _pinned_request_url(target: _ValidatedTarget) -> tuple[str, dict[str, str], 
     parsed = urlsplit(target.url)
     pinned_url = urlunsplit((parsed.scheme, pinned_netloc, parsed.path, parsed.query, ""))
 
-    headers = {"Host": target.netloc, "Accept-Encoding": "identity"}
+    headers = {"Host": _ascii_host_header(target), "Accept-Encoding": "identity"}
     extensions: dict[str, str] = {}
     if target.scheme == "https":
-        extensions["sni_hostname"] = target.host.encode("idna").decode("ascii")
+        extensions["sni_hostname"] = _ascii_host(target.host)
     return pinned_url, headers, extensions
 
 

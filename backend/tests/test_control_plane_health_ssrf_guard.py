@@ -37,6 +37,10 @@ _DNS_ANSWERS: dict[str, tuple[str, ...]] = {
     "metadata.example": (_METADATA_IP,),
     "loopback.example": (_LOOPBACK_IP,),
     "multi.example": (_PUBLIC_IP, _PRIVATE_IP),
+    "malformed.example": ("not-an-ip",),
+    "empty.example": (),
+    "mapped-private.example": ("::ffff:169.254.169.254",),
+    "santé.example": (_PUBLIC_IP,),
 }
 
 
@@ -100,6 +104,7 @@ class _FakeClient:
     calls: list[tuple[str, str, dict[str, Any]]] = []
     responses: list[_FakeStreamResponse] = []
     instances: list[_FakeClient] = []
+    stream_error: Exception | None = None
 
     def __init__(self, **kwargs: Any) -> None:
         self.client_kwargs = kwargs
@@ -113,6 +118,8 @@ class _FakeClient:
 
     def stream(self, method: str, url: str, **kwargs: Any) -> _FakeStreamContext:
         self.calls.append((method, url, kwargs))
+        if type(self).stream_error is not None:
+            raise type(self).stream_error
         if self.responses:
             return _FakeStreamContext(self.responses.pop(0))
         return _FakeStreamContext(_FakeStreamResponse())
@@ -126,6 +133,7 @@ def fake_client(monkeypatch: pytest.MonkeyPatch) -> type[_FakeClient]:
     _FakeClient.calls = []
     _FakeClient.responses = []
     _FakeClient.instances = []
+    _FakeClient.stream_error = None
     monkeypatch.setattr(httpx, "AsyncClient", _FakeClient)
     return _FakeClient
 
@@ -201,6 +209,27 @@ def test_validate_health_endpoint_rejects_non_public_dns_answers(
         validate_health_endpoint(f"https://{host}/health/")
 
 
+@pytest.mark.parametrize(
+    ("host", "expected"),
+    [
+        ("malformed.example", "invalid address"),
+        ("empty.example", "no addresses"),
+    ],
+)
+def test_adversarial_resolver_answers_fail_closed(
+    monkeypatch: pytest.MonkeyPatch, host: str, expected: str
+) -> None:
+    monkeypatch.setenv(_ALLOWED_HOSTS_ENV, host)
+    with pytest.raises(ValueError, match=expected):
+        validate_health_endpoint(f"https://{host}/health/")
+
+
+def test_ipv6_mapped_metadata_dns_answer_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(_ALLOWED_HOSTS_ENV, "mapped-private.example")
+    with pytest.raises(ValueError, match="non-public"):
+        validate_health_endpoint("https://mapped-private.example/health/")
+
+
 def test_loopback_dns_answer_requires_explicit_optin(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(_ALLOWED_HOSTS_ENV, "loopback.example")
     with pytest.raises(ValueError, match="GULA_CONTROL_PLANE_HEALTH_ALLOW_LOOPBACK"):
@@ -250,6 +279,8 @@ def test_public_ipv4_mapped_ipv6_is_allowed_when_allowlisted(
         ("0x7f000001", "loopback"),
         ("017700000001", "loopback"),
         ("127.1", "loopback"),
+        ("127.000.000.001", "loopback"),
+        ("0x7f.1", "loopback"),
         ("0x7f.0x0.0x0.0x1", "loopback"),
         ("3232235777", "non-public"),
         ("0xc0a80101", "non-public"),
@@ -346,6 +377,84 @@ async def test_non_loopback_request_is_pinned_to_validated_ip(
 
 
 @pytest.mark.asyncio
+async def test_idn_host_uses_ascii_host_header_and_punycode_sni(
+    fake_client: type[_FakeClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(_ALLOWED_HOSTS_ENV, "santé.example")
+    aggregator = _aggregator_with_endpoint("https://santé.example/health/")
+
+    health = await aggregator.check_component("test")
+
+    assert health.status == "healthy"
+    assert fake_client.calls == [
+        (
+            "GET",
+            f"https://{_PUBLIC_IP}:443/health/",
+            {
+                "headers": {
+                    "Host": "xn--sant-epa.example",
+                    "Accept-Encoding": "identity",
+                },
+                "extensions": {"sni_hostname": "xn--sant-epa.example"},
+                "follow_redirects": False,
+            },
+        )
+    ]
+    method, url, kwargs = fake_client.calls[0]
+    request = httpx.Request(
+        method, url, headers=kwargs["headers"], extensions=kwargs["extensions"]
+    )
+    assert request.headers["Host"] == "xn--sant-epa.example"
+    assert (b"Host", b"xn--sant-epa.example") in request.headers.raw
+
+
+def test_real_httpx_rejects_unicode_host_header() -> None:
+    """Authoritative control: the unfixed raw IDN Host is not wire-encodable."""
+    with pytest.raises(UnicodeEncodeError):
+        httpx.Request(
+            "GET",
+            f"https://{_PUBLIC_IP}:443/health/",
+            headers={"Host": "santé.example"},
+        )
+
+
+@pytest.mark.asyncio
+async def test_idn_host_header_preserves_explicit_port(
+    fake_client: type[_FakeClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(_ALLOWED_HOSTS_ENV, "santé.example")
+    aggregator = _aggregator_with_endpoint("https://santé.example:443/health/")
+
+    health = await aggregator.check_component("test")
+
+    assert health.status == "healthy"
+    assert fake_client.calls[0][2]["headers"]["Host"] == "xn--sant-epa.example:443"
+    method, url, kwargs = fake_client.calls[0]
+    request = httpx.Request(
+        method, url, headers=kwargs["headers"], extensions=kwargs["extensions"]
+    )
+    assert request.headers["Host"] == "xn--sant-epa.example:443"
+
+
+@pytest.mark.asyncio
+async def test_ipv6_host_header_preserves_brackets_and_explicit_port(
+    fake_client: type[_FakeClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ipv6_host = "2606:4700:0000:0000:0000:0000:0000:0064"
+    monkeypatch.setenv(_ALLOWED_HOSTS_ENV, ipv6_host)
+    aggregator = _aggregator_with_endpoint(f"https://[{ipv6_host}]:443/health/")
+
+    health = await aggregator.check_component("test")
+
+    assert health.status == "healthy"
+    assert fake_client.calls[0][1] == "https://[2606:4700::64]:443/health/"
+    assert fake_client.calls[0][2]["headers"]["Host"] == f"[{ipv6_host}]:443"
+    method, url, kwargs = fake_client.calls[0]
+    request = httpx.Request(method, url, headers=kwargs["headers"])
+    assert request.headers["Host"] == f"[{ipv6_host}]:443"
+
+
+@pytest.mark.asyncio
 async def test_localhost_request_uses_validated_loopback_ip(
     fake_client: type[_FakeClient],
 ) -> None:
@@ -400,6 +509,20 @@ async def test_oversized_response_fails_closed(fake_client: type[_FakeClient]) -
 
 
 @pytest.mark.asyncio
+async def test_response_exactly_at_byte_cap_is_accepted(fake_client: type[_FakeClient]) -> None:
+    filler = b"a" * (_MAX_RESPONSE_BYTES - 10)
+    payload = b'{"ok": "' + filler + b'"}'
+    assert len(payload) == _MAX_RESPONSE_BYTES
+    fake_client.responses = [_FakeStreamResponse(chunks=[payload[:100], payload[100:]])]
+    aggregator = _aggregator_with_endpoint("http://127.0.0.1:8080/health/")
+
+    health = await aggregator.check_component("test")
+
+    assert health.status == "healthy"
+    assert health.details == {"ok": filler.decode("ascii")}
+
+
+@pytest.mark.asyncio
 async def test_stream_timeout_fails_closed(fake_client: type[_FakeClient]) -> None:
     fake_client.responses = [_FakeStreamResponse(error=httpx.ReadTimeout("read timed out"))]
     aggregator = _aggregator_with_endpoint("http://127.0.0.1:8080/health/")
@@ -408,6 +531,28 @@ async def test_stream_timeout_fails_closed(fake_client: type[_FakeClient]) -> No
 
     assert health.status == "unreachable"
     assert "read timed out" in (health.error or "")
+    assert len(fake_client.calls) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error",
+    [
+        httpx.ConnectTimeout("connect timed out"),
+        httpx.WriteTimeout("write timed out"),
+        httpx.PoolTimeout("pool timed out"),
+    ],
+)
+async def test_connection_phase_timeouts_fail_closed(
+    fake_client: type[_FakeClient], error: Exception
+) -> None:
+    fake_client.stream_error = error
+    aggregator = _aggregator_with_endpoint("http://127.0.0.1:8080/health/")
+
+    health = await aggregator.check_component("test")
+
+    assert health.status == "unreachable"
+    assert str(error) in (health.error or "")
     assert len(fake_client.calls) == 1
 
 
@@ -485,3 +630,4 @@ async def test_disallowed_health_endpoint_never_issues_request(
     assert health.status == "unreachable"
     assert "GULA_CONTROL_PLANE_HEALTH_ALLOWED_HOSTS" in (health.error or "")
     assert fake_client.calls == []
+    assert fake_client.instances == []
