@@ -12,7 +12,7 @@
 | joserfc | `>=1.7.6`; lock `1.7.6`; uv `1.8.0` | `requirements.txt:15`, `pyproject.toml:23`, `requirements-lock.txt:53`, `uv.lock:737-738` |
 | certifi | `>=2026.10.18`; lock `2026.10.18`; uv `2026.10.23` | `requirements.txt:38`, `requirements-lock.txt:8`, `uv.lock:130-131` |
 | urllib3 / pyasn1 / dnspython / idna | `2.8.0 / 0.6.5 / 2.9.2 / 3.20` | `requirements-lock.txt:15,27,38,65`; `uv.lock` matches |
-| Jinja2 | `>=3.1.6`, locked `3.1.6`; version fixed, source autoescape issue was separate and is remediated in `SECURITY_FIX_EVIDENCE_2026_11_29.md` | `requirements.txt:21`, `requirements-lock.txt:29` |
+| Jinja2 | `>=3.1.6`, locked `3.1.6`; version is advisory-fixed. Source-level assurance is **PARTIALLY VERIFIED / NOT CERTIFIED**, not closed: `SECURITY_FIX_EVIDENCE_2026_11_29.md` sections 1/1a record sandboxing and channel coverage but no CodeQL rescan | `requirements.txt:21`, `requirements-lock.txt:29` |
 
 Manifest drift remains: `cryptography` floor is `>=43.0.0` in `requirements.txt:16` but `>=49.0.0` in `pyproject.toml:24`; lock resolves `50.0.0`. Jinja2 is absent from `backend/pyproject.toml` dependency list. These are reconciliation items, not active vulnerabilities.
 
@@ -46,7 +46,7 @@ Do not regress to cached vulnerable wheels: Pillow `12.3.0`, joserfc `1.7.4`, ur
 
 - SSRF integration tester: `backend/app/integration/testing.py:18-54` allow-list and `follow_redirects=False`; test `backend/tests/test_runtime_security_guards.py:12-23`.
 - FHIR base URL: `backend/app/identity/admin/services.py:368-381`; test `backend/tests/identity/test_security_audit_phase9.py:186-194`.
-- Control-plane health SSRF: remediated in `SECURITY_FIX_EVIDENCE_2026_11_29.md`; independent review recorded in the master ledger.
+- Control-plane health SSRF: a tested guard is recorded in `SECURITY_FIX_EVIDENCE_2026_11_29.md` section 2/2a and in the master ledger. This conflicts with the still-open finding at `GOVERNANCE/SECURITY_REVIEW_REPORT.md:560`; treat it as an unresolved assurance/documentation conflict, not a gate closure.
 - Weak hashing: HMAC-SHA3-512 at `backend/app/national/ecosystem/partners/service.py:219-225` and `backend/app/security/oauth2_provider.py:80-86`; HMAC-SHA256 at `shared/security/hmac.py:11,16`.
 - Log hygiene: `scripts/quality_gate.py:339-366`, `scripts/constitution_enforcer.py:1295,1311-1325`, `contracts/sdk/python/gula/client.py:157-217`, `backend/app/gateways/residency_gateway.py:119-132` do not log headers/tokens/secrets.
 - TLS header check: `.audit/check_security_headers.py:19-23` uses default context, TLS 1.2 minimum and hostname checking.
@@ -58,3 +58,5 @@ Do not regress to cached vulnerable wheels: Pillow `12.3.0`, joserfc `1.7.4`, ur
 3. Refresh stale `security-audit/trivy.json` and `sbom.json` from an authorized scan; do not overwrite dashboard counts with failed API output.
 4. Reconcile `requirements.txt` / `pyproject.toml` / `requirements-lock.txt` / `uv.lock` to one canonical set.
 5. Preserve `NOT CERTIFIED` and `HOLD` until named security acceptance is recorded.
+
+Independent read-only re-inventory (2026-11-29) closed **no** dependency alert: all upgrades and lockfile regenerations remain blocked by clean-file/ownership rules, Python named-advisory closure remains only historically recorded, and npm/pnpm findings have either no local fixed-version proof or require a major upgrade with approval. Cached `npm audit --offline` / `pnpm audit --offline` results are only as fresh as the local advisory cache and were not treated as closure evidence.

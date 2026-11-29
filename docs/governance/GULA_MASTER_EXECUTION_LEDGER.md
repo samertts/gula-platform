@@ -288,4 +288,25 @@ Pre-adoption checks: Ruff clean on all five files (exit 0); Bandit medium-and-ab
 
 The database-dependent subprocess test remains explicitly `SKIPPED`/BLOCKED when its hardcoded `127.0.0.1:55434/gula_parity` baseline is unreachable: `1 skipped, 1 warning in 0.15s, exit 0`, reason `ConnectionRefusedError: [Errno 111] Connection refused`. This is recorded as `NOT VERIFIED`, never as a passed unit test, and no substitution to another database was made.
 
+### 11.9 Disposable PostgreSQL 16 verification
+
+A cached `postgres:16` image (`16.16-1.pgdg13+1`) was started offline with `--pull never` on `127.0.0.1:55435` under the disposable name `gula_dbdrift_verify_20261129`. No production/shared database, migration file, workflow or manifest was changed.
+
+| Verification | Exact result |
+|---|---|
+| Migration heads | `20261119_0003 (head)`, exit 0 |
+| Historical upgrade | 111 upgrade steps, exit 0 |
+| Second disposable DB upgrade | 111 upgrade steps, exit 0; current `20261119_0003 (head)` |
+| Parity auditor on both DBs | exit 0 each; 27 tables, `missing_in_db: []`, `extra_pharmacy_in_db: []` |
+| Schema comparison | raw `pg_dump` diff only pg_dump's random `\\restrict` token; after normalization **0 diff lines, exit 0**; legacy catalog sequence default absent in both |
+| Full rollback cycle | downgrade `base` (111 steps) then upgrade to head, all exit 0 |
+| Data preservation | synthetic `audit_logs` row id `1` survived downgrade to `20261118_0001` and re-upgrade, verified by query |
+| Live read-only Inspector | 497 tables, 27 `pharmacy_*`, 1,068 FKs classified `RESOLVED_INTERNAL_FK`, harness exit 0 |
+
+A real gap was found: `classify_orm_fk_dict()` expects `column`/`referred_column`, while live Inspector returns `constrained_columns`/`referred_columns` lists; unnormalized live metadata classifies all 1,068 FKs as `INVALID_FK_DEFINITION`. The harness normalized the first list element. Repository baseline-pinned Inspector/subprocess tests were not substituted or weakened and remain BLOCKED/SKIPPED. Full detail: `docs/pharmacy-platform/PG16_DISPOSABLE_DB_VERIFICATION_2026_11_29.md`.
+
+### 11.10 Dependency re-inventory disposition
+
+Independent re-inventory closed **no** dependency alert. Corrections applied to `docs/governance/DEPENDENCY_SECURITY_INVENTORY_2026_11_29.md`: Jinja2 version is advisory-fixed but source assurance remains `PARTIALLY VERIFIED / NOT CERTIFIED` with no CodeQL rescan; the health-SSRF finding at `GOVERNANCE/SECURITY_REVIEW_REPORT.md:560` conflicts with the tested guard and remains an assurance/documentation conflict. axios, proxy-addr, shell-quote, TinyPool, @trpc/server, pnpm and react-router findings remain open; no lockfile was regenerated and no upgrade applied. `HOLD` / `NOT CERTIFIED` unchanged.
+
 Verification after adoption: `PYTHONPATH=. /home/samertts/.cache/gula-int-py312/bin/python -m pytest backend/tests/test_parity_audit_core.py backend/tests/test_parity_fk_classifications.py backend/tests/test_parity_fk_core_classification_matrix.py -q` → **49 passed, 1 warning in 0.21s, exit 0** (20 + 7 + 22). The older `50 passed` claim from the historical run is not reused; the exact current count is recorded here.
