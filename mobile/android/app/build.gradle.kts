@@ -23,7 +23,7 @@ configurations.all {
         force("org.jdom:jdom2:2.0.6.1")
         force("org.bouncycastle:bcprov-jdk18on:1.80.2")
         force("org.bitbucket.b_c:jose4j:0.9.6")
-        force("org.apache.commons:commons-compress:1.26.0")
+        force("org.apache.commons:commons-compress:1.28.0")
         force("org.apache.httpcomponents:httpclient:4.5.14")
         force("org.apache.commons:commons-lang3:3.18.0")
     }
