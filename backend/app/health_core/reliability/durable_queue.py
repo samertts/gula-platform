@@ -1028,7 +1028,10 @@ class DurableEventQueue:
         )
 
     def _rebuild(self, entries: tuple[LogEntry, ...]) -> None:
-        """Rebuild all derived state from verified log entries only."""
+        """Restore the verified log and rebuild all derived state from it."""
+        self._log = list(entries)
+        self._anchor_head = entries[-1].entry_hash if entries else GENESIS_HASH
+        self._anchor_count = len(entries)
         self._events.clear()
         self._states.clear()
         self._attempts.clear()
