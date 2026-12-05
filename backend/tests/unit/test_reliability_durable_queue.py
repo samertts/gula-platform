@@ -592,3 +592,146 @@ def test_config_backoff_and_scope_validation_are_deterministic() -> None:
     queue.enqueue(event)
     assert replace(config).tenant_id == TENANT
     assert queue.verify_log().status is QueueStatus.OK
+
+
+# 10. P0-D01/P2 regression: recovery must restore the verified log and anchors
+def test_fresh_recovery_restores_complete_log_and_terminal_anchors() -> None:
+    source = _queue()
+    event = _event("SYN-EVT-000090")
+    event_id = str(event["event_id"])
+    source.enqueue(event)
+    source.process(event_id, lambda evt: "SYN-OK")
+    exported = source.log_bytes()
+    expected_entries = source.log_entries
+    expected_body = json.loads(exported)
+    assert expected_entries
+    assert expected_body["record_count"] == len(expected_entries)
+
+    restored = _queue()
+    assert restored.log_entries == ()
+    recovery = restored.recover(exported)
+
+    assert recovery.status is QueueStatus.OK
+    assert recovery.entries_replayed == len(expected_entries)
+    assert restored.log_entries == expected_entries
+    rebuilt = json.loads(restored.log_bytes())
+    assert rebuilt["record_count"] == expected_body["record_count"]
+    assert rebuilt["last_sequence"] == expected_body["last_sequence"]
+    assert rebuilt["anchored_head"] == expected_body["anchored_head"]
+    assert restored.verify_log().status is QueueStatus.OK
+    assert restored.processed_keys == frozenset({event_id})
+    assert restored.event_state(event_id) is EventState.COMMITTED
+
+
+def test_append_after_fresh_recovery_continues_at_sequence_n_plus_one() -> None:
+    source = _queue()
+    first = _event("SYN-EVT-000091")
+    first_id = str(first["event_id"])
+    source.enqueue(first)
+    source.process(first_id, lambda evt: "SYN-OK")
+    exported = source.log_bytes()
+    restored_count = len(source.log_entries)
+
+    restored = _queue()
+    restored.recover(exported)
+    head_before = restored.log_entries[-1].entry_hash
+
+    second = _event("SYN-EVT-000092", entity_key="SYN-ENT-000092")
+    second_id = str(second["event_id"])
+    restored.enqueue(second)
+    restored.process(second_id, lambda evt: "SYN-OK")
+
+    appended = restored.log_entries[restored_count]
+    assert appended.operation == "APPEND"
+    assert appended.sequence == restored_count + 1
+    assert appended.previous_hash == head_before
+    assert restored.verify_log().status is QueueStatus.OK
+    body = json.loads(restored.log_bytes())
+    assert body["last_sequence"] == len(restored.log_entries)
+    assert body["anchored_head"] == restored.log_entries[-1].entry_hash
+
+
+def test_repeated_recovery_is_idempotent_and_retains_log() -> None:
+    queue = _queue()
+    event = _event("SYN-EVT-000093")
+    event_id = str(event["event_id"])
+    queue.enqueue(event)
+    queue.process(event_id, lambda evt: "SYN-OK")
+    before_crash = queue.log_bytes()
+    queue.simulate_crash()
+
+    first = queue.recover()
+    after_first = queue.log_bytes()
+    second = queue.recover()
+    after_second = queue.log_bytes()
+
+    assert first.status is QueueStatus.OK
+    assert second.status is QueueStatus.OK
+    assert second.entries_replayed == first.entries_replayed
+    assert after_first == before_crash  # no in-flight events, so no new appends
+    assert after_second == after_first
+    assert queue.verify_log().status is QueueStatus.OK
+
+    fresh = _queue()
+    fresh.recover(before_crash)
+    snapshot = fresh.log_bytes()
+    again = fresh.recover()
+    assert again.status is QueueStatus.OK
+    assert fresh.log_bytes() == snapshot
+
+
+def test_failed_recovery_fails_safely_and_retains_recoverable_log() -> None:
+    queue = _queue()
+    event = _event("SYN-EVT-000094")
+    event_id = str(event["event_id"])
+    queue.enqueue(event)
+    queue.process(event_id, lambda evt: "SYN-OK")
+    exported = queue.log_bytes()
+    expected_entries = queue.log_entries
+    queue.simulate_crash()
+
+    parsed = json.loads(exported)
+    parsed["entries"][0]["entity_key"] = "SYN-ENT-999999"
+    tampered = canonical_json_bytes(parsed)
+    rejected = queue.recover(tampered)
+
+    assert rejected.status is QueueStatus.REJECTED
+    assert rejected.reason is QueueReason.LOG_INTEGRITY_FAILURE
+    assert queue.log_entries == expected_entries  # crash-retained log is untouched
+    assert queue.processed_keys == frozenset()  # no partial derived-state rebuild
+    assert queue.event_state(event_id) is None
+
+    clean = queue.recover()  # retained log must still be recoverable
+    assert clean.status is QueueStatus.OK
+    assert queue.log_entries == expected_entries
+    assert queue.processed_keys == frozenset({event_id})
+    assert queue.event_state(event_id) is EventState.COMMITTED
+    assert queue.verify_log().status is QueueStatus.OK
+
+    incomplete = queue.recover(b"")  # incomplete payload vs anchored in-process log
+    assert incomplete.status is QueueStatus.REJECTED
+    assert incomplete.reason is QueueReason.LOG_INTEGRITY_FAILURE
+    assert queue.log_entries == expected_entries
+    assert queue.processed_keys == frozenset({event_id})
+
+
+def test_crash_recovery_redelivery_appends_at_restored_sequence() -> None:
+    queue = _queue()
+    event = _event("SYN-EVT-000095", event_type="synthetic_recoverable")
+    event_id = str(event["event_id"])
+    queue.register_handler("synthetic_recoverable", lambda evt: "SYN-OK")
+    queue.enqueue(event)
+    queue.begin(event_id)
+    queue.deliver(event_id, lambda evt: "SYN-OK")
+    crash = queue.simulate_crash()
+
+    recovery = queue.recover()
+
+    assert recovery.status is QueueStatus.OK
+    assert [item.event_id for item in recovery.redelivered] == [event_id]
+    new_entries = queue.log_entries[crash.log_entries :]
+    assert new_entries[0].sequence == crash.log_entries + 1
+    assert new_entries[0].previous_hash == queue.log_entries[crash.log_entries - 1].entry_hash
+    assert new_entries[-1].operation == "COMMIT"
+    assert new_entries[-1].sequence == crash.log_entries + len(new_entries)
+    assert queue.verify_log().status is QueueStatus.OK
