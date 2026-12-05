@@ -20,9 +20,9 @@ from app.health_core.terminology.models import CuratedCode
 # explicitly tagged system="ICD10" and one documented structural example.
 ICD10_CODES: tuple[CuratedCode, ...] = (
     CuratedCode("J18.9", "backend/app/health_core/clinical/validation.py:108"),
-    CuratedCode("I10", "backend/app/national/services/cds_engine.py:961"),
-    CuratedCode("E11", "backend/app/national/services/cds_engine.py:976"),
-    CuratedCode("E78", "backend/app/national/services/cds_engine.py:991"),
+    CuratedCode("I10", "backend/app/national/services/cds_engine.py:860"),
+    CuratedCode("E11", "backend/app/national/services/cds_engine.py:875"),
+    CuratedCode("E78", "backend/app/national/services/cds_engine.py:890"),
 )
 
 # Eleven controlled lab LOINC mappings from fhir/terminology.py, plus the five
