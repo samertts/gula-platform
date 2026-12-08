@@ -22,6 +22,7 @@ from .support import (
     FOREIGN_ORG_ID,
     ORG_ID,
     AuthorizationSessionStub,
+    _permission_row,
     actor,
     authorization_request,
     membership,
@@ -111,7 +112,11 @@ async def test_decision_service_allows_with_canonical_audit_reference() -> None:
 
 @pytest.mark.asyncio
 async def test_decision_service_denies_missing_permission_with_reason_and_audit() -> None:
-    store = AuthorizationSessionStub(membership=membership(), permissions=[])
+    store = AuthorizationSessionStub(
+        membership=membership(),
+        permissions=[],
+        catalog=[_permission_row("lab_result.read")],
+    )
     decision = await AuthorizationDecisionService(store).authorize(actor(), authorization_request())
 
     assert decision.allowed is False
@@ -158,8 +163,18 @@ async def test_decision_service_fails_closed_on_store_failure() -> None:
 
 @pytest.mark.asyncio
 async def test_phi_action_substitution_is_rejected() -> None:
+    # The canonical row for the requested resource/action exists and is granted;
+    # the caller supplies a different PHI capability. The decision must bind to
+    # the requested action, never the caller key.
     decision = await AuthorizationDecisionService(
-        AuthorizationSessionStub(membership=membership(), permissions=["patient_record.export"])
+        AuthorizationSessionStub(
+            membership=membership(),
+            permissions=["lab_result.read", "patient_record.export"],
+            catalog=[
+                _permission_row("lab_result.read"),
+                _permission_row("patient_record.export"),
+            ],
+        )
     ).authorize(
         actor(),
         authorization_request(

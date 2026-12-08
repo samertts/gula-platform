@@ -22,11 +22,16 @@ async def _require_compliance_permission(
     organization_id: str,
     permission_key: str,
 ) -> None:
+    canonical_action = {
+        "compliance.read": "read",
+        "compliance.manage": "manage",
+        "compliance.report": "report",
+    }[permission_key]
     decision = await AuthorizationDecisionService(db).authorize(
         AuthorizationActor(account=actor.account, session=actor.session),
         AuthorizationRequest(
             subject_account_id=actor.account.id,
-            action="read" if permission_key.endswith(".read") else "manage",
+            action=canonical_action,
             resource_type="compliance",
             permission_key=permission_key,
             organization_id=organization_id,

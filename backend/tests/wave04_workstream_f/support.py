@@ -17,6 +17,13 @@ from typing import Any
 from app._compat import UTC
 from app.health_core.common import new_event, new_synthetic_id
 from app.identity.models.account import Account, AccountStatus
+from app.identity.models.authorization import (
+    CatalogStatus,
+    DataClassification,
+    Permission,
+    PermissionAlias,
+    PermissionSensitivity,
+)
 from app.identity.models.membership import Membership, MembershipStatus
 from app.identity.models.policy import IdentityPolicy
 from app.identity.models.session import UserSession
@@ -76,8 +83,38 @@ class Result:
         return self._scalar
 
 
+def _criteria(statement: Any) -> dict[str, Any]:
+    """Extract ``Column == literal`` pairs from a compiled Select for the stub."""
+    pairs: dict[str, Any] = {}
+    for criterion in getattr(statement, "_where_criteria", ()):
+        left = getattr(criterion, "left", None)
+        right = getattr(criterion, "right", None)
+        if hasattr(left, "name") and hasattr(right, "value"):
+            pairs[left.name] = right.value
+    return pairs
+
+
+def _permission_row(key: str, *, classification: str = DataClassification.phi.value) -> Permission:
+    resource, _, action = key.rpartition(".")
+    return Permission(
+        id=f"SYN-W04F-PERM-{key}",
+        permission_key=key,
+        resource=resource,
+        action=action,
+        status=CatalogStatus.active.value,
+        data_classification=classification,
+        sensitivity=PermissionSensitivity.high.value,
+        version=1,
+    )
+
+
 class AuthorizationSessionStub:
-    """Async store stub for the canonical decision service (no real DB)."""
+    """Async store stub for the canonical decision service (no real DB).
+
+    ``catalog`` models real ``niam_permissions`` rows (resource, action,
+    status, classification, version). It is never a constant truthy existence
+    answer: the decision service binds to the row it finds here.
+    """
 
     semantics = "IN_MEMORY_SIMULATION"
 
@@ -88,6 +125,8 @@ class AuthorizationSessionStub:
         permissions: list[str] | None = None,
         policies: list[IdentityPolicy] | None = None,
         permission_exists: bool = True,
+        catalog: list[Permission] | None = None,
+        aliases: list[PermissionAlias] | None = None,
         fail: bool = False,
     ) -> None:
         self.membership = membership
@@ -95,6 +134,11 @@ class AuthorizationSessionStub:
         self.policies = list(policies or [])
         self.permission_exists = permission_exists
         self.fail = fail
+        if catalog is not None:
+            self.catalog = list(catalog)
+        else:
+            self.catalog = [_permission_row(key) for key in self.permissions]
+        self.aliases = list(aliases or [])
         self.audit_entries: list[Any] = []
         self.flush_count = 0
         self.commit_count = 0
@@ -105,12 +149,39 @@ class AuthorizationSessionStub:
         if self.fail:
             raise RuntimeError("SYN-W04F simulated authorization store failure")
         sql = str(statement)
+        criteria = _criteria(statement)
         if "niam_memberships" in sql:
             return Result([self.membership] if self.membership else [])
         if "niam_role_assignments" in sql:
             return Result(list(self.permissions))
         if "niam_policies" in sql:
             return Result(list(self.policies))
+        if "niam_permissions" in sql:
+            rows = list(self.catalog)
+            for name, value in criteria.items():
+                if name == "id":
+                    rows = [row for row in rows if row.id == value]
+                elif name == "permission_key":
+                    rows = [row for row in rows if row.permission_key == value]
+                elif name == "resource":
+                    rows = [row for row in rows if row.resource == value]
+                elif name == "action":
+                    rows = [row for row in rows if row.action == value]
+                elif name == "status":
+                    rows = [row for row in rows if row.status == value]
+            return Result(rows)
+        if "niam_permission_aliases" in sql:
+            rows = list(self.aliases)
+            for name, value in criteria.items():
+                if name == "namespace":
+                    rows = [row for row in rows if row.namespace == value]
+                elif name == "incoming_resource_type":
+                    rows = [row for row in rows if row.incoming_resource_type == value]
+                elif name == "incoming_action":
+                    rows = [row for row in rows if row.incoming_action == value]
+                elif name == "status":
+                    rows = [row for row in rows if row.status == value]
+            return Result(rows)
         if "niam_audit_entries" in sql:
             if "entry_hash" in sql and "ORDER BY" in sql.upper():
                 latest = self.audit_entries[-1] if self.audit_entries else None

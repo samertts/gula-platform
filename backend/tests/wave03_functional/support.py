@@ -24,7 +24,6 @@ from app.health_core.authorization.models import Decision, ResourceContext
 from app.identity.models.assignment import Assignment
 from app.identity.models.policy import IdentityPolicy
 from app.identity.services.authorization_service import AuthorizationService
-from app.identity.services.phi_permission_map import resolve_phi_permission
 from app.kernel.event_bus.bus import EventBus
 from app.kernel.event_bus.events import Event
 from sqlalchemy.sql.elements import (
@@ -61,8 +60,21 @@ WAVE03_EVENT_NAMES = (
 )
 
 
+# C4: explicit test-local registry fixture. These keys are synthetic Wave 03
+# capability names, not a second authorization authority. Production decisions
+# always come from the canonical NIAM registry via AuthorizationDecisionService.
+_WAVE03_PHI_PERMISSION_FIXTURE = {
+    ("patient_record", "create"): "patient_record.create",
+    ("patient_record", "read"): "patient_record.read",
+    ("patient_record", "update"): "patient_record.update",
+    ("prescription", "create"): "prescription.create",
+    ("prescription", "update"): "prescription.update",
+    ("medication", "update"): "medication.update",
+}
+
+
 def _phi(resource_type: str, action: str) -> str:
-    permission = resolve_phi_permission(resource_type, action)
+    permission = _WAVE03_PHI_PERMISSION_FIXTURE.get((resource_type, action))
     if permission is None:
         raise ValueError(f"unmapped PHI permission: {resource_type}.{action}")
     return permission

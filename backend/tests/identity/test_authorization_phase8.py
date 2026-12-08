@@ -6,6 +6,13 @@ from types import SimpleNamespace
 import pytest
 from app._compat import UTC
 from app.identity.models.account import Account, AccountStatus
+from app.identity.models.authorization import (
+    CatalogStatus,
+    DataClassification,
+    Permission,
+    PermissionAlias,
+    PermissionSensitivity,
+)
 from app.identity.models.membership import Membership, MembershipStatus
 from app.identity.models.policy import IdentityPolicy
 from app.identity.models.session import UserSession
@@ -29,6 +36,30 @@ class _Result:
         return self.values
 
 
+def _criteria(statement):
+    pairs = {}
+    for criterion in getattr(statement, "_where_criteria", ()):
+        left = getattr(criterion, "left", None)
+        right = getattr(criterion, "right", None)
+        if hasattr(left, "name") and hasattr(right, "value"):
+            pairs[left.name] = right.value
+    return pairs
+
+
+def _permission_row(key):
+    resource, _, action = key.rpartition(".")
+    return Permission(
+        id=f"perm-{key}",
+        permission_key=key,
+        resource=resource,
+        action=action,
+        status=CatalogStatus.active.value,
+        data_classification=DataClassification.phi.value,
+        sensitivity=PermissionSensitivity.high.value,
+        version=1,
+    )
+
+
 class _AuthorizationSession:
     def __init__(
         self,
@@ -37,6 +68,8 @@ class _AuthorizationSession:
         permission_exists: bool = True,
         effective_permissions: list[str] | None = None,
         policies: list[IdentityPolicy] | None = None,
+        catalog: list[Permission] | None = None,
+        aliases: list[PermissionAlias] | None = None,
         fail: bool = False,
     ) -> None:
         self.membership = membership
@@ -44,17 +77,51 @@ class _AuthorizationSession:
         self.effective_permissions = effective_permissions or []
         self.policies = policies or []
         self.fail = fail
+        if catalog is not None:
+            self.catalog = list(catalog)
+        elif permission_exists:
+            self.catalog = [_permission_row(key) for key in self.effective_permissions]
+        else:
+            self.catalog = []
+        self.aliases = list(aliases or [])
 
     async def execute(self, statement):
         if self.fail:
             raise RuntimeError("simulated policy store failure")
         sql = str(statement)
+        criteria = _criteria(statement)
         if "niam_memberships" in sql:
             return _Result([self.membership] if self.membership else [])
         if "niam_role_assignments" in sql:
             return _Result(self.effective_permissions)
         if "niam_policies" in sql:
             return _Result(self.policies)
+        if "niam_permissions" in sql:
+            rows = list(self.catalog)
+            for name, value in criteria.items():
+                if name == "id":
+                    rows = [row for row in rows if row.id == value]
+                elif name == "permission_key":
+                    rows = [row for row in rows if row.permission_key == value]
+                elif name == "resource":
+                    rows = [row for row in rows if row.resource == value]
+                elif name == "action":
+                    rows = [row for row in rows if row.action == value]
+                elif name == "status":
+                    rows = [row for row in rows if row.status == value]
+            return _Result(rows)
+        if "niam_permission_aliases" in sql:
+            rows = list(self.aliases)
+            for name, value in criteria.items():
+                if name == "namespace":
+                    rows = [row for row in rows if row.namespace == value]
+                elif name == "incoming_resource_type":
+                    rows = [row for row in rows if row.incoming_resource_type == value]
+                elif name == "incoming_action":
+                    rows = [row for row in rows if row.incoming_action == value]
+                elif name == "status":
+                    rows = [row for row in rows if row.status == value]
+            return _Result(rows)
         return _Result([])
 
     async def scalar(self, statement):
@@ -168,7 +235,12 @@ async def test_unknown_permission_denies() -> None:
 @pytest.mark.asyncio
 async def test_missing_effective_permission_denies() -> None:
     service = AuthorizationDecisionService(
-        _AuthorizationSession(membership=_membership(), permission_exists=True, effective_permissions=[]),
+        _AuthorizationSession(
+            membership=_membership(),
+            permission_exists=True,
+            effective_permissions=[],
+            catalog=[_permission_row("lab_result.read")],
+        ),
     )
     decision = await service._evaluate(_actor(), _request())
     assert decision.reason_code is AuthorizationReason.permission_missing

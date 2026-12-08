@@ -58,11 +58,16 @@ async def _require_audit_permission(
     organization_id: str,
     permission_key: str,
 ) -> None:
+    canonical_action = {
+        "audit.read": "read",
+        "audit.export": "export",
+        "audit.verify_integrity": "verify_integrity",
+    }[permission_key]
     decision = await AuthorizationDecisionService(db).authorize(
         AuthorizationActor(account=actor.account, session=actor.session),
         AuthorizationRequest(
             subject_account_id=actor.account.id,
-            action="read" if permission_key == "audit.read" else "verify",
+            action=canonical_action,
             resource_type="audit",
             permission_key=permission_key,
             organization_id=organization_id,

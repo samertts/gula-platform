@@ -228,6 +228,7 @@ class ClinicalGatewayService:
             action="read",
             resource_type=self.RESOURCE_TYPES[resource],
             permission_key=self.PERMISSIONS[resource],
+            namespace="clinical_gateway",
             organization_id=context.scope.niam_organization_id,
             facility_id=context.scope.niam_facility_id,
             workspace_id=context.scope.niam_workspace_id,

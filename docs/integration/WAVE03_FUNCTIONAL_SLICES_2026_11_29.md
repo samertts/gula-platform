@@ -149,7 +149,7 @@ Final disposition: `VERIFIED WITH RESIDUALS` for synthetic, in-memory functional
 
 ## 6. Boundary and safety controls
 
-- Health Core `AuthorizationEngine` is used only inside its declared synthetic Health Core boundary (slices 1–3). Slices 4–8 use canonical `app/identity/services/authorization_service.py`, with PHI permissions derived from `resolve_phi_permission`.
+- Health Core `AuthorizationEngine` is used only inside its declared synthetic Health Core boundary (slices 1–3). Slices 4–8 use canonical `app/identity/services/authorization_service.py`. Wave 03 test capabilities come from an explicit test-local permission fixture; production PHI decisions are bound to the canonical NIAM registry by `AuthorizationDecisionService`.
 - The canonical authorization guard denies missing organization/facility scope, inactive assignments, mismatched policies and foreign tenant scope. Denials are hash-chained in a test-local authorization audit sink.
 - Domain decisions come from canonical `app` modules. Fakes replace only DB/session, audit-writer, sync and event-boundary seams.
 - Persistence fakes implement deterministic in-memory ordering, explicit lock tracking and commit/rollback snapshots. They do not claim database row-lock or durable transaction semantics.
