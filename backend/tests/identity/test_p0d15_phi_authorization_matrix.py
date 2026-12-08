@@ -8,6 +8,7 @@ alias table; it is not a constant truthy existence stub.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 
 import pytest
@@ -24,6 +25,7 @@ from app.identity.models.membership import Membership, MembershipStatus
 from app.identity.models.session import UserSession
 from app.identity.services.authorization_decision import (
     AuthorizationActor,
+    AuthorizationDecision,
     AuthorizationDecisionService,
     AuthorizationReason,
     AuthorizationRequest,
@@ -36,7 +38,7 @@ MEMBERSHIP_ID = "matrix-membership-000001"
 
 
 class _Result:
-    def __init__(self, values: list[object] | None = None) -> None:
+    def __init__(self, values: Iterable[object] | None = None) -> None:
         self.values = list(values or [])
 
     def scalars(self) -> _Result:
@@ -54,7 +56,12 @@ def _criteria(statement: object) -> dict[str, object]:
     for criterion in getattr(statement, "_where_criteria", ()):
         left = getattr(criterion, "left", None)
         right = getattr(criterion, "right", None)
-        if hasattr(left, "name") and hasattr(right, "value"):
+        if (
+            left is not None
+            and right is not None
+            and hasattr(left, "name")
+            and hasattr(right, "value")
+        ):
             pairs[left.name] = right.value
     return pairs
 
@@ -228,7 +235,7 @@ def request(**overrides: object) -> AuthorizationRequest:
         "resource_context": {"exists": True, "organization_id": ORG_ID},
     }
     values.update(overrides)
-    return AuthorizationRequest(**values)  # type: ignore[arg-type]
+    return AuthorizationRequest(**values)
 
 
 class ProtectedOperation:
@@ -242,7 +249,7 @@ class ProtectedOperation:
         store: Store,
         actor_context: AuthorizationActor,
         authorization_request: AuthorizationRequest,
-    ) -> object:
+    ) -> AuthorizationDecision:
         decision = await AuthorizationDecisionService(store).authorize(
             actor_context, authorization_request
         )
@@ -251,7 +258,11 @@ class ProtectedOperation:
         return decision
 
 
-async def _authorize(store: Store, actor_context: AuthorizationActor, req: AuthorizationRequest):
+async def _authorize(
+    store: Store,
+    actor_context: AuthorizationActor,
+    req: AuthorizationRequest,
+) -> AuthorizationDecision:
     operation = ProtectedOperation()
     decision = await operation.run(store, actor_context, req)
     assert operation.executed is decision.allowed, "execution must follow the decision"

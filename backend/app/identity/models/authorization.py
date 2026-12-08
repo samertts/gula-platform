@@ -99,7 +99,7 @@ class RolePermission(IdentityBaseEntity):
     created_by = Column(String(26), ForeignKey("niam_accounts.id", ondelete="SET NULL"), nullable=True)
 
 
-class PermissionAlias(IdentityBaseEntity):
+class PermissionAlias(IdentityBaseEntity):  # type: ignore[misc]
     """Governed token resolution from a calling namespace to a canonical permission.
 
     This is not a second permission registry and it never grants authority. It

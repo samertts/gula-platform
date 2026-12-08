@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
@@ -26,8 +27,8 @@ from app.identity.services.authorization_decision import (
 
 
 class _Result:
-    def __init__(self, values: list[object]) -> None:
-        self.values = values
+    def __init__(self, values: Iterable[object]) -> None:
+        self.values = list(values)
 
     def scalars(self) -> _Result:
         return self
@@ -36,17 +37,22 @@ class _Result:
         return self.values
 
 
-def _criteria(statement):
-    pairs = {}
+def _criteria(statement: object) -> dict[str, object]:
+    pairs: dict[str, object] = {}
     for criterion in getattr(statement, "_where_criteria", ()):
         left = getattr(criterion, "left", None)
         right = getattr(criterion, "right", None)
-        if hasattr(left, "name") and hasattr(right, "value"):
+        if (
+            left is not None
+            and right is not None
+            and hasattr(left, "name")
+            and hasattr(right, "value")
+        ):
             pairs[left.name] = right.value
     return pairs
 
 
-def _permission_row(key):
+def _permission_row(key: str) -> Permission:
     resource, _, action = key.rpartition(".")
     return Permission(
         id=f"perm-{key}",
@@ -85,7 +91,7 @@ class _AuthorizationSession:
             self.catalog = []
         self.aliases = list(aliases or [])
 
-    async def execute(self, statement):
+    async def execute(self, statement: object):
         if self.fail:
             raise RuntimeError("simulated policy store failure")
         sql = str(statement)

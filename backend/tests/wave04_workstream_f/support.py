@@ -89,7 +89,12 @@ def _criteria(statement: Any) -> dict[str, Any]:
     for criterion in getattr(statement, "_where_criteria", ()):
         left = getattr(criterion, "left", None)
         right = getattr(criterion, "right", None)
-        if hasattr(left, "name") and hasattr(right, "value"):
+        if (
+            left is not None
+            and right is not None
+            and hasattr(left, "name")
+            and hasattr(right, "value")
+        ):
             pairs[left.name] = right.value
     return pairs
 
