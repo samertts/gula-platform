@@ -27,6 +27,7 @@ httpx==0.28.1
 idna==3.18
 iniconfig==2.3.0
 Jinja2==3.1.6
+lxml==6.2.1
 Mako==1.3.12
 MarkupSafe==3.0.3
 mccabe==0.7.0
@@ -34,6 +35,8 @@ packaging==26.2
 passlib==1.7.4
 pillow==12.3.0
 pluggy==1.6.0
+psycopg==3.3.9
+psycopg-binary==3.3.9
 psycopg2-binary==2.9.12
 pyasn1==0.6.4
 pyasn1_modules==0.4.2
@@ -58,6 +61,7 @@ redis==8.0.1
 requests==2.34.2
 reportlab==5.0.0
 sentry-sdk==2.66.1
+signxml==5.4.0
 six==1.17.0
 SQLAlchemy==2.0.51
 starlette==1.3.1
