@@ -24,7 +24,7 @@ faulthandler.enable()
 
 
 def stage(msg: str) -> None:
-    print(f"[parity] {msg}", file=sys.stderr, flush=True)
+    print(f"[parity] {msg}", file=sys.stderr, flush=True)  # noqa: T201
 
 
 def _install_database_stub_if_needed() -> None:
@@ -473,13 +473,13 @@ def main() -> int:
             "missing_in_db": missing_in_db,
             "extra_pharmacy_in_db": extra_pharmacy_in_db,
         }
-        print(json.dumps(summary, indent=2), file=sys.stderr)
+        print(json.dumps(summary, indent=2), file=sys.stderr)  # noqa: T201
         stage("done")
         return 0
     except SystemExit:
         raise
     except Exception:
-        print("[parity] FATAL traceback:", file=sys.stderr, flush=True)
+        print("[parity] FATAL traceback:", file=sys.stderr, flush=True)  # noqa: T201
         traceback.print_exc(file=sys.stderr)
         return 2
 

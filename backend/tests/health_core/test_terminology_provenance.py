@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 from app.health_core.terminology import (
-    CHECKOUT_HEAD,
     CHECK_DIGIT_CANONICAL_URL,
+    CHECKOUT_HEAD,
     ICD10_CODES,
     ICD10_RELEASE,
     LOINC_CODES,

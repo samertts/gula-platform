@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import StrEnum
+from typing import TypeAlias
 
 from app.health_core.common.errors import InvalidSyntheticReferenceError
 from app.health_core.common.ids import is_synthetic_id
@@ -26,7 +27,9 @@ __all__ = [
     "ResourceContext",
 ]
 
-type Action = ContractOperation
+# `type` aliases are invisible to CodeQL's Python extractor (false F822 in the
+# module `__all__`), so keep the explicit TypeAlias form.
+Action: TypeAlias = ContractOperation  # noqa: UP040
 
 #: Every denial surfaces the same generic text: it never reveals whether a
 #: resource exists, which tenant owns it, or which policy rejected the call.

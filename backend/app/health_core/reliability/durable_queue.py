@@ -369,14 +369,13 @@ def _counter_clock() -> Callable[[], int]:
     return next_ms
 
 
-def _no_sleep(delay_ms: int) -> None:
+def _no_sleep(_delay_ms: int) -> None:
     """Deterministic no-wait sleeper: the delay is already in the attempt trace.
 
     This is a complete implementation, not a stub: the requested delay is
     recorded by the caller in the retry attempt trace, so the sleeper itself
     deliberately discards it and performs no wall-clock wait.
     """
-    del delay_ms
 
 
 def _peek_event_id(raw: object) -> str:
