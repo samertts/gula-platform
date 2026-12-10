@@ -64,7 +64,7 @@ class SerialDeviceBridge:
                     "parameter": parts[0],
                     "value": parts[1],
                     "timestamp": time.time(),
-                    "status": "raw_ingested"
+                    "status": "raw_ingested",
                 }
             return {"device": self.device_name, "raw": decoded_data}
         except Exception as exc:
@@ -80,5 +80,6 @@ class AnalogToDigitalConverter:
     Placeholder for analog signal processing (e.g., from older sensors).
     Converts voltage/signal patterns into clinical values.
     """
+
     def process_signal(self, voltage: float, scale_factor: float) -> float:
         return voltage * scale_factor

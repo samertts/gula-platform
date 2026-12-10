@@ -82,7 +82,9 @@ class SyntheticApiClient(ABC):
     ) -> ApiResult: ...
 
     @abstractmethod
-    def list_practitioners(self, *, tenant_id: str, patient_ref: PatientRef) -> tuple[ApiResult, ...]: ...
+    def list_practitioners(
+        self, *, tenant_id: str, patient_ref: PatientRef
+    ) -> tuple[ApiResult, ...]: ...
 
     @abstractmethod
     def create_facility(
@@ -90,7 +92,9 @@ class SyntheticApiClient(ABC):
     ) -> ApiResult: ...
 
     @abstractmethod
-    def list_facilities(self, *, tenant_id: str, patient_ref: PatientRef) -> tuple[ApiResult, ...]: ...
+    def list_facilities(
+        self, *, tenant_id: str, patient_ref: PatientRef
+    ) -> tuple[ApiResult, ...]: ...
 
     @abstractmethod
     def create_medical_record(
@@ -98,7 +102,9 @@ class SyntheticApiClient(ABC):
     ) -> ApiResult: ...
 
     @abstractmethod
-    def list_medical_records(self, *, tenant_id: str, patient_ref: PatientRef) -> tuple[ApiResult, ...]: ...
+    def list_medical_records(
+        self, *, tenant_id: str, patient_ref: PatientRef
+    ) -> tuple[ApiResult, ...]: ...
 
     @abstractmethod
     def create_encounter(
@@ -106,7 +112,9 @@ class SyntheticApiClient(ABC):
     ) -> ApiResult: ...
 
     @abstractmethod
-    def list_encounters(self, *, tenant_id: str, patient_ref: PatientRef) -> tuple[ApiResult, ...]: ...
+    def list_encounters(
+        self, *, tenant_id: str, patient_ref: PatientRef
+    ) -> tuple[ApiResult, ...]: ...
 
     @abstractmethod
     def create_diagnosis(
@@ -114,7 +122,9 @@ class SyntheticApiClient(ABC):
     ) -> ApiResult: ...
 
     @abstractmethod
-    def list_diagnoses(self, *, tenant_id: str, patient_ref: PatientRef) -> tuple[ApiResult, ...]: ...
+    def list_diagnoses(
+        self, *, tenant_id: str, patient_ref: PatientRef
+    ) -> tuple[ApiResult, ...]: ...
 
     @abstractmethod
     def create_observation(
@@ -122,7 +132,9 @@ class SyntheticApiClient(ABC):
     ) -> ApiResult: ...
 
     @abstractmethod
-    def list_observations(self, *, tenant_id: str, patient_ref: PatientRef) -> tuple[ApiResult, ...]: ...
+    def list_observations(
+        self, *, tenant_id: str, patient_ref: PatientRef
+    ) -> tuple[ApiResult, ...]: ...
 
     @abstractmethod
     def create_lab_order(
@@ -130,7 +142,9 @@ class SyntheticApiClient(ABC):
     ) -> ApiResult: ...
 
     @abstractmethod
-    def list_lab_orders(self, *, tenant_id: str, patient_ref: PatientRef) -> tuple[ApiResult, ...]: ...
+    def list_lab_orders(
+        self, *, tenant_id: str, patient_ref: PatientRef
+    ) -> tuple[ApiResult, ...]: ...
 
     @abstractmethod
     def create_specimen(
@@ -138,7 +152,9 @@ class SyntheticApiClient(ABC):
     ) -> ApiResult: ...
 
     @abstractmethod
-    def list_specimens(self, *, tenant_id: str, patient_ref: PatientRef) -> tuple[ApiResult, ...]: ...
+    def list_specimens(
+        self, *, tenant_id: str, patient_ref: PatientRef
+    ) -> tuple[ApiResult, ...]: ...
 
     @abstractmethod
     def create_lab_result(
@@ -146,7 +162,9 @@ class SyntheticApiClient(ABC):
     ) -> ApiResult: ...
 
     @abstractmethod
-    def list_lab_results(self, *, tenant_id: str, patient_ref: PatientRef) -> tuple[ApiResult, ...]: ...
+    def list_lab_results(
+        self, *, tenant_id: str, patient_ref: PatientRef
+    ) -> tuple[ApiResult, ...]: ...
 
     @abstractmethod
     def create_verification(
@@ -154,12 +172,18 @@ class SyntheticApiClient(ABC):
     ) -> ApiResult: ...
 
     @abstractmethod
-    def list_verifications(self, *, tenant_id: str, patient_ref: PatientRef) -> tuple[ApiResult, ...]: ...
+    def list_verifications(
+        self, *, tenant_id: str, patient_ref: PatientRef
+    ) -> tuple[ApiResult, ...]: ...
 
 
 _EVENT_SIGNATURES: Mapping[DomainCode, tuple[EventType, AggregateType, str]] = MappingProxyType(
     {
-        DomainCode.PRACTITIONER: (EventType.PRACTITIONER_REGISTERED, AggregateType.PRACTITIONER, "PRAC"),
+        DomainCode.PRACTITIONER: (
+            EventType.PRACTITIONER_REGISTERED,
+            AggregateType.PRACTITIONER,
+            "PRAC",
+        ),
         DomainCode.FACILITY: (EventType.FACILITY_REGISTERED, AggregateType.FACILITY, "FAC"),
         DomainCode.MEDICAL_RECORD: (
             EventType.MEDICAL_RECORD_OPENED,
@@ -206,9 +230,7 @@ class InMemorySyntheticApiClient(SyntheticApiClient):
                 "tenant_id must be a SYN- prefixed synthetic reference",
                 details={"field": "tenant_id"},
             )
-        resolved = self._identity.resolve_patient(
-            tenant_id=tenant_id, patient_ref=patient_ref.ref
-        )
+        resolved = self._identity.resolve_patient(tenant_id=tenant_id, patient_ref=patient_ref.ref)
         if resolved != patient_ref:
             raise TenantMismatchError(
                 "synthetic patient reference does not match its tenant",
@@ -265,7 +287,9 @@ class InMemorySyntheticApiClient(SyntheticApiClient):
     ) -> ApiResult:
         return self._create(DomainCode.PRACTITIONER, tenant_id, patient_ref, data)
 
-    def list_practitioners(self, *, tenant_id: str, patient_ref: PatientRef) -> tuple[ApiResult, ...]:
+    def list_practitioners(
+        self, *, tenant_id: str, patient_ref: PatientRef
+    ) -> tuple[ApiResult, ...]:
         return self._list(DomainCode.PRACTITIONER, tenant_id, patient_ref)
 
     def create_facility(
@@ -281,7 +305,9 @@ class InMemorySyntheticApiClient(SyntheticApiClient):
     ) -> ApiResult:
         return self._create(DomainCode.MEDICAL_RECORD, tenant_id, patient_ref, data)
 
-    def list_medical_records(self, *, tenant_id: str, patient_ref: PatientRef) -> tuple[ApiResult, ...]:
+    def list_medical_records(
+        self, *, tenant_id: str, patient_ref: PatientRef
+    ) -> tuple[ApiResult, ...]:
         return self._list(DomainCode.MEDICAL_RECORD, tenant_id, patient_ref)
 
     def create_encounter(
@@ -305,7 +331,9 @@ class InMemorySyntheticApiClient(SyntheticApiClient):
     ) -> ApiResult:
         return self._create(DomainCode.OBSERVATION, tenant_id, patient_ref, data)
 
-    def list_observations(self, *, tenant_id: str, patient_ref: PatientRef) -> tuple[ApiResult, ...]:
+    def list_observations(
+        self, *, tenant_id: str, patient_ref: PatientRef
+    ) -> tuple[ApiResult, ...]:
         return self._list(DomainCode.OBSERVATION, tenant_id, patient_ref)
 
     def create_lab_order(
@@ -337,5 +365,7 @@ class InMemorySyntheticApiClient(SyntheticApiClient):
     ) -> ApiResult:
         return self._create(DomainCode.RESULT_VERIFICATION, tenant_id, patient_ref, data)
 
-    def list_verifications(self, *, tenant_id: str, patient_ref: PatientRef) -> tuple[ApiResult, ...]:
+    def list_verifications(
+        self, *, tenant_id: str, patient_ref: PatientRef
+    ) -> tuple[ApiResult, ...]:
         return self._list(DomainCode.RESULT_VERIFICATION, tenant_id, patient_ref)

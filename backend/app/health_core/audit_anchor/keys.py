@@ -86,10 +86,7 @@ class RotatingKeyProvider:
 
     def __repr__(self) -> str:
         # Never expose derived key bytes in logs or reports.
-        return (
-            f"RotatingKeyProvider(current_key_id={self._current!r}, "
-            f"key_ids={self.key_ids()!r})"
-        )
+        return f"RotatingKeyProvider(current_key_id={self._current!r}, key_ids={self.key_ids()!r})"
 
 
 __all__ = ["KeyProvider", "RotatingKeyProvider"]

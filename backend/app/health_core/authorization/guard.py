@@ -166,7 +166,9 @@ class AuthorizedHealthCore:
         resolved_facility = raw_facility if isinstance(raw_facility, str) else facility_id
 
         raw_organization = getattr(entity, "organization_id", None)
-        resolved_organization = raw_organization if isinstance(raw_organization, str) else organization_id
+        resolved_organization = (
+            raw_organization if isinstance(raw_organization, str) else organization_id
+        )
 
         self._attributes.put(
             ResourceContext(
@@ -321,9 +323,7 @@ class AuthorizedHealthCore:
         )
         return entity
 
-    def get_facility(
-        self, principal: Principal, *, tenant_id: str, facility_id: str
-    ) -> Facility:
+    def get_facility(self, principal: Principal, *, tenant_id: str, facility_id: str) -> Facility:
         """Guard facility reads with both organization and facility scope checks."""
         self._authorize(
             principal,
@@ -715,9 +715,7 @@ class AuthorizedHealthCore:
         )
         return entity
 
-    def get_specimen(
-        self, principal: Principal, *, tenant_id: str, specimen_id: str
-    ) -> Specimen:
+    def get_specimen(self, principal: Principal, *, tenant_id: str, specimen_id: str) -> Specimen:
         """Guard specimen reads using indexed attributes."""
         self._authorize(
             principal,
@@ -856,9 +854,7 @@ class AuthorizedHealthCore:
             resource_id=verification_id,
             use_index=True,
         )
-        return self._lab.get_verification(
-            tenant_id=tenant_id, verification_id=verification_id
-        )
+        return self._lab.get_verification(tenant_id=tenant_id, verification_id=verification_id)
 
 
 def build_authorized_context(identity: PatientIdentityPort) -> AuthorizedHealthCore:

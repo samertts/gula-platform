@@ -285,7 +285,9 @@ def benchmark_event_bus(
     def drain() -> None:
         while pending:
             event_id = pending.pop(0)
-            durations.append(_measure(lambda eid=event_id: _expect_ok(queue.process(eid, lambda e: e.event_id))))
+            durations.append(
+                _measure(lambda eid=event_id: _expect_ok(queue.process(eid, lambda e: e.event_id)))
+            )
 
     meter = ResourceMeter()
     with meter:
@@ -307,7 +309,9 @@ def benchmark_event_bus(
         by_id = {str(raw["event_id"]): raw for raw in events}
         for event_id in deferred:
             durations.append(_measure(lambda r=by_id[event_id]: _expect_ok(queue.enqueue(r))))
-            durations.append(_measure(lambda eid=event_id: _expect_ok(queue.process(eid, lambda e: e.event_id))))
+            durations.append(
+                _measure(lambda eid=event_id: _expect_ok(queue.process(eid, lambda e: e.event_id)))
+            )
             replayed += 1
 
     resource_sample = meter.sample()
@@ -401,10 +405,14 @@ def benchmark_queue_durability(event_count: int) -> ScenarioResult:
     meter = ResourceMeter()
     with meter:
         for index in range(1, committed + 1):
-            durations.append(_measure(lambda i=index: store.put(f"SYN-EVT-{i:06d}", {"phase": "committed"})))
+            durations.append(
+                _measure(lambda i=index: store.put(f"SYN-EVT-{i:06d}", {"phase": "committed"}))
+            )
         durations.append(_measure(store.commit))
         for index in range(committed + 1, event_count + 1):
-            durations.append(_measure(lambda i=index: store.put(f"SYN-EVT-{i:06d}", {"phase": "wal_tail"})))
+            durations.append(
+                _measure(lambda i=index: store.put(f"SYN-EVT-{i:06d}", {"phase": "wal_tail"}))
+            )
         durations.append(_measure(capture_bytes))
         durations.append(_measure(restore))
     resource_sample = meter.sample()
@@ -518,7 +526,9 @@ def benchmark_offline_sync(event_count: int) -> ScenarioResult:
         durations.append(_measure(resolve_once))
     resource_sample = meter.sample()
     ledger = resolution_holder[0]
-    counts = {status: sum(1 for item in decisions if item.status is status) for status in ApplyStatus}
+    counts = {
+        status: sum(1 for item in decisions if item.status is status) for status in ApplyStatus
+    }
     adopted = sum(1 for item in ledger.dispositions if item.outcome.value == "adopted")
     quarantined = sum(1 for item in ledger.dispositions if item.outcome.value == "quarantined")
     try:
@@ -642,7 +652,9 @@ def benchmark_failover(event_count: int) -> ScenarioResult:
     """Measure primary-failure-to-standby retry and restored-primary recovery."""
     if event_count < 1:
         raise ValueError("event_count must be at least 1")
-    executor = RetryExecutor(BackoffPolicy(base_delay_ms=1, multiplier=2, max_delay_ms=4, max_attempts=3))
+    executor = RetryExecutor(
+        BackoffPolicy(base_delay_ms=1, multiplier=2, max_delay_ms=4, max_attempts=3)
+    )
     durations: list[float] = []
     attempt_errors = 0
     failover_successes = 0
@@ -657,11 +669,11 @@ def benchmark_failover(event_count: int) -> ScenarioResult:
                     raise RuntimeError(f"SYN-PRIMARY-DOWN-{index:06d}")
                 return f"SYN-OK-STANDBY-{index:06d}"
 
-            def execute(
-                index: int = index, operation: Callable[[], str] = operation
-            ) -> None:
+            def execute(index: int = index, operation: Callable[[], str] = operation) -> None:
                 nonlocal attempt_errors, failover_successes
-                outcome = executor.execute(f"SYN-OP-{index:06d}", operation, payload={"index": index})
+                outcome = executor.execute(
+                    f"SYN-OP-{index:06d}", operation, payload={"index": index}
+                )
                 if outcome.status is not RetryStatus.SUCCEEDED or outcome.attempts != 2:
                     raise AssertionError(f"failover did not succeed for SYN-OP-{index:06d}")
                 if outcome.result != f"SYN-OK-STANDBY-{index:06d}":
@@ -689,7 +701,9 @@ def benchmark_failover(event_count: int) -> ScenarioResult:
                 )
                 elapsed = (time.perf_counter() - started) * 1000.0
                 if outcome.status is not RetryStatus.SUCCEEDED or outcome.attempts != 1:
-                    raise AssertionError("restored primary did not serve the operation on first attempt")
+                    raise AssertionError(
+                        "restored primary did not serve the operation on first attempt"
+                    )
                 restored_successes += 1
                 durations.append(elapsed)
 
@@ -769,7 +783,9 @@ def collect_environment() -> dict[str, Any]:
         "uname": platform.uname()._asdict(),
         "os_release": os_release,
         "cpu_count_logical": os.cpu_count(),
-        "cpu_count_affinity": len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None,
+        "cpu_count_affinity": len(os.sched_getaffinity(0))
+        if hasattr(os, "sched_getaffinity")
+        else None,
         "pytest_version": pytest_version,
         "commands": {
             "ruff": _command_version([sys.executable, "-m", "ruff", "--version"]),

@@ -242,18 +242,14 @@ def entity_type_for(resource_type: object) -> type[object]:
 def require_dict(value: object, *, field: str) -> dict[str, object]:
     """Accept a JSON object, otherwise raise a structured adapter error."""
     if not isinstance(value, dict):
-        raise InvalidFhirResourceError(
-            f"{field} must be a JSON object", details={"field": field}
-        )
+        raise InvalidFhirResourceError(f"{field} must be a JSON object", details={"field": field})
     return cast(dict[str, object], value)
 
 
 def require_list(value: object, *, field: str) -> list[object]:
     """Accept a JSON array, otherwise raise a structured adapter error."""
     if not isinstance(value, list):
-        raise InvalidFhirResourceError(
-            f"{field} must be a JSON array", details={"field": field}
-        )
+        raise InvalidFhirResourceError(f"{field} must be a JSON array", details={"field": field})
     return cast(list[object], value)
 
 
@@ -368,9 +364,7 @@ def validate_identifier(
             f"{field} uses an unexpected identifier system",
             details={"field": field, "system": system},
         )
-    return require_synthetic_value(
-        obj["value"], field=f"{field}.value", prefix=expected_prefix
-    )
+    return require_synthetic_value(obj["value"], field=f"{field}.value", prefix=expected_prefix)
 
 
 def make_reference(target_type: str, synthetic_id: str, *, field: str) -> dict[str, object]:

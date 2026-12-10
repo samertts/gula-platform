@@ -1,4 +1,5 @@
 """Unit tests for parity_audit_core (DB-DRIFT-005 Phase 2)."""
+
 from __future__ import annotations
 
 import json
@@ -21,7 +22,15 @@ from scripts.parity_audit_core import (
 
 
 def test_same_column_definition_no_diff():
-    orm = [{"name": "id", "nullable": False, "type_normalized": {"family": "string", "length": 26}, "default": None, "server_default": None}]
+    orm = [
+        {
+            "name": "id",
+            "nullable": False,
+            "type_normalized": {"family": "string", "length": 26},
+            "default": None,
+            "server_default": None,
+        }
+    ]
     db = [{"name": "id", "type": "character varying(26)", "nullable": False, "default": None}]
     r = compare_columns(orm, db)
     assert r["missing_orm_columns_in_db"] == []
@@ -32,7 +41,15 @@ def test_same_column_definition_no_diff():
 
 
 def test_different_sql_type_diff():
-    orm = [{"name": "age", "nullable": True, "type_normalized": {"family": "integer"}, "default": None, "server_default": None}]
+    orm = [
+        {
+            "name": "age",
+            "nullable": True,
+            "type_normalized": {"family": "integer"},
+            "default": None,
+            "server_default": None,
+        }
+    ]
     db = [{"name": "age", "type": "text", "nullable": True, "default": None}]
     r = compare_columns(orm, db)
     assert any(m["column"] == "age" for m in r["type_mismatches"])
@@ -40,7 +57,15 @@ def test_different_sql_type_diff():
 
 def test_different_varchar_length_still_detected_as_type_family_diff_not_directly():
     # Our heuristic checks family/category, not length equality in current impl; document behavior
-    orm = [{"name": "code", "nullable": False, "type_normalized": {"family": "string", "length": 10}, "default": None, "server_default": None}]
+    orm = [
+        {
+            "name": "code",
+            "nullable": False,
+            "type_normalized": {"family": "string", "length": 10},
+            "default": None,
+            "server_default": None,
+        }
+    ]
     db = [{"name": "code", "type": "character varying(50)", "nullable": False, "default": None}]
     r = compare_columns(orm, db)
     # Same family string => no type mismatch by current heuristic
@@ -48,17 +73,35 @@ def test_different_varchar_length_still_detected_as_type_family_diff_not_directl
 
 
 def test_different_numeric_precision_scale_not_checked_by_heuristic():
-    orm = [{"name": "amt", "nullable": True, "type_normalized": {"family": "numeric", "precision": 10, "scale": 2}, "default": None, "server_default": None}]
+    orm = [
+        {
+            "name": "amt",
+            "nullable": True,
+            "type_normalized": {"family": "numeric", "precision": 10, "scale": 2},
+            "default": None,
+            "server_default": None,
+        }
+    ]
     db = [{"name": "amt", "type": "numeric(12,4)", "nullable": True, "default": None}]
     r = compare_columns(orm, db)
     assert r["type_mismatches"] == []
 
 
 def test_different_nullability_diff():
-    orm = [{"name": "x", "nullable": False, "type_normalized": {"family": "text"}, "default": None, "server_default": None}]
+    orm = [
+        {
+            "name": "x",
+            "nullable": False,
+            "type_normalized": {"family": "text"},
+            "default": None,
+            "server_default": None,
+        }
+    ]
     db = [{"name": "x", "type": "text", "nullable": True, "default": None}]
     r = compare_columns(orm, db)
-    assert {"column": "x", "orm_nullable": False, "db_nullable": True} in r["nullability_mismatches"]
+    assert {"column": "x", "orm_nullable": False, "db_nullable": True} in r[
+        "nullability_mismatches"
+    ]
 
 
 def test_different_primary_key_diff():
@@ -67,7 +110,15 @@ def test_different_primary_key_diff():
 
 
 def test_missing_foreign_key_diff():
-    orm_fks = [{"column": "c1", "referred_table": "t2", "referred_column": "id", "ondelete": None, "onupdate": None}]
+    orm_fks = [
+        {
+            "column": "c1",
+            "referred_table": "t2",
+            "referred_column": "id",
+            "ondelete": None,
+            "onupdate": None,
+        }
+    ]
     db_fks = []
     r = compare_fk_lists(orm_fks, db_fks)
     assert r["match"] is False
@@ -75,15 +126,45 @@ def test_missing_foreign_key_diff():
 
 
 def test_different_fk_target_diff():
-    orm_fks = [{"column": "c1", "referred_table": "t2", "referred_column": "id", "ondelete": None, "onupdate": None}]
-    db_fks = [{"constrained_columns": ["c1"], "referred_table": "t3", "referred_columns": ["id"], "options": {}}]
+    orm_fks = [
+        {
+            "column": "c1",
+            "referred_table": "t2",
+            "referred_column": "id",
+            "ondelete": None,
+            "onupdate": None,
+        }
+    ]
+    db_fks = [
+        {
+            "constrained_columns": ["c1"],
+            "referred_table": "t3",
+            "referred_columns": ["id"],
+            "options": {},
+        }
+    ]
     r = compare_fk_lists(orm_fks, db_fks)
     assert r["match"] is False
 
 
 def test_different_on_delete_behavior_diff():
-    orm_fks = [{"column": "c1", "referred_table": "t2", "referred_column": "id", "ondelete": "CASCADE", "onupdate": None}]
-    db_fks = [{"constrained_columns": ["c1"], "referred_table": "t2", "referred_columns": ["id"], "options": {"ondelete": "SET NULL"}}]
+    orm_fks = [
+        {
+            "column": "c1",
+            "referred_table": "t2",
+            "referred_column": "id",
+            "ondelete": "CASCADE",
+            "onupdate": None,
+        }
+    ]
+    db_fks = [
+        {
+            "constrained_columns": ["c1"],
+            "referred_table": "t2",
+            "referred_columns": ["id"],
+            "options": {"ondelete": "SET NULL"},
+        }
+    ]
     r = compare_fk_lists(orm_fks, db_fks)
     assert r["match"] is False
 
@@ -110,14 +191,30 @@ def test_different_check_constraint_diff():
 
 
 def test_different_server_default_diff_flagged_when_orm_has_default_db_none():
-    orm = [{"name": "s", "nullable": True, "type_normalized": {"family": "text"}, "default": None, "server_default": "text 'x'"}]
+    orm = [
+        {
+            "name": "s",
+            "nullable": True,
+            "type_normalized": {"family": "text"},
+            "default": None,
+            "server_default": "text 'x'",
+        }
+    ]
     db = [{"name": "s", "type": "text", "nullable": True, "default": None}]
     r = compare_columns(orm, db)
     assert any(d["column"] == "s" for d in r["default_mismatches"])
 
 
 def test_enum_differences_surface_as_type_mismatch_in_heuristic():
-    orm = [{"name": "status", "nullable": True, "type_normalized": {"family": "other", "python_type_name": "Enum"}, "default": None, "server_default": None}]
+    orm = [
+        {
+            "name": "status",
+            "nullable": True,
+            "type_normalized": {"family": "other", "python_type_name": "Enum"},
+            "default": None,
+            "server_default": None,
+        }
+    ]
     db = [{"name": "status", "type": "character varying(32)", "nullable": True, "default": None}]
     r = compare_columns(orm, db)
     # family other => no specific family branch matches string expectations in a strict way; may or may not flag
@@ -142,7 +239,16 @@ def test_extra_table_diff():
 
 def test_unresolved_fk_target_explicit_state():
     # Represent unresolved as referred_table None
-    orm_fks = [{"column": "assigned_to", "referred_table": None, "referred_column": None, "ondelete": None, "onupdate": None, "name": "fk_x"}]
+    orm_fks = [
+        {
+            "column": "assigned_to",
+            "referred_table": None,
+            "referred_column": None,
+            "ondelete": None,
+            "onupdate": None,
+            "name": "fk_x",
+        }
+    ]
     assert orm_fks[0]["referred_table"] is None
 
 
@@ -206,7 +312,11 @@ def test_inspector_shape_fk_classifies_as_resolved_external():
 
 
 def test_inspector_shape_empty_column_lists_are_invalid_not_resolved():
-    fk = {"constrained_columns": [], "referred_table": "pharmacy_drug_catalog", "referred_columns": []}
+    fk = {
+        "constrained_columns": [],
+        "referred_table": "pharmacy_drug_catalog",
+        "referred_columns": [],
+    }
 
     result = classify_orm_fk_dict(fk, internal_table_names={"pharmacy_drug_catalog"})
 

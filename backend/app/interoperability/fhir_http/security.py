@@ -92,9 +92,7 @@ def _authorize(
     if not subject or not subject.strip():
         return Authorization(error=unauthenticated())
 
-    granted = frozenset(
-        piece.strip() for piece in (scopes or "").split(",") if piece.strip()
-    )
+    granted = frozenset(piece.strip() for piece in (scopes or "").split(",") if piece.strip())
     if required_scope not in granted:
         return Authorization(error=forbidden("Principal lacks the required FHIR scope"))
 

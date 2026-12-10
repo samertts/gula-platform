@@ -136,7 +136,9 @@ def verify_chain(
                     index,
                 )
     if expected_head is not None and chain_head(records) != expected_head:
-        return _failure(AuditFailure.HEAD_MISMATCH, "chain head does not match trusted head", len(records))
+        return _failure(
+            AuditFailure.HEAD_MISMATCH, "chain head does not match trusted head", len(records)
+        )
     return AuditVerification(
         ok=True, verified_count=len(records), failure=None, detail="chain verified"
     )

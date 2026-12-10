@@ -233,7 +233,11 @@ class AuthorizationDecisionService:
 
         if not request.subject_account_id or account.id != request.subject_account_id:
             return AuthorizationDecision.deny(AuthorizationReason.actor_mismatch)
-        if account.status != AccountStatus.active.value or not account.is_active or account.is_locked:
+        if (
+            account.status != AccountStatus.active.value
+            or not account.is_active
+            or account.is_locked
+        ):
             return AuthorizationDecision.deny(AuthorizationReason.account_inactive)
         if session.account_id != account.id or not session.is_active or session.expires_at <= now:
             return AuthorizationDecision.deny(AuthorizationReason.session_invalid)
@@ -241,7 +245,9 @@ class AuthorizationDecisionService:
         if request.break_glass:
             if not request.break_glass_authorized:
                 return AuthorizationDecision.deny(AuthorizationReason.break_glass_workflow_required)
-            if not request.environment.get("break_glass_reason") or not request.environment.get("break_glass_expires_at"):
+            if not request.environment.get("break_glass_reason") or not request.environment.get(
+                "break_glass_expires_at"
+            ):
                 return AuthorizationDecision.deny(AuthorizationReason.break_glass_workflow_required)
             if not session.mfa_used:
                 return AuthorizationDecision.deny(
@@ -257,14 +263,21 @@ class AuthorizationDecisionService:
         if required_purpose is not None and request.purpose != required_purpose:
             return AuthorizationDecision.deny(AuthorizationReason.purpose_required)
 
-        if request.resource_status in {"ARCHIVED", "REVOKED", "DELETED"} and request.action not in {"read", "audit"}:
+        if request.resource_status in {"ARCHIVED", "REVOKED", "DELETED"} and request.action not in {
+            "read",
+            "audit",
+        }:
             return AuthorizationDecision.deny(AuthorizationReason.resource_state_denied)
 
         management_authority = await self._has_management_authority(actor, request)
         if self._requires_management_authority(request) and not management_authority:
             return AuthorizationDecision.deny(AuthorizationReason.organization_authority_required)
         membership = await self._resolve_membership(actor, request)
-        if membership is None and not management_authority and request.resource_type not in self.NON_ORGANIZATIONAL_READS:
+        if (
+            membership is None
+            and not management_authority
+            and request.resource_type not in self.NON_ORGANIZATIONAL_READS
+        ):
             return AuthorizationDecision.deny(AuthorizationReason.membership_unresolved)
 
         if membership is not None:
@@ -282,11 +295,15 @@ class AuthorizationDecisionService:
         elif request.resource_context.get("relationship_required"):
             return AuthorizationDecision.deny(AuthorizationReason.relationship_required)
 
-        if request.resource_context.get("professional_verification_required") and not await self._professional_verification_exists(
+        if request.resource_context.get(
+            "professional_verification_required"
+        ) and not await self._professional_verification_exists(
             account.id,
             account.identity_id,
         ):
-            return AuthorizationDecision.deny(AuthorizationReason.professional_verification_required)
+            return AuthorizationDecision.deny(
+                AuthorizationReason.professional_verification_required
+            )
 
         if self._requires_step_up(request) and not session.mfa_used:
             return AuthorizationDecision.deny(
@@ -338,7 +355,12 @@ class AuthorizationDecisionService:
 
     @staticmethod
     def _requires_management_authority(request: AuthorizationRequest) -> bool:
-        return request.resource_type in {"role", "membership", "membership_application", "membership_invitation"} and request.action in {
+        return request.resource_type in {
+            "role",
+            "membership",
+            "membership_application",
+            "membership_invitation",
+        } and request.action in {
             "assign",
             "revoke",
             "invite",
@@ -359,14 +381,19 @@ class AuthorizationDecisionService:
     async def _can_manage_organization(self, account_id: str, organization_id: str) -> bool:
         from app.identity.services.membership_service import MembershipService
 
-        return await MembershipService(self.session)._can_manage_organization(account_id, organization_id)
+        return await MembershipService(self.session)._can_manage_organization(
+            account_id, organization_id
+        )
 
     async def _resolve_membership(
         self,
         actor: AuthorizationActor,
         request: AuthorizationRequest,
     ) -> Membership | None:
-        if request.resource_type in self.NON_ORGANIZATIONAL_READS and request.organization_id is None:
+        if (
+            request.resource_type in self.NON_ORGANIZATIONAL_READS
+            and request.organization_id is None
+        ):
             return None
         if not request.organization_id:
             return None
@@ -379,7 +406,11 @@ class AuthorizationDecisionService:
         if request.membership_id:
             conditions.append(Membership.id == request.membership_id)
         result = await self.session.execute(select(Membership).where(*conditions))
-        memberships = [item for item in result.scalars().all() if not item.expires_at or item.expires_at > datetime.now(UTC)]
+        memberships = [
+            item
+            for item in result.scalars().all()
+            if not item.expires_at or item.expires_at > datetime.now(UTC)
+        ]
         matching = [item for item in memberships if self._check_scope(request, item) is None]
         if not matching:
             return None
@@ -397,7 +428,9 @@ class AuthorizationDecisionService:
         )
 
     @staticmethod
-    def _check_scope(request: AuthorizationRequest, membership: Membership) -> AuthorizationReason | None:
+    def _check_scope(
+        request: AuthorizationRequest, membership: Membership
+    ) -> AuthorizationReason | None:
         resource_scope = request.resource_context
         if membership.organization_id != request.organization_id:
             return AuthorizationReason.cross_tenant_denied
@@ -420,7 +453,11 @@ class AuthorizationDecisionService:
         for key in ("organization_id", "facility_id", "department_id", "unit_id", "workspace_id"):
             request_value = getattr(request, key)
             resource_value = request.resource_context.get(key)
-            if request_value is not None and resource_value is not None and request_value != resource_value:
+            if (
+                request_value is not None
+                and resource_value is not None
+                and request_value != resource_value
+            ):
                 if key == "organization_id":
                     return AuthorizationReason.cross_tenant_denied
                 if key == "workspace_id":
@@ -597,7 +634,9 @@ class AuthorizationDecisionService:
     ) -> bool:
         actions = policy.actions if isinstance(policy.actions, list) else []
         resources = policy.resources if isinstance(policy.resources, list) else []
-        action_match = request.action in actions or "*" in actions or request.effective_permission in actions
+        action_match = (
+            request.action in actions or "*" in actions or request.effective_permission in actions
+        )
         resource_match = request.resource_type in resources or "*" in resources
         if not action_match or not resource_match:
             return False
@@ -615,7 +654,11 @@ class AuthorizationDecisionService:
         return not policy.end_at or policy.end_at > datetime.now(UTC)
 
     def _should_audit(self, request: AuthorizationRequest, decision: AuthorizationDecision) -> bool:
-        return decision.decision is AuthorizationDecisionValue.deny or request.sensitivity in {"high", "critical"} or request.action in self.SENSITIVE_ACTIONS
+        return (
+            decision.decision is AuthorizationDecisionValue.deny
+            or request.sensitivity in {"high", "critical"}
+            or request.action in self.SENSITIVE_ACTIONS
+        )
 
     async def _audit_decision(
         self,
@@ -625,7 +668,10 @@ class AuthorizationDecisionService:
     ) -> AuthorizationDecision:
         if decision.allowed:
             action = AuditAction.authz_allow_sensitive.value
-        elif decision.reason_code is AuthorizationReason.policy_evaluation_failed or decision.reason_code is AuthorizationReason.internal_failure:
+        elif (
+            decision.reason_code is AuthorizationReason.policy_evaluation_failed
+            or decision.reason_code is AuthorizationReason.internal_failure
+        ):
             action = AuditAction.authz_policy_failure.value
         elif decision.reason_code is AuthorizationReason.cross_tenant_denied:
             action = AuditAction.authz_cross_tenant_attempt.value

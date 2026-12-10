@@ -252,7 +252,9 @@ class FakeQuery:
 
     def filter_by(self, **kwargs: Any) -> FakeQuery:
         return self._clone(
-            row for row in self._rows if all(getattr(row, key) == value for key, value in kwargs.items())
+            row
+            for row in self._rows
+            if all(getattr(row, key) == value for key, value in kwargs.items())
         )
 
     def with_for_update(self, *_: Any, **__: Any) -> FakeQuery:
@@ -359,7 +361,9 @@ class InMemorySession:
         return _EmptyResult()
 
     def query(self, model: type) -> FakeQuery:
-        return FakeQuery((instance for instance in self.objects if isinstance(instance, model)), session=self)
+        return FakeQuery(
+            (instance for instance in self.objects if isinstance(instance, model)), session=self
+        )
 
     def lock(self, instance: Any) -> None:
         self._locked_ids.add(id(instance))
@@ -483,7 +487,9 @@ def publish_interop_audit_event(
             "subject": source_event.subject,
             "domain_id": source_event.domain_id,
             "operation": source_event.operation,
-            "disposition": str(getattr(source_event.disposition, "value", source_event.disposition)),
+            "disposition": str(
+                getattr(source_event.disposition, "value", source_event.disposition)
+            ),
             "request_id": source_event.request_id,
             "inputs_hash": source_event.inputs_hash,
             "outputs_hash": source_event.outputs_hash,
@@ -642,7 +648,9 @@ class RecordingCanonicalAuthAudit:
         }
         entry_hash = self._digest(self._previous_hash, values)
         self.entries.append(
-            CanonicalAuthAuditEntry(previous_hash=self._previous_hash, entry_hash=entry_hash, **values)
+            CanonicalAuthAuditEntry(
+                previous_hash=self._previous_hash, entry_hash=entry_hash, **values
+            )
         )
         self._previous_hash = entry_hash
 

@@ -46,7 +46,14 @@ EVENT_ID = "SYN-W04-EVENT-0001"
 KEY = "SYN-W04-IDEM-REPLAY-0001"
 
 
-def _replay(harness, *, key: str = KEY, event_id: str = EVENT_ID, expected_version: int = 6, quantity: int = 3):
+def _replay(
+    harness,
+    *,
+    key: str = KEY,
+    event_id: str = EVENT_ID,
+    expected_version: int = 6,
+    quantity: int = 3,
+):
     return run(
         harness.lifecycle.transition(
             command(
@@ -142,7 +149,10 @@ def test_offline_conflict_failure_rolls_back_inbox_and_dispense(monkeypatch) -> 
                 )
             )
         )
-    assert harness.repository.inbox_get(tenant_id="SYN-W04-TENANT-0001", event_id="SYN-W04-EVENT-FAIL") is None
+    assert (
+        harness.repository.inbox_get(tenant_id="SYN-W04-TENANT-0001", event_id="SYN-W04-EVENT-FAIL")
+        is None
+    )
     assert harness.session.of_type(DispenseRecord) == []
     assert_no_outbox(harness)
     assert harness.audit.entries == []
@@ -261,9 +271,9 @@ def test_kimadia_payload_is_versioned_synthetic_and_transport_free(monkeypatch) 
         assert "SYN-W04-FAC-SECRET-0001" not in serialized
         assert "SYN-W04-DISP-SECRET-0001" not in serialized
     assert prescription.payload["external_prescription_id"].startswith("SYN-KIMADIA-PRESCRIPTION-")
-    assert dispense.payload["external_dispense_id"].startswith("SYN-KIMADIA-DISPNSE-") or dispense.payload[
-        "external_dispense_id"
-    ].startswith("SYN-KIMADIA-DISPENSE-")
+    assert dispense.payload["external_dispense_id"].startswith(
+        "SYN-KIMADIA-DISPNSE-"
+    ) or dispense.payload["external_dispense_id"].startswith("SYN-KIMADIA-DISPENSE-")
     assert "contract_version" in contract_fields()
     assert "network_calls" in contract_fields()
 

@@ -140,7 +140,9 @@ class LabWorkflowService:
         self._require_synthetic(tenant_id, field="tenant_id")
         order = self._orders.get(order_id)
         if order is None:
-            raise UnknownLabEntityError("synthetic lab order not found", details={"order_id": order_id})
+            raise UnknownLabEntityError(
+                "synthetic lab order not found", details={"order_id": order_id}
+            )
         if order.tenant_id != tenant_id:
             raise TenantMismatchError(
                 "synthetic lab order belongs to another tenant",
@@ -166,7 +168,9 @@ class LabWorkflowService:
         self._require_synthetic(tenant_id, field="tenant_id")
         result = self._results.get(result_id)
         if result is None:
-            raise UnknownLabEntityError("synthetic result not found", details={"result_id": result_id})
+            raise UnknownLabEntityError(
+                "synthetic result not found", details={"result_id": result_id}
+            )
         if result.tenant_id != tenant_id:
             raise TenantMismatchError(
                 "synthetic result belongs to another tenant",
@@ -268,7 +272,9 @@ class LabWorkflowService:
         updated = replace(
             specimen,
             status=target,
-            rejection_reason=clean_reason if target is SpecimenStatus.REJECTED else specimen.rejection_reason,
+            rejection_reason=clean_reason
+            if target is SpecimenStatus.REJECTED
+            else specimen.rejection_reason,
         )
         self._specimens.save(updated)
         self._append_custody(
@@ -299,7 +305,9 @@ class LabWorkflowService:
         return updated
 
     @staticmethod
-    def _coerce_enum(enum_type: type[SpecimenStatus], value: SpecimenStatus | str) -> SpecimenStatus:
+    def _coerce_enum(
+        enum_type: type[SpecimenStatus], value: SpecimenStatus | str
+    ) -> SpecimenStatus:
         try:
             return enum_type(value)
         except ValueError as exc:
@@ -501,9 +509,7 @@ class LabWorkflowService:
 
     # ------------------------------------------------------------ test workflow
 
-    def enter_testing(
-        self, *, tenant_id: str, specimen_id: str, actor_id: str
-    ) -> TestExecution:
+    def enter_testing(self, *, tenant_id: str, specimen_id: str, actor_id: str) -> TestExecution:
         """Move a received specimen into synthetic testing (no analyzer call)."""
         specimen = self._get_specimen(tenant_id, specimen_id)
         self._require_actor(actor_id)
@@ -607,7 +613,9 @@ class LabWorkflowService:
             raise InvalidResultError("result value must be finite")
         definition = get_test_definition(test_code)
         if definition.code not in order.test_codes:
-            raise LabWorkflowError("test code was not ordered", details={"test_code": definition.code})
+            raise LabWorkflowError(
+                "test code was not ordered", details={"test_code": definition.code}
+            )
         normalized_unit = unit.strip()
         if normalized_unit != definition.unit:
             raise InvalidResultError(
@@ -823,8 +831,7 @@ class LabWorkflowService:
         allowed = LEGAL_VERIFICATION_TRANSITIONS.get(verification.status, frozenset())
         if target not in allowed:
             raise InvalidStateTransitionError(
-                f"illegal verification transition "
-                f"{verification.status.value} -> {target.value}"
+                f"illegal verification transition {verification.status.value} -> {target.value}"
             )
         clean_reason = reason.strip() if reason and reason.strip() else None
         if target is VerificationStatus.REJECTED and clean_reason is None:
@@ -861,9 +868,7 @@ class LabWorkflowService:
         """Return a tenant-scoped synthetic verification."""
         return self._get_verification(tenant_id, verification_id)
 
-    def verification_for_result(
-        self, *, tenant_id: str, result_id: str
-    ) -> Verification | None:
+    def verification_for_result(self, *, tenant_id: str, result_id: str) -> Verification | None:
         """Return the verification for a tenant-owned result, if one exists."""
         self._get_result(tenant_id, result_id)
         verification = self._verifications.for_result(result_id)

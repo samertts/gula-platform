@@ -70,14 +70,18 @@ def _scoped_extensions(tenant_id: str, facility_id: str) -> list[dict[str, objec
     ]
 
 
-def _patient_resource(patient_id: str, tenant_id: str, facility_id: str, label: str) -> dict[str, object]:
+def _patient_resource(
+    patient_id: str, tenant_id: str, facility_id: str, label: str
+) -> dict[str, object]:
     """Build a minimal, valid synthetic FHIR R4 Patient resource."""
     return {
         "resourceType": "Patient",
         "id": patient_id,
         "meta": {"profile": [profile_for("Patient")], "versionId": "1"},
         "identifier": [make_identifier(patient_id, field="identifier", expected_prefix="SYN-PAT-")],
-        "name": [{"use": "official", "text": label, "family": label.split()[-1], "given": ["Synthetic"]}],
+        "name": [
+            {"use": "official", "text": label, "family": label.split()[-1], "given": ["Synthetic"]}
+        ],
         "gender": "unknown",
         "active": True,
         "extension": _scoped_extensions(tenant_id, facility_id),
@@ -179,7 +183,9 @@ class SyntheticFhirRepository:
         versions = self._store.get((resource_type, resource_id), [])
         return versions[-1] if versions else None
 
-    def version(self, resource_type: str, resource_id: str, version: int) -> VersionedResource | None:
+    def version(
+        self, resource_type: str, resource_id: str, version: int
+    ) -> VersionedResource | None:
         """Return one exact historical version, or ``None``."""
         for record in self._store.get((resource_type, resource_id), []):
             if record.version == version:
@@ -230,9 +236,7 @@ class SyntheticFhirRepository:
         identifiers = resource.get("identifier")
         if not isinstance(identifiers, list):
             return False
-        return any(
-            isinstance(item, dict) and item.get("value") == query for item in identifiers
-        )
+        return any(isinstance(item, dict) and item.get("value") == query for item in identifiers)
 
     @staticmethod
     def _name_matches(resource: dict[str, object], query: str) -> bool:

@@ -32,7 +32,9 @@ def _policy(kind: str = "event") -> Wave04Policy:
 
 def test_negative_unknown_field_rejected(in_memory_session, wave04_audit_writer):
     checker = FakeAuthorizationChecker()
-    service = Wave04PublicHealthWorkflowService(in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer)
+    service = Wave04PublicHealthWorkflowService(
+        in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer
+    )
     actor = Wave04ActorContext(actor_id="201", role="ph_officer", tenant_id="tenant-a", lab_id=7)
     with pytest.raises(Wave04ValidationError):
         service.ingest_signal(
@@ -51,7 +53,9 @@ def test_negative_unknown_field_rejected(in_memory_session, wave04_audit_writer)
 
 def test_negative_unknown_transition_rejected(in_memory_session, wave04_audit_writer):
     checker = FakeAuthorizationChecker()
-    service = Wave04PublicHealthWorkflowService(in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer)
+    service = Wave04PublicHealthWorkflowService(
+        in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer
+    )
     actor = Wave04ActorContext(actor_id="202", role="ph_officer", tenant_id="tenant-a", lab_id=7)
     rec = service.ingest_signal(
         actor=actor,
@@ -64,9 +68,13 @@ def test_negative_unknown_transition_rejected(in_memory_session, wave04_audit_wr
     assert [r.action for r in wave04_audit_writer.records] == ["public_health.wave04.signal.ingest"]
 
 
-def test_negative_unknown_status_rejected_via_internal_transition(in_memory_session, wave04_audit_writer):
+def test_negative_unknown_status_rejected_via_internal_transition(
+    in_memory_session, wave04_audit_writer
+):
     checker = FakeAuthorizationChecker()
-    service = Wave04PublicHealthWorkflowService(in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer)
+    service = Wave04PublicHealthWorkflowService(
+        in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer
+    )
     actor = Wave04ActorContext(actor_id="203", role="ph_officer", tenant_id="tenant-a", lab_id=7)
     rec = service.ingest_signal(
         actor=actor,
@@ -80,7 +88,9 @@ def test_negative_unknown_status_rejected_via_internal_transition(in_memory_sess
 
 def test_negative_unauthorized_actor(in_memory_session, wave04_audit_writer):
     checker = FakeAuthorizationChecker(denied_actors={"204"})
-    service = Wave04PublicHealthWorkflowService(in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer)
+    service = Wave04PublicHealthWorkflowService(
+        in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer
+    )
     actor = Wave04ActorContext(actor_id="204", role="ph_officer", tenant_id="tenant-a", lab_id=7)
     with pytest.raises(Wave04UnauthorizedError):
         service.ingest_signal(
@@ -93,7 +103,9 @@ def test_negative_unauthorized_actor(in_memory_session, wave04_audit_writer):
 
 def test_negative_cross_tenant_access(in_memory_session, wave04_audit_writer):
     checker = FakeAuthorizationChecker()
-    service = Wave04PublicHealthWorkflowService(in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer)
+    service = Wave04PublicHealthWorkflowService(
+        in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer
+    )
     actor_a = Wave04ActorContext(actor_id="205", role="ph_officer", tenant_id="tenant-a", lab_id=7)
     rec = service.ingest_signal(
         actor=actor_a,
@@ -108,7 +120,9 @@ def test_negative_cross_tenant_access(in_memory_session, wave04_audit_writer):
 
 def test_negative_missing_policy_blocks(in_memory_session, wave04_audit_writer):
     checker = FakeAuthorizationChecker()
-    service = Wave04PublicHealthWorkflowService(in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer)
+    service = Wave04PublicHealthWorkflowService(
+        in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer
+    )
     actor = Wave04ActorContext(actor_id="207", role="ph_officer", tenant_id="tenant-a", lab_id=7)
     with pytest.raises(Wave04BlockedError):
         service.ingest_signal(
@@ -121,7 +135,9 @@ def test_negative_missing_policy_blocks(in_memory_session, wave04_audit_writer):
 
 def test_negative_automation_declaration_attempt_blocked(in_memory_session, wave04_audit_writer):
     checker = FakeAuthorizationChecker()
-    service = Wave04PublicHealthWorkflowService(in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer)
+    service = Wave04PublicHealthWorkflowService(
+        in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer
+    )
     actor = Wave04ActorContext(actor_id="208", role="system_admin", tenant_id="tenant-a", lab_id=7)
     rec = service.ingest_signal(
         actor=actor,
@@ -147,12 +163,16 @@ def test_negative_automation_declaration_attempt_blocked(in_memory_session, wave
     ]
 
 
-def test_declared_over_not_a_declaration_and_no_external_submission(in_memory_session, wave04_audit_writer):
+def test_declared_over_not_a_declaration_and_no_external_submission(
+    in_memory_session, wave04_audit_writer
+):
     checker = FakeAuthorizationChecker()
     outbox_calls = []
 
     def fake_outbox(db, event_type, aggregate_type=None, aggregate_id=None, payload=None):
-        outbox_calls.append({"event_type": event_type, "aggregate_type": aggregate_type, "payload": payload or {}})
+        outbox_calls.append(
+            {"event_type": event_type, "aggregate_type": aggregate_type, "payload": payload or {}}
+        )
 
     service = Wave04PublicHealthWorkflowService(
         in_memory_session,
@@ -181,7 +201,12 @@ def test_declared_over_not_a_declaration_and_no_external_submission(in_memory_se
     rec = service.notify(
         actor=actor,
         workflow_id=rec.workflow_id,
-        notification_payload={"recipient": "r", "channel": "ntfy", "message": "m", "dedupe_key": "k1"},
+        notification_payload={
+            "recipient": "r",
+            "channel": "ntfy",
+            "message": "m",
+            "dedupe_key": "k1",
+        },
     )
     rec = service.close_workflow(actor=actor, workflow_id=rec.workflow_id, reason="closed")
     assert rec.status == "closed"
@@ -201,7 +226,9 @@ def test_declared_over_not_a_declaration_and_no_external_submission(in_memory_se
         "public_health.wave04.notification.requested",
         "public_health.wave04.closed",
     ]
-    assert not any("declaration" in c["event_type"] or "external" in c["event_type"] for c in outbox_calls)
+    assert not any(
+        "declaration" in c["event_type"] or "external" in c["event_type"] for c in outbox_calls
+    )
     assert not any("declared_by" in c["payload"] for c in outbox_calls)
     assert not any(c["payload"].get("external_submission") is True for c in outbox_calls)
     assert not any(c["payload"].get("legal_declaration_created") is True for c in outbox_calls)

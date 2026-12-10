@@ -193,7 +193,12 @@ def _request(**overrides) -> AuthorizationRequest:
 @pytest.mark.asyncio
 async def test_missing_trusted_actor_denies_compatibility_engine() -> None:
     result = await PolicyEngine().evaluate(
-        PolicyContext(subject_id="account-1", subject_type="account", action="read", resource_type="lab_result"),
+        PolicyContext(
+            subject_id="account-1",
+            subject_type="account",
+            action="read",
+            resource_type="lab_result",
+        ),
     )
     assert result is False
 
@@ -214,8 +219,12 @@ async def test_inactive_account_denies() -> None:
 
 @pytest.mark.asyncio
 async def test_resource_id_requires_server_resolution() -> None:
-    service = AuthorizationDecisionService(_AuthorizationSession(membership=_membership(), effective_permissions=["lab_result.read"]))
-    decision = await service._evaluate(_actor(), _request(resource_context={"organization_id": "org-1"}))
+    service = AuthorizationDecisionService(
+        _AuthorizationSession(membership=_membership(), effective_permissions=["lab_result.read"])
+    )
+    decision = await service._evaluate(
+        _actor(), _request(resource_context={"organization_id": "org-1"})
+    )
     assert decision.reason_code is AuthorizationReason.resource_unresolved
 
 
@@ -224,7 +233,9 @@ async def test_scope_mismatch_denies_cross_tenant_request() -> None:
     service = AuthorizationDecisionService(_AuthorizationSession())
     decision = await service._evaluate(
         _actor(),
-        _request(organization_id="org-2", resource_context={"exists": True, "organization_id": "org-2"}),
+        _request(
+            organization_id="org-2", resource_context={"exists": True, "organization_id": "org-2"}
+        ),
     )
     assert decision.reason_code is AuthorizationReason.membership_unresolved
 
@@ -310,7 +321,9 @@ async def test_invalid_purpose_denies_without_fallback() -> None:
 @pytest.mark.asyncio
 async def test_sensitive_action_requires_mfa_step_up() -> None:
     service = AuthorizationDecisionService(
-        _AuthorizationSession(membership=_membership(), effective_permissions=["lab_result.export"]),
+        _AuthorizationSession(
+            membership=_membership(), effective_permissions=["lab_result.export"]
+        ),
     )
     decision = await service._evaluate(
         _actor(mfa=False),

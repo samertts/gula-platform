@@ -113,7 +113,9 @@ def test_loinc_curated_codes_are_accepted_with_declared_version(entry) -> None:
     # official release DATASET is still absent; verified check digit != full
     # release conformance (asserted separately below).
     assert result.check_digit is CheckDigitStatus.VERIFIED
-    assert compute_loinc_check_digit(entry.code.split("-", 1)[0]) == int(entry.code.split("-", 1)[1])
+    assert compute_loinc_check_digit(entry.code.split("-", 1)[0]) == int(
+        entry.code.split("-", 1)[1]
+    )
     assert "official LOINC Mod-10 check digit recomputed" in result.reason
     assert "VERIFIED for curated codes" in result.reason
 

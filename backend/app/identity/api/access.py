@@ -148,9 +148,7 @@ async def _record_decision(
     # sync/async facade is the correct adapter (same as other NIAM callers).
     await AuditService(cast("AsyncSession", session)).record_event(
         action=(
-            AuditAction.authz_allow_sensitive.value
-            if allowed
-            else AuditAction.authz_deny.value
+            AuditAction.authz_allow_sensitive.value if allowed else AuditAction.authz_deny.value
         ),
         actor_id=actor.account.id,
         target_type="niam_control_plane",

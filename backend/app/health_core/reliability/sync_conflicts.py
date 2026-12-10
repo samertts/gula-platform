@@ -194,7 +194,9 @@ def resolve_sync_conflict(
                 audit_sequence=record.sequence,
             )
         )
-    ledger_id = f"SYN-LED-{sha256_hex(canonical_json_bytes([policy.value, sorted(ids)]))[:16].upper()}"
+    ledger_id = (
+        f"SYN-LED-{sha256_hex(canonical_json_bytes([policy.value, sorted(ids)]))[:16].upper()}"
+    )
     ledger = ResolutionLedger(
         ledger_id=ledger_id,
         policy=policy,
@@ -211,7 +213,9 @@ def assert_full_accounting(ledger: ResolutionLedger) -> None:
     """Fail closed if any candidate lacks a disposition, audit entry or chain link."""
     disposition_ids = [item.candidate_id for item in ledger.dispositions]
     audited_ids = [record.subject_id for record in ledger.audit]
-    if len(set(disposition_ids)) != len(disposition_ids) or len(audited_ids) != len(disposition_ids):
+    if len(set(disposition_ids)) != len(disposition_ids) or len(audited_ids) != len(
+        disposition_ids
+    ):
         raise ConflictAccountingError("disposition/audit counts are inconsistent")
     if set(disposition_ids) != set(audited_ids):
         raise ConflictAccountingError("a candidate has no matching audit record")

@@ -64,7 +64,9 @@ async def test_citizen_emissions_are_captured_and_bridged_to_kernel_bus() -> Non
         kernel_event = harness.kernel.bridge(created[0], tenant_id=fx.session.tenant_id)
         assert kernel_event.source == "tests.wave04_workstream_f.domain_bridge"
         assert kernel_event.correlation_id == CORRELATION_ID
-        harness.kernel.assert_delivered(name="national.citizen.created", tenant_id=fx.session.tenant_id)
+        harness.kernel.assert_delivered(
+            name="national.citizen.created", tenant_id=fx.session.tenant_id
+        )
         harness.kernel.assert_tenant_scoped(fx.session.tenant_id)
         assert harness.kernel.bus.store.count() == 1
     finally:
@@ -82,7 +84,9 @@ async def test_dedup_absence_and_tenant_assertions_are_real() -> None:
         event = harness.kernel.bridge(emission, tenant_id=fx.session.tenant_id)
 
         effects: list[str] = []
-        harness.kernel.assert_duplicate_suppressed(event, lambda delivered: effects.append(delivered.id))
+        harness.kernel.assert_duplicate_suppressed(
+            event, lambda delivered: effects.append(delivered.id)
+        )
         assert effects == [event.id]
         with pytest.raises(AssertionError, match="tenant"):
             harness.kernel.assert_tenant_scoped(TENANT_FOREIGN)
@@ -185,10 +189,12 @@ def test_offline_replay_applied_duplicate_conflict_and_tenant_isolation() -> Non
     probe.assert_enqueued_once(first)
     probe.assert_event_id_reuse_rejected(
         first,
-        health_event("synthetic.result.changed", version=1).__class__(**{
-            **first.to_dict(),
-            "event_type": "synthetic.result.changed",
-        }),
+        health_event("synthetic.result.changed", version=1).__class__(
+            **{
+                **first.to_dict(),
+                "event_type": "synthetic.result.changed",
+            }
+        ),
     )
 
     foreign = health_event("synthetic.result.foreign", tenant_id=TENANT_FOREIGN, version=1)

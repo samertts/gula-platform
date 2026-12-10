@@ -153,9 +153,7 @@ def test_offline_sync_conflict_resolution_measured() -> None:
     _assert_measured_envelope(result)
     checks = result.checks
     assert checks["outbox_entries"] == 9
-    assert (
-        checks["applied"] + checks["duplicate_replays"] + checks["version_conflicts"] == 9
-    )
+    assert checks["applied"] + checks["duplicate_replays"] + checks["version_conflicts"] == 9
     assert checks["version_conflicts"] > 0
     assert checks["candidates"] == 3
     assert checks["adopted"] + checks["quarantined"] == checks["candidates"]

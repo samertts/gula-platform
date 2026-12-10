@@ -93,10 +93,19 @@ class RolePermission(IdentityBaseEntity):
         UniqueConstraint("role_id", "permission_id", name="uq_niam_role_permissions_relation"),
     )
 
-    role_id = Column(String(26), ForeignKey("niam_roles.id", ondelete="CASCADE"), nullable=False, index=True)
-    permission_id = Column(String(26), ForeignKey("niam_permissions.id", ondelete="CASCADE"), nullable=False, index=True)
+    role_id = Column(
+        String(26), ForeignKey("niam_roles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    permission_id = Column(
+        String(26),
+        ForeignKey("niam_permissions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     status = Column(String(30), nullable=False, default=CatalogStatus.active.value)
-    created_by = Column(String(26), ForeignKey("niam_accounts.id", ondelete="SET NULL"), nullable=True)
+    created_by = Column(
+        String(26), ForeignKey("niam_accounts.id", ondelete="SET NULL"), nullable=True
+    )
 
 
 class PermissionAlias(IdentityBaseEntity):  # type: ignore[misc]
@@ -136,23 +145,56 @@ class PermissionAlias(IdentityBaseEntity):  # type: ignore[misc]
 
 class RoleAssignment(IdentityBaseEntity):
     __tablename__ = "niam_role_assignments"
-    __table_args__ = (
-        UniqueConstraint("assignment_key", name="uq_niam_role_assignments_key"),
-    )
+    __table_args__ = (UniqueConstraint("assignment_key", name="uq_niam_role_assignments_key"),)
 
     uuid = Column(String(36), unique=True, nullable=False, index=True)
     assignment_key = Column(String(768), nullable=False, index=True)
-    account_id = Column(String(26), ForeignKey("niam_accounts.id", ondelete="CASCADE"), nullable=False, index=True)
-    membership_id = Column(String(26), ForeignKey("niam_memberships.id", ondelete="CASCADE"), nullable=False, index=True)
-    role_id = Column(String(26), ForeignKey("niam_roles.id", ondelete="RESTRICT"), nullable=False, index=True)
-    organization_id = Column(String(26), ForeignKey("niam_organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    facility_id = Column(String(26), ForeignKey("niam_admin_facilities.id", ondelete="SET NULL"), nullable=True, index=True)
-    department_id = Column(String(26), ForeignKey("niam_admin_departments.id", ondelete="SET NULL"), nullable=True, index=True)
-    unit_id = Column(String(26), ForeignKey("niam_admin_units.id", ondelete="SET NULL"), nullable=True, index=True)
-    workspace_id = Column(String(26), ForeignKey("niam_workspaces.id", ondelete="SET NULL"), nullable=True, index=True)
+    account_id = Column(
+        String(26), ForeignKey("niam_accounts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    membership_id = Column(
+        String(26),
+        ForeignKey("niam_memberships.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    role_id = Column(
+        String(26), ForeignKey("niam_roles.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    organization_id = Column(
+        String(26),
+        ForeignKey("niam_organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    facility_id = Column(
+        String(26),
+        ForeignKey("niam_admin_facilities.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    department_id = Column(
+        String(26),
+        ForeignKey("niam_admin_departments.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    unit_id = Column(
+        String(26),
+        ForeignKey("niam_admin_units.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    workspace_id = Column(
+        String(26), ForeignKey("niam_workspaces.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     scope_type = Column(String(30), nullable=False, index=True)
-    status = Column(String(30), nullable=False, default=RoleAssignmentStatus.pending.value, index=True)
-    assigned_by = Column(String(26), ForeignKey("niam_accounts.id", ondelete="SET NULL"), nullable=True)
+    status = Column(
+        String(30), nullable=False, default=RoleAssignmentStatus.pending.value, index=True
+    )
+    assigned_by = Column(
+        String(26), ForeignKey("niam_accounts.id", ondelete="SET NULL"), nullable=True
+    )
     activated_at = Column(DateTime(timezone=True), nullable=True)
     expires_at = Column(DateTime(timezone=True), nullable=True, index=True)
     revoked_at = Column(DateTime(timezone=True), nullable=True)

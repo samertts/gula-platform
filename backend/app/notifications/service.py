@@ -63,20 +63,29 @@ class NotificationService:
                 rendered_content_type = rendered.get("content_type")
 
         # Explicit caller choice wins; otherwise the template/channel decides.
-        effective_content_type = content_type or rendered_content_type or content_type_for_channel(channel)
+        effective_content_type = (
+            content_type or rendered_content_type or content_type_for_channel(channel)
+        )
         sender = get_sender()
         if channel == "email":
+
             def deliver() -> bool:
                 return sender.send_email(
-                    to, subject, body, content_type=effective_content_type,
+                    to,
+                    subject,
+                    body,
+                    content_type=effective_content_type,
                 )
         elif channel == "sms":
+
             def deliver() -> bool:
                 return sender.send_sms(to, body)
         elif channel == "whatsapp":
+
             def deliver() -> bool:
                 return sender.send_whatsapp(to, body)
         elif channel == "push":
+
             def deliver() -> bool:
                 return sender.send_push(to, subject, body, template_data)
         elif channel == "ntfy":
@@ -123,17 +132,29 @@ class NotificationService:
         )
 
     def send_email(
-        self, to: str, subject: str, body: str, content_type: str = "plain",
+        self,
+        to: str,
+        subject: str,
+        body: str,
+        content_type: str = "plain",
     ) -> NotificationResult:
         return self.send(
-            "email", to, subject=subject, body=body, content_type=content_type,
+            "email",
+            to,
+            subject=subject,
+            body=body,
+            content_type=content_type,
         )
 
     def send_sms(self, to: str, body: str) -> NotificationResult:
         return self.send("sms", to, body=body)
 
     def send_push(
-        self, token: str, title: str, body: str, data: dict[str, Any] | None = None,
+        self,
+        token: str,
+        title: str,
+        body: str,
+        data: dict[str, Any] | None = None,
     ) -> NotificationResult:
         return self.send("push", token, subject=title, body=body, template_data=data)
 

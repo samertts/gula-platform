@@ -207,8 +207,12 @@ def test_exhausted_retries_dead_letter_with_reason() -> None:
 def test_crash_before_commit_recovers_only_in_flight_event() -> None:
     clock = FakeClock()
     queue = _queue(clock=clock)
-    committed_event = _event("SYN-EVT-000010", entity_key="SYN-ENT-000010", event_type="synthetic_committed")
-    inflight_event = _event("SYN-EVT-000011", entity_key="SYN-ENT-000011", event_type="synthetic_inflight")
+    committed_event = _event(
+        "SYN-EVT-000010", entity_key="SYN-ENT-000010", event_type="synthetic_committed"
+    )
+    inflight_event = _event(
+        "SYN-EVT-000011", entity_key="SYN-ENT-000011", event_type="synthetic_inflight"
+    )
     committed_id = str(committed_event["event_id"])
     inflight_id = str(inflight_event["event_id"])
     calls: dict[str, int] = {committed_id: 0, inflight_id: 0}
@@ -223,7 +227,10 @@ def test_crash_before_commit_recovers_only_in_flight_event() -> None:
 
     queue.enqueue(committed_event)
     queue.enqueue(inflight_event)
-    assert queue.process(committed_id, lambda evt: _record(calls, evt.event_id)).status is QueueStatus.OK
+    assert (
+        queue.process(committed_id, lambda evt: _record(calls, evt.event_id)).status
+        is QueueStatus.OK
+    )
 
     began = queue.begin(inflight_id)
     delivered = queue.deliver(inflight_id, lambda evt: _record(calls, evt.event_id))
@@ -236,7 +243,9 @@ def test_crash_before_commit_recovers_only_in_flight_event() -> None:
     assert crash.status is QueueStatus.OK
     assert crash.reason is QueueReason.CRASHED
     assert crash.log_entries == len(queue.log_entries)
-    assert queue.processed_keys == frozenset()  # all derived state, including idempotency, is dropped
+    assert (
+        queue.processed_keys == frozenset()
+    )  # all derived state, including idempotency, is dropped
     assert queue.event_state(committed_id) is None  # derived state dropped
 
     recovery = queue.recover()
@@ -282,8 +291,12 @@ def test_crash_after_commit_does_not_redeliver() -> None:
 def test_version_conflict_is_quarantined_and_resolution_is_idempotent() -> None:
     queue = _queue()
     entity_key = "SYN-ENT-000020"
-    original = _event("SYN-EVT-000020", entity_key=entity_key, version=1, payload={"value": "SYN-V1"})
-    divergent = _event("SYN-EVT-000021", entity_key=entity_key, version=2, payload={"value": "SYN-V2"})
+    original = _event(
+        "SYN-EVT-000020", entity_key=entity_key, version=1, payload={"value": "SYN-V1"}
+    )
+    divergent = _event(
+        "SYN-EVT-000021", entity_key=entity_key, version=2, payload={"value": "SYN-V2"}
+    )
     queue.enqueue(original)
     queue.enqueue(divergent)
 
@@ -322,7 +335,9 @@ def test_version_conflict_is_quarantined_and_resolution_is_idempotent() -> None:
     assert changed_mind.reason is QueueReason.CONFLICT_ALREADY_DECIDED
     assert queue.entity_version(entity_key) == 2
     assert queue.resolution_count == 1
-    assert queue.processed_keys == frozenset({str(original["event_id"]), str(divergent["event_id"])})
+    assert queue.processed_keys == frozenset(
+        {str(original["event_id"]), str(divergent["event_id"])}
+    )
 
 
 def test_manual_resolution_is_explicit_and_idempotent() -> None:
@@ -371,7 +386,10 @@ def test_malformed_events_are_rejected_with_reason_codes() -> None:
     cases: tuple[tuple[dict[str, Any], QueueReason], ...] = (
         ({}, QueueReason.MISSING_EVENT_ID),
         ({**valid, "event_id": ""}, QueueReason.MISSING_EVENT_ID),
-        ({key: value for key, value in valid.items() if key != "entity_key"}, QueueReason.MISSING_ENTITY_KEY),
+        (
+            {key: value for key, value in valid.items() if key != "entity_key"},
+            QueueReason.MISSING_ENTITY_KEY,
+        ),
         ({**valid, "entity_key": "   "}, QueueReason.MISSING_ENTITY_KEY),
         ({**valid, "event_id": "EVT-NOT-SYNTHETIC"}, QueueReason.MALFORMED_EVENT),
         ({**valid, "version": 0}, QueueReason.MALFORMED_EVENT),

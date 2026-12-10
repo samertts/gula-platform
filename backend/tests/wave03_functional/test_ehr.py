@@ -67,7 +67,10 @@ def test_ehr_synthetic_slice(authorized_context, wave03_tenant, wave03_event_bus
             text="synthetic denial probe",
         )
     assert denied.value.decision.policy_id is PolicyId.DENY_MISSING_PERMISSION
-    assert guard.open_medical_record(clinician, tenant_id=wave03_tenant, patient_ref=patient.ref).notes == ()
+    assert (
+        guard.open_medical_record(clinician, tenant_id=wave03_tenant, patient_ref=patient.ref).notes
+        == ()
+    )
 
     note = guard.add_note(
         clinician,
@@ -116,9 +119,7 @@ def test_ehr_synthetic_slice(authorized_context, wave03_tenant, wave03_event_bus
             recorded_at=timestamp(),
         )
 
-    record = guard.open_medical_record(
-        clinician, tenant_id=wave03_tenant, patient_ref=patient.ref
-    )
+    record = guard.open_medical_record(clinician, tenant_id=wave03_tenant, patient_ref=patient.ref)
     assert note in record.notes
     assert diagnosis in record.diagnoses
     assert observation in record.observations
@@ -134,10 +135,17 @@ def test_ehr_synthetic_slice(authorized_context, wave03_tenant, wave03_event_bus
     assert_authorization_audited(guard.engine, allow=True, deny=True)
     clinical_events = guard._clinical.event_history()
     event_types = {event.event_type for event in clinical_events}
-    assert {"note.added", "diagnosis.recorded", "observation.recorded", "medical_record.opened"} <= event_types
+    assert {
+        "note.added",
+        "diagnosis.recorded",
+        "observation.recorded",
+        "medical_record.opened",
+    } <= event_types
     assert {event.tenant_id for event in clinical_events} == {wave03_tenant}
 
-    observation_event = next(item for item in clinical_events if item.event_type == "observation.recorded")
+    observation_event = next(
+        item for item in clinical_events if item.event_type == "observation.recorded"
+    )
     bus_event = publish_domain_event(
         bus,
         source_event=observation_event,
@@ -156,8 +164,6 @@ def test_ehr_synthetic_slice(authorized_context, wave03_tenant, wave03_event_bus
         roles=frozenset({Role.VIEWER}),
     ).with_patient_scope(patient.ref)
     with pytest.raises(AuthorizationDenied) as foreign_denied:
-        guard.open_medical_record(
-            foreign_reader, tenant_id=wave03_tenant, patient_ref=patient.ref
-        )
+        guard.open_medical_record(foreign_reader, tenant_id=wave03_tenant, patient_ref=patient.ref)
     assert foreign_denied.value.decision.policy_id is PolicyId.DENY_TENANT
     assert all(event.tenant_id != foreign_tenant() for event in clinical_events)

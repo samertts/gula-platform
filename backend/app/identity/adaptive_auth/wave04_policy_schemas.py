@@ -13,20 +13,22 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_validator
 
 # Attributes that SQLAlchemy exposes but that must never be client-writable.
-_RELATIONSHIP_DENYLIST = frozenset({
-    "__class__",
-    "__dict__",
-    "_sa_instance_state",
-    "actions_history",
-    "creator",
-    "id",
-    "is_active",
-    "owner",
-    "policies",
-    "sessions",
-    "updated_at",
-    "uuid",
-})
+_RELATIONSHIP_DENYLIST = frozenset(
+    {
+        "__class__",
+        "__dict__",
+        "_sa_instance_state",
+        "actions_history",
+        "creator",
+        "id",
+        "is_active",
+        "owner",
+        "policies",
+        "sessions",
+        "updated_at",
+        "uuid",
+    }
+)
 
 _STRICT = ConfigDict(extra="forbid", strict=True, frozen=True)
 
@@ -68,7 +70,10 @@ class SessionPolicyUpdate(_StrictPatchModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
     applies_to: str | None = Field(
-        default=None, min_length=1, max_length=50, pattern=r"^[a-z][a-z0-9_]*$",
+        default=None,
+        min_length=1,
+        max_length=50,
+        pattern=r"^[a-z][a-z0-9_]*$",
     )
     max_sessions: StrictInt | None = Field(default=None, ge=1, le=100)
     allow_concurrent: StrictBool | None = None
@@ -88,9 +93,9 @@ def _guard(body: Any) -> dict[str, Any]:
         raise ValueError("policy update body must be a mapping")
     keys = set(body)
     rejected = sorted(
-        key for key in keys
-        if isinstance(key, str)
-        and (key in _RELATIONSHIP_DENYLIST or key.startswith("_"))
+        key
+        for key in keys
+        if isinstance(key, str) and (key in _RELATIONSHIP_DENYLIST or key.startswith("_"))
     )
     if rejected:
         raise ValueError(f"relationship/internal attributes are not writable: {rejected}")

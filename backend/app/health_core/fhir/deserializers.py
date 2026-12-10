@@ -153,9 +153,7 @@ def _read_patient(resource: FhirResource, *, tenant: str, field: str) -> Patient
     return PatientRef(ref=ref, tenant_id=tenant, label=label)
 
 
-def _read_common(
-    resource: FhirResource, *, expected_type: str, id_prefix: str
-) -> tuple[str, str]:
+def _read_common(resource: FhirResource, *, expected_type: str, id_prefix: str) -> tuple[str, str]:
     """Validate resourceType, id, profile, tenant and primary identifier."""
     actual_type = resource.get("resourceType")
     if actual_type != expected_type:
@@ -167,7 +165,9 @@ def _read_common(
         raise UnsupportedFhirResourceError(
             "resourceType is not a supported synthetic FHIR resource",
             details={
-                "resourceType": actual_type if isinstance(actual_type, str) else type(actual_type).__name__
+                "resourceType": actual_type
+                if isinstance(actual_type, str)
+                else type(actual_type).__name__
             },
         )
     _read_meta(resource, expected_type=expected_type)
@@ -175,9 +175,7 @@ def _read_common(
     tenant = _read_tenant(resource)
     identifiers = require_list(resource.get("identifier"), field="identifier")
     if not identifiers:
-        raise InvalidFhirResourceError(
-            "identifier is required", details={"field": "identifier"}
-        )
+        raise InvalidFhirResourceError("identifier is required", details={"field": "identifier"})
     primary = validate_identifier(
         identifiers[0],
         expected_system=IDENTIFIER_SYSTEM,
@@ -287,9 +285,7 @@ def _check_fhir_status(internal: str, actual: str, expected: str, *, field: str)
 
 def deserialize_practitioner(resource: FhirResource) -> Practitioner:
     """Deserialise a synthetic ``Practitioner``."""
-    entity_id, tenant = _read_common(
-        resource, expected_type="Practitioner", id_prefix="SYN-PRC-"
-    )
+    entity_id, tenant = _read_common(resource, expected_type="Practitioner", id_prefix="SYN-PRC-")
     role_extension = require_extension(resource, EXT_PRACTITIONER_ROLE, field="role")
     role = _parse_enum(
         PractitionerRole,
@@ -317,9 +313,7 @@ def deserialize_practitioner(resource: FhirResource) -> Practitioner:
 
 def deserialize_organization(resource: FhirResource) -> Organization:
     """Deserialise a synthetic ``Organization``."""
-    entity_id, tenant = _read_common(
-        resource, expected_type="Organization", id_prefix="SYN-ORG-"
-    )
+    entity_id, tenant = _read_common(resource, expected_type="Organization", id_prefix="SYN-ORG-")
     return Organization(
         organization_id=entity_id,
         tenant_id=tenant,
@@ -394,7 +388,9 @@ def deserialize_encounter(resource: FhirResource) -> Encounter:
     return Encounter(
         encounter_id=entity_id,
         tenant_id=tenant,
-        patient_ref=_read_reference(resource.get("subject"), expected_type="Patient", field="subject"),
+        patient_ref=_read_reference(
+            resource.get("subject"), expected_type="Patient", field="subject"
+        ),
         practitioner_id=practitioner,
         facility_id=facility_id,
         status=internal_status,
@@ -416,9 +412,7 @@ def deserialize_diagnosis(resource: FhirResource) -> Diagnosis:
     severity = _parse_enum(
         Severity, _read_concept_text(resource.get("severity"), field="severity"), field="severity"
     )
-    code = require_icd_code(
-        _read_coding_code(resource.get("code"), field="code"), field="code"
-    )
+    code = require_icd_code(_read_coding_code(resource.get("code"), field="code"), field="code")
     resolved_at = resource.get("abatementDateTime")
     if resolved_at is not None and not isinstance(resolved_at, str):
         raise InvalidFhirResourceError(
@@ -428,7 +422,9 @@ def deserialize_diagnosis(resource: FhirResource) -> Diagnosis:
     return Diagnosis(
         diagnosis_id=entity_id,
         tenant_id=tenant,
-        patient_ref=_read_reference(resource.get("subject"), expected_type="Patient", field="subject"),
+        patient_ref=_read_reference(
+            resource.get("subject"), expected_type="Patient", field="subject"
+        ),
         encounter_id=_read_reference(
             resource.get("encounter"), expected_type="Encounter", field="encounter"
         ),
@@ -481,7 +477,9 @@ def deserialize_observation(resource: FhirResource) -> Observation:
     return Observation(
         observation_id=entity_id,
         tenant_id=tenant,
-        patient_ref=_read_reference(resource.get("subject"), expected_type="Patient", field="subject"),
+        patient_ref=_read_reference(
+            resource.get("subject"), expected_type="Patient", field="subject"
+        ),
         encounter_id=_read_reference(
             resource.get("encounter"), expected_type="Encounter", field="encounter"
         ),
@@ -495,9 +493,7 @@ def deserialize_observation(resource: FhirResource) -> Observation:
 
 def deserialize_order(resource: FhirResource) -> LabOrder:
     """Deserialise a synthetic ``ServiceRequest`` into a ``LabOrder``."""
-    entity_id, tenant = _read_common(
-        resource, expected_type="ServiceRequest", id_prefix="SYN-ORD-"
-    )
+    entity_id, tenant = _read_common(resource, expected_type="ServiceRequest", id_prefix="SYN-ORD-")
     state_extension = require_extension(resource, EXT_ORDER_STATUS, field="status")
     internal_status = _parse_enum(
         LabOrderStatus,
@@ -528,9 +524,7 @@ def deserialize_order(resource: FhirResource) -> LabOrder:
     cancelled_at_extension = find_extension(resource, EXT_ORDER_CANCELLED_AT)
     reason_extension = find_extension(resource, EXT_ORDER_CANCELLATION_REASON)
     cancelled_at = (
-        require_str(
-            cancelled_at_extension.get("valueDateTime"), field="cancelled_at"
-        )
+        require_str(cancelled_at_extension.get("valueDateTime"), field="cancelled_at")
         if cancelled_at_extension is not None
         else None
     )
@@ -653,9 +647,7 @@ def deserialize_result(resource: FhirResource) -> LabResult:
             details={"field": "result"},
         )
     value_extension = require_extension(resource, EXT_RESULT_VALUE, field="value")
-    value_quantity = require_dict(
-        value_extension.get("valueQuantity"), field="value.valueQuantity"
-    )
+    value_quantity = require_dict(value_extension.get("valueQuantity"), field="value.valueQuantity")
     value = require_finite(value_quantity.get("value"), field="value.valueQuantity.value")
     range_extension = require_extension(resource, EXT_RESULT_RANGE, field="reference_range")
     range_text = require_extension_string(range_extension, field="reference_range")
@@ -719,9 +711,7 @@ def _read_result_unit(resource: FhirResource) -> str:
     return require_str(quantity.get("unit"), field="value.valueQuantity.unit", max_length=24)
 
 
-def _read_amendment(
-    value: object, *, result_id: str, tenant_id: str
-) -> ResultAmendment:
+def _read_amendment(value: object, *, result_id: str, tenant_id: str) -> ResultAmendment:
     """Deserialise one nested amendment extension into its frozen record."""
     extension = require_dict(value, field="amendment")
     amendment_id = require_str(

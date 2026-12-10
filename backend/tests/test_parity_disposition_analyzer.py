@@ -24,9 +24,13 @@ PROTECTED_FILES = [
     REPO_ROOT / "scripts" / "parity_audit_dbdrift002.py",
 ]
 
-RUNTIME_REPORT = Path(tempfile.gettempdir()) / "opencode" / "wave03_db" / "parity" / "SCHEMA_PARITY_REPORT.json"
+RUNTIME_REPORT = (
+    Path(tempfile.gettempdir()) / "opencode" / "wave03_db" / "parity" / "SCHEMA_PARITY_REPORT.json"
+)
 STATIC_DOC = REPO_ROOT / "docs" / "pharmacy-platform" / "DB_DRIFT_FORENSIC_REPORT.md"
-HEURISTIC_REPORT = REPO_ROOT / "docs" / "pharmacy-platform" / "DB_DRIFT_016_PARITY_DIFFERENCE_ANALYSIS.json"
+HEURISTIC_REPORT = (
+    REPO_ROOT / "docs" / "pharmacy-platform" / "DB_DRIFT_016_PARITY_DIFFERENCE_ANALYSIS.json"
+)
 
 
 def _sha256(p: Path) -> str:
@@ -101,8 +105,37 @@ def test_analyzer_reproduces_exact_runtime_counts_and_outputs(tmp_path: Path) ->
     assert counts["db_fk_unresolved_total"] == 0
     assert counts["fk_note_kinds"] == {"MISSING_DATABASE_FK": 16, "UNRESOLVED_EXTERNAL_FK": 8}
     assert len(counts["index_count_mismatch_tables"]) == 22
-    assert counts["unique_constraint_diff_tables"] == ["pharmacy_allergy_rules", "pharmacy_clinical_guidelines", "pharmacy_contraindication_rules", "pharmacy_dispense_queue", "pharmacy_dispense_records", "pharmacy_dose_guidelines", "pharmacy_drug_batches", "pharmacy_drug_catalog", "pharmacy_drug_interaction_rules", "pharmacy_drug_monitoring", "pharmacy_drug_returns", "pharmacy_drug_suppliers", "pharmacy_inventory_forecasts", "pharmacy_inventory_transfer_items", "pharmacy_inventory_transfers", "pharmacy_prescription_items", "pharmacy_prescriptions", "pharmacy_recalls", "pharmacy_stock_levels", "pharmacy_stock_movements", "pharmacy_stores", "pharmacy_warehouses", "pharmacy_waste_records"]
-    assert counts["check_constraint_diff_tables"] == ["pharmacy_drug_substitution_requests", "pharmacy_drug_substitution_rules", "pharmacy_sale_lines", "pharmacy_sales"]
+    assert counts["unique_constraint_diff_tables"] == [
+        "pharmacy_allergy_rules",
+        "pharmacy_clinical_guidelines",
+        "pharmacy_contraindication_rules",
+        "pharmacy_dispense_queue",
+        "pharmacy_dispense_records",
+        "pharmacy_dose_guidelines",
+        "pharmacy_drug_batches",
+        "pharmacy_drug_catalog",
+        "pharmacy_drug_interaction_rules",
+        "pharmacy_drug_monitoring",
+        "pharmacy_drug_returns",
+        "pharmacy_drug_suppliers",
+        "pharmacy_inventory_forecasts",
+        "pharmacy_inventory_transfer_items",
+        "pharmacy_inventory_transfers",
+        "pharmacy_prescription_items",
+        "pharmacy_prescriptions",
+        "pharmacy_recalls",
+        "pharmacy_stock_levels",
+        "pharmacy_stock_movements",
+        "pharmacy_stores",
+        "pharmacy_warehouses",
+        "pharmacy_waste_records",
+    ]
+    assert counts["check_constraint_diff_tables"] == [
+        "pharmacy_drug_substitution_requests",
+        "pharmacy_drug_substitution_rules",
+        "pharmacy_sale_lines",
+        "pharmacy_sales",
+    ]
 
 
 def test_stale_report_detection(tmp_path: Path) -> None:
@@ -176,7 +209,15 @@ def test_fk_classifier_reuse_and_no_db_network_imports() -> None:
     assert callable(getattr(mod, "classify_fk_comparison_notes", None))
     # Also ensure source has no DB/network/subprocess libs
     src = ANALYZER.read_text(encoding="utf-8")
-    forbidden = ["import psycopg", "from psycopg", "import requests", "from requests", "import httpx", "import sqlalchemy", "subprocess"]
+    forbidden = [
+        "import psycopg",
+        "from psycopg",
+        "import requests",
+        "from requests",
+        "import httpx",
+        "import sqlalchemy",
+        "subprocess",
+    ]
     for tok in forbidden:
         assert tok not in src, f"forbidden token found in analyzer: {tok}"
 
@@ -204,4 +245,5 @@ def test_stable_normalization_no_memaddr_tokens_in_written_outputs(tmp_path: Pat
     assert proc.returncode == 0, proc.stdout + "\n" + proc.stderr
     jtxt = (out_dir / "disposition.json").read_text(encoding="utf-8")
     import re
+
     assert re.search(r"0x[0-9a-fA-F]{6,}", jtxt) is None

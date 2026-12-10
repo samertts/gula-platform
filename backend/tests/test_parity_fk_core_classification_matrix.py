@@ -3,6 +3,7 @@
 All fixtures in this module are synthetic. No live database, ORM metadata import,
 migration, or operational connection is required.
 """
+
 from __future__ import annotations
 
 import pytest

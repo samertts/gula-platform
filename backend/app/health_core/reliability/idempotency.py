@@ -54,7 +54,11 @@ class IdempotentProcessor:
 
     @staticmethod
     def _check_key(key: object) -> str:
-        if not isinstance(key, str) or not key.startswith(KEY_PREFIX) or len(key) <= len(KEY_PREFIX):
+        if (
+            not isinstance(key, str)
+            or not key.startswith(KEY_PREFIX)
+            or len(key) <= len(KEY_PREFIX)
+        ):
             raise InvalidSyntheticReferenceError(
                 f"idempotency key must start with {KEY_PREFIX}", details={"field": "key"}
             )
@@ -64,7 +68,9 @@ class IdempotentProcessor:
         """Return the original effect for a replay, or record a new effect."""
         safe_key = self._check_key(key)
         if not isinstance(payload, dict):
-            raise InvalidSyntheticReferenceError("payload must be an object", details={"field": "payload"})
+            raise InvalidSyntheticReferenceError(
+                "payload must be an object", details={"field": "payload"}
+            )
         fingerprint = sha256_hex(canonical_json_bytes(payload))
         existing = self._records.get(safe_key)
         if existing is not None:

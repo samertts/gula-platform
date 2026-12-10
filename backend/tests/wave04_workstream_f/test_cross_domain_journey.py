@@ -142,9 +142,41 @@ def _install_ehr_rows(fx: Any) -> None:
             mapping_version=3,
         ),
     )
-    fx.add("facility", Facility(id=501, facility_id=FACILITY_ID, name_en="Synthetic Facility", name_ar="", facility_type="lab", organization_id=601, is_active=True))
-    fx.add("organization", Organization(id=601, org_id=ORG_ID, name_en="Synthetic Organization", name_ar="", org_type="health", tenant_id=701, is_active=True))
-    fx.add("tenant", Tenant(id=701, tenant_id=TENANT_PRIMARY, name_en="Synthetic Tenant", name_ar="", tenant_type="governorate", is_active=True))
+    fx.add(
+        "facility",
+        Facility(
+            id=501,
+            facility_id=FACILITY_ID,
+            name_en="Synthetic Facility",
+            name_ar="",
+            facility_type="lab",
+            organization_id=601,
+            is_active=True,
+        ),
+    )
+    fx.add(
+        "organization",
+        Organization(
+            id=601,
+            org_id=ORG_ID,
+            name_en="Synthetic Organization",
+            name_ar="",
+            org_type="health",
+            tenant_id=701,
+            is_active=True,
+        ),
+    )
+    fx.add(
+        "tenant",
+        Tenant(
+            id=701,
+            tenant_id=TENANT_PRIMARY,
+            name_en="Synthetic Tenant",
+            name_ar="",
+            tenant_type="governorate",
+            is_active=True,
+        ),
+    )
     fx.add(
         "assignment",
         Assignment(
@@ -277,7 +309,9 @@ async def test_cross_domain_journey_end_to_end(monkeypatch: pytest.MonkeyPatch) 
         _install_ehr_rows(fx)
         lab_user = SimpleNamespace(id=42, lab_id=fx.session.lab_ids[0], role="lab_tech")
         gate = ClinicalEhrReadGate()
-        context = gate.authorize(db=fx.session, lab_user=lab_user, national_facility_id=NATIONAL_FACILITY)
+        context = gate.authorize(
+            db=fx.session, lab_user=lab_user, national_facility_id=NATIONAL_FACILITY
+        )
         assert context.tenant_id == 701
         assert context.person_id == PERSON_ID
         assert context.lab_mapping_version == 2 and context.ehr_mapping_version == 3
@@ -318,9 +352,16 @@ async def test_cross_domain_journey_end_to_end(monkeypatch: pytest.MonkeyPatch) 
             ),
         )
         pharmacy = StockAdjustmentService(fx.session, user_id=42, lab_id=fx.session.lab_ids[0])
-        stock = pharmacy.add_stock("SYN-W04F-DRUG-0001", "SYN-W04F-BATCH-0001", 20, warehouse_id="SYN-W04F-WH")
+        stock = pharmacy.add_stock(
+            "SYN-W04F-DRUG-0001", "SYN-W04F-BATCH-0001", 20, warehouse_id="SYN-W04F-WH"
+        )
         assert stock.quantity == 20
-        assert pharmacy.remove_stock("SYN-W04F-DRUG-0001", "SYN-W04F-BATCH-0001", 5, warehouse_id="SYN-W04F-WH").quantity == 15
+        assert (
+            pharmacy.remove_stock(
+                "SYN-W04F-DRUG-0001", "SYN-W04F-BATCH-0001", 5, warehouse_id="SYN-W04F-WH"
+            ).quantity
+            == 15
+        )
         assert fx.session.query(type(stock)).first().available_quantity == 15
 
         # 7. Public Health state change is real; no event emission is claimed.
@@ -341,8 +382,12 @@ async def test_cross_domain_journey_end_to_end(monkeypatch: pytest.MonkeyPatch) 
         sender = SyntheticNotificationSender(fail_first=1)
         monkeypatch.setattr(notification_module, "get_sender", lambda: sender)
         notifications = NotificationService()
-        failed = notifications.send_ntfy("SYN-W04F-TOPIC", title="Journey", body="Synthetic notification")
-        succeeded = notifications.send_ntfy("SYN-W04F-TOPIC", title="Journey", body="Synthetic notification")
+        failed = notifications.send_ntfy(
+            "SYN-W04F-TOPIC", title="Journey", body="Synthetic notification"
+        )
+        succeeded = notifications.send_ntfy(
+            "SYN-W04F-TOPIC", title="Journey", body="Synthetic notification"
+        )
         assert failed.success is False and succeeded.success is True
         assert len(sender.calls) == 2
 
@@ -370,7 +415,10 @@ async def test_cross_domain_journey_end_to_end(monkeypatch: pytest.MonkeyPatch) 
         )
         with pytest.raises(SyntheticGatewayFault, match="validation"):
             gateway.guarded_call("/synthetic/journey/send", {"tenant_id": TENANT_FOREIGN})
-        assert gateway.guarded_call("/synthetic/journey/send", {"tenant_id": TENANT_PRIMARY}) == "SYN-W04F-OK"
+        assert (
+            gateway.guarded_call("/synthetic/journey/send", {"tenant_id": TENANT_PRIMARY})
+            == "SYN-W04F-OK"
+        )
 
         # 12. Audit chain: canonical log_action entries from EHR/LIMS/pharmacy.
         verification = verify_audit_chain(fx.session)
@@ -397,7 +445,9 @@ async def test_cross_domain_journey_end_to_end(monkeypatch: pytest.MonkeyPatch) 
         consent.revoke_consent(str(citizen.id), grant.id, "journey complete")
         assert consent.check_consent(str(citizen.id), "lab_result", "SYN-W04F-LAB") is False
         emergency = EmergencyAccessService()
-        emergency_grant = emergency.grant_emergency_access(str(citizen.id), "SYN-W04F-RESponder", "SYN-W04F-ACTOR", "Synthetic emergency")
+        emergency_grant = emergency.grant_emergency_access(
+            str(citizen.id), "SYN-W04F-RESponder", "SYN-W04F-ACTOR", "Synthetic emergency"
+        )
         assert emergency.is_access_valid(str(citizen.id), "SYN-W04F-RESponder") is True
         emergency.revoke_emergency_access(emergency_grant.id, "SYN-W04F-ACTOR")
         assert emergency.is_access_valid(str(citizen.id), "SYN-W04F-RESponder") is False

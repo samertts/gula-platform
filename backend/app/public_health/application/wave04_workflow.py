@@ -178,14 +178,24 @@ class Wave04PublicHealthWorkflowService:
         if actor.role not in ALLOWED_ROLES:
             raise Wave04UnauthorizedError(f"unauthorized role: {actor.role}")
 
-    def _require_authorization(self, actor: Wave04ActorContext, permission: str, resource_id: str) -> None:
+    def _require_authorization(
+        self, actor: Wave04ActorContext, permission: str, resource_id: str
+    ) -> None:
         if self.authorization_checker is None:
             raise Wave04UnauthorizedError("authorization_checker is required")
         result = self.authorization_checker(actor, permission, resource_id)
         if result is not True:
             raise Wave04UnauthorizedError(f"authorization denied: {permission}")
 
-    def _audit(self, *, actor: Wave04ActorContext, action: str, resource_type: str, resource_id: str, details: dict[str, Any]) -> None:
+    def _audit(
+        self,
+        *,
+        actor: Wave04ActorContext,
+        action: str,
+        resource_type: str,
+        resource_id: str,
+        details: dict[str, Any],
+    ) -> None:
         self.audit_writer(
             self.db,
             user_id=int(actor.actor_id) if str(actor.actor_id).isdigit() else 0,
@@ -226,7 +236,9 @@ class Wave04PublicHealthWorkflowService:
         rec.status = next_status
         rec.updated_at = _now_iso()
 
-    def ingest_signal(self, *, actor: Wave04ActorContext, data: dict[str, Any], policy: Wave04Policy | None = None) -> Wave04WorkflowRecord:
+    def ingest_signal(
+        self, *, actor: Wave04ActorContext, data: dict[str, Any], policy: Wave04Policy | None = None
+    ) -> Wave04WorkflowRecord:
         self._require_actor(actor)
         _validate_no_unknown_fields(data, ALLOWED_INPUT_FIELDS, "ingest_signal.data")
         self._require_authorization(actor, "public_health.wave04.signal.ingest", "wave04:signal")
@@ -241,11 +253,17 @@ class Wave04PublicHealthWorkflowService:
         if source_type not in ALLOWED_SOURCE_TYPES:
             raise Wave04ValidationError(f"invalid source_type: {source_type}")
         if policy is None:
-            raise Wave04BlockedError("BLOCKED/NOT APPROVED: missing injected provenance-bearing policy")
+            raise Wave04BlockedError(
+                "BLOCKED/NOT APPROVED: missing injected provenance-bearing policy"
+            )
         if not isinstance(fingerprint_seed, str) or not fingerprint_seed.strip():
-            raise Wave04ValidationError("fingerprint_seed is required for deterministic duplicate detection")
+            raise Wave04ValidationError(
+                "fingerprint_seed is required for deterministic duplicate detection"
+            )
 
-        fingerprint = f"{actor.tenant_id}:{source_type}:{disease}:{region}:{fingerprint_seed}".lower()
+        fingerprint = (
+            f"{actor.tenant_id}:{source_type}:{disease}:{region}:{fingerprint_seed}".lower()
+        )
         if self.duplicate_repo.fingerprint_exists(actor.tenant_id, fingerprint):
             wf_id = f"WF-DUP-{uuid4().hex[:10]}"
             rec = Wave04WorkflowRecord(
@@ -261,7 +279,13 @@ class Wave04PublicHealthWorkflowService:
                 updated_at=_now_iso(),
             )
             self._workflows[wf_id] = rec
-            self._audit(actor=actor, action="public_health.wave04.signal.duplicate", resource_type="wave04_workflow", resource_id=wf_id, details={"fingerprint": fingerprint})
+            self._audit(
+                actor=actor,
+                action="public_health.wave04.signal.duplicate",
+                resource_type="wave04_workflow",
+                resource_id=wf_id,
+                details={"fingerprint": fingerprint},
+            )
             raise Wave04DuplicateSignalError("duplicate signal detected")
 
         wf_id = f"WF-{uuid4().hex[:12]}"
@@ -279,53 +303,110 @@ class Wave04PublicHealthWorkflowService:
         )
         self._workflows[wf_id] = rec
         self.duplicate_repo.record_fingerprint(actor.tenant_id, fingerprint, wf_id)
-        self._audit(actor=actor, action="public_health.wave04.signal.ingest", resource_type="wave04_workflow", resource_id=wf_id, details={"source_type": source_type, "policy_id": policy.policy_id})
+        self._audit(
+            actor=actor,
+            action="public_health.wave04.signal.ingest",
+            resource_type="wave04_workflow",
+            resource_id=wf_id,
+            details={"source_type": source_type, "policy_id": policy.policy_id},
+        )
         event = NationalDomainEvent(
             event_type="public_health.wave04.signal.ingested",
             aggregate_id=wf_id,
             aggregate_type="wave04_workflow",
-            payload={"workflow_id": wf_id, "disease": rec.disease, "region": rec.region, "source_type": source_type, "policy": policy.to_dict()},
+            payload={
+                "workflow_id": wf_id,
+                "disease": rec.disease,
+                "region": rec.region,
+                "source_type": source_type,
+                "policy": policy.to_dict(),
+            },
         )
         self._emit_event(actor=actor, event=event)
         return rec
 
-    def validate_signal(self, *, actor: Wave04ActorContext, workflow_id: str, notes: str | None = None) -> Wave04WorkflowRecord:
+    def validate_signal(
+        self, *, actor: Wave04ActorContext, workflow_id: str, notes: str | None = None
+    ) -> Wave04WorkflowRecord:
         self._require_actor(actor)
         self._require_authorization(actor, "public_health.wave04.signal.validate", workflow_id)
         rec = self._get_record(workflow_id)
         self._assert_tenant(actor, rec)
         self._transition(rec, "validated")
         rec.payload["validation_notes"] = notes or ""
-        self._audit(actor=actor, action="public_health.wave04.signal.validate", resource_type="wave04_workflow", resource_id=workflow_id, details={"notes": notes or ""})
-        event = NationalDomainEvent(event_type="public_health.wave04.signal.validated", aggregate_id=workflow_id, aggregate_type="wave04_workflow", payload={"workflow_id": workflow_id})
+        self._audit(
+            actor=actor,
+            action="public_health.wave04.signal.validate",
+            resource_type="wave04_workflow",
+            resource_id=workflow_id,
+            details={"notes": notes or ""},
+        )
+        event = NationalDomainEvent(
+            event_type="public_health.wave04.signal.validated",
+            aggregate_id=workflow_id,
+            aggregate_type="wave04_workflow",
+            payload={"workflow_id": workflow_id},
+        )
         self._emit_event(actor=actor, event=event)
         return rec
 
-    def classify_signal(self, *, actor: Wave04ActorContext, workflow_id: str, classification: dict[str, Any] | None = None) -> Wave04WorkflowRecord:
+    def classify_signal(
+        self,
+        *,
+        actor: Wave04ActorContext,
+        workflow_id: str,
+        classification: dict[str, Any] | None = None,
+    ) -> Wave04WorkflowRecord:
         self._require_actor(actor)
         self._require_authorization(actor, "public_health.wave04.signal.classify", workflow_id)
         rec = self._get_record(workflow_id)
         self._assert_tenant(actor, rec)
         self._transition(rec, "classified")
         rec.payload["classification"] = classification or {"level": "routine"}
-        self._audit(actor=actor, action="public_health.wave04.signal.classify", resource_type="wave04_workflow", resource_id=workflow_id, details={"classification": classification or {"level": "routine"}})
-        event = NationalDomainEvent(event_type="public_health.wave04.signal.classified", aggregate_id=workflow_id, aggregate_type="wave04_workflow", payload={"workflow_id": workflow_id})
+        self._audit(
+            actor=actor,
+            action="public_health.wave04.signal.classify",
+            resource_type="wave04_workflow",
+            resource_id=workflow_id,
+            details={"classification": classification or {"level": "routine"}},
+        )
+        event = NationalDomainEvent(
+            event_type="public_health.wave04.signal.classified",
+            aggregate_id=workflow_id,
+            aggregate_type="wave04_workflow",
+            payload={"workflow_id": workflow_id},
+        )
         self._emit_event(actor=actor, event=event)
         return rec
 
-    def start_investigation(self, *, actor: Wave04ActorContext, workflow_id: str, notes: str | None = None) -> Wave04WorkflowRecord:
+    def start_investigation(
+        self, *, actor: Wave04ActorContext, workflow_id: str, notes: str | None = None
+    ) -> Wave04WorkflowRecord:
         self._require_actor(actor)
         self._require_authorization(actor, "public_health.wave04.investigation.start", workflow_id)
         rec = self._get_record(workflow_id)
         self._assert_tenant(actor, rec)
         self._transition(rec, "investigating")
         rec.payload["investigation_notes"] = notes or ""
-        self._audit(actor=actor, action="public_health.wave04.investigation.start", resource_type="wave04_workflow", resource_id=workflow_id, details={"notes": notes or ""})
-        event = NationalDomainEvent(event_type="public_health.wave04.investigation.started", aggregate_id=workflow_id, aggregate_type="wave04_workflow", payload={"workflow_id": workflow_id})
+        self._audit(
+            actor=actor,
+            action="public_health.wave04.investigation.start",
+            resource_type="wave04_workflow",
+            resource_id=workflow_id,
+            details={"notes": notes or ""},
+        )
+        event = NationalDomainEvent(
+            event_type="public_health.wave04.investigation.started",
+            aggregate_id=workflow_id,
+            aggregate_type="wave04_workflow",
+            payload={"workflow_id": workflow_id},
+        )
         self._emit_event(actor=actor, event=event)
         return rec
 
-    def escalate(self, *, actor: Wave04ActorContext, workflow_id: str, reason: str) -> Wave04WorkflowRecord:
+    def escalate(
+        self, *, actor: Wave04ActorContext, workflow_id: str, reason: str
+    ) -> Wave04WorkflowRecord:
         self._require_actor(actor)
         self._require_authorization(actor, "public_health.wave04.escalate", workflow_id)
         rec = self._get_record(workflow_id)
@@ -334,12 +415,25 @@ class Wave04PublicHealthWorkflowService:
             raise Wave04ValidationError("reason is required for escalation")
         self._transition(rec, "escalated")
         rec.payload["escalation_reason"] = reason.strip()
-        self._audit(actor=actor, action="public_health.wave04.escalate", resource_type="wave04_workflow", resource_id=workflow_id, details={"reason": reason.strip()})
-        event = NationalDomainEvent(event_type="public_health.wave04.escalated", aggregate_id=workflow_id, aggregate_type="wave04_workflow", payload={"workflow_id": workflow_id, "reason": reason.strip()})
+        self._audit(
+            actor=actor,
+            action="public_health.wave04.escalate",
+            resource_type="wave04_workflow",
+            resource_id=workflow_id,
+            details={"reason": reason.strip()},
+        )
+        event = NationalDomainEvent(
+            event_type="public_health.wave04.escalated",
+            aggregate_id=workflow_id,
+            aggregate_type="wave04_workflow",
+            payload={"workflow_id": workflow_id, "reason": reason.strip()},
+        )
         self._emit_event(actor=actor, event=event)
         return rec
 
-    def reach_decision_boundary(self, *, actor: Wave04ActorContext, workflow_id: str) -> Wave04WorkflowRecord:
+    def reach_decision_boundary(
+        self, *, actor: Wave04ActorContext, workflow_id: str
+    ) -> Wave04WorkflowRecord:
         self._require_actor(actor)
         self._require_authorization(actor, "public_health.wave04.decision.boundary", workflow_id)
         rec = self._get_record(workflow_id)
@@ -348,18 +442,65 @@ class Wave04PublicHealthWorkflowService:
         rec.declared_boundary_reached = True
         rec.legal_declaration_created = False
         if self.legal_authority_approval is None:
-            self._audit(actor=actor, action="public_health.wave04.decision.boundary.reached", resource_type="wave04_workflow", resource_id=workflow_id, details={"blocked": True, "reason": "missing_named_legal_authority_approval_object"})
-            event = NationalDomainEvent(event_type="public_health.wave04.decision.boundary.blocked", aggregate_id=workflow_id, aggregate_type="wave04_workflow", payload={"workflow_id": workflow_id, "status": "BLOCKED/NOT APPROVED", "legal_declaration_created": False})
+            self._audit(
+                actor=actor,
+                action="public_health.wave04.decision.boundary.reached",
+                resource_type="wave04_workflow",
+                resource_id=workflow_id,
+                details={
+                    "blocked": True,
+                    "reason": "missing_named_legal_authority_approval_object",
+                },
+            )
+            event = NationalDomainEvent(
+                event_type="public_health.wave04.decision.boundary.blocked",
+                aggregate_id=workflow_id,
+                aggregate_type="wave04_workflow",
+                payload={
+                    "workflow_id": workflow_id,
+                    "status": "BLOCKED/NOT APPROVED",
+                    "legal_declaration_created": False,
+                },
+            )
             self._emit_event(actor=actor, event=event)
-            raise Wave04BlockedError("BLOCKED/NOT APPROVED: official declaration requires named legal-authority approval object; automation must not set declared_by")
-        self._audit(actor=actor, action="public_health.wave04.decision.boundary.reached", resource_type="wave04_workflow", resource_id=workflow_id, details={"approval_id": self.legal_authority_approval.approval_id, "legal_authority_name": self.legal_authority_approval.legal_authority_name, "legal_declaration_created": False, "external_submission": False})
-        event = NationalDomainEvent(event_type="public_health.wave04.decision.boundary.reached", aggregate_id=workflow_id, aggregate_type="wave04_workflow", payload={"workflow_id": workflow_id, "approval_id": self.legal_authority_approval.approval_id, "legal_declaration_created": False, "external_submission": False})
+            raise Wave04BlockedError(
+                "BLOCKED/NOT APPROVED: official declaration requires named legal-authority approval object; automation must not set declared_by"
+            )
+        self._audit(
+            actor=actor,
+            action="public_health.wave04.decision.boundary.reached",
+            resource_type="wave04_workflow",
+            resource_id=workflow_id,
+            details={
+                "approval_id": self.legal_authority_approval.approval_id,
+                "legal_authority_name": self.legal_authority_approval.legal_authority_name,
+                "legal_declaration_created": False,
+                "external_submission": False,
+            },
+        )
+        event = NationalDomainEvent(
+            event_type="public_health.wave04.decision.boundary.reached",
+            aggregate_id=workflow_id,
+            aggregate_type="wave04_workflow",
+            payload={
+                "workflow_id": workflow_id,
+                "approval_id": self.legal_authority_approval.approval_id,
+                "legal_declaration_created": False,
+                "external_submission": False,
+            },
+        )
         self._emit_event(actor=actor, event=event)
         return rec
 
-    def notify(self, *, actor: Wave04ActorContext, workflow_id: str, notification_payload: dict[str, Any]) -> Wave04WorkflowRecord:
+    def notify(
+        self, *, actor: Wave04ActorContext, workflow_id: str, notification_payload: dict[str, Any]
+    ) -> Wave04WorkflowRecord:
         self._require_actor(actor)
-        _validate_no_unknown_fields(notification_payload, {"recipient", "channel", "message", "dedupe_key"}, "notification_payload")
+        _validate_no_unknown_fields(
+            notification_payload,
+            {"recipient", "channel", "message", "dedupe_key"},
+            "notification_payload",
+        )
         self._require_authorization(actor, "public_health.wave04.notify", workflow_id)
         rec = self._get_record(workflow_id)
         self._assert_tenant(actor, rec)
@@ -396,7 +537,11 @@ class Wave04PublicHealthWorkflowService:
                 action="public_health.wave04.notify.dedupe_suppressed",
                 resource_type="wave04_workflow",
                 resource_id=workflow_id,
-                details={"dedupe_key": dedupe_key, "channel": channel.strip(), "attempts": prior_attempts + 1},
+                details={
+                    "dedupe_key": dedupe_key,
+                    "channel": channel.strip(),
+                    "attempts": prior_attempts + 1,
+                },
             )
             if rec.status == "decision_boundary":
                 self._transition(rec, "notified")
@@ -414,7 +559,13 @@ class Wave04PublicHealthWorkflowService:
             "attempt": attempts,
             "attempt_policy": "at_least_once_via_outbox",
         }
-        self.outbox_writer(self.db, event_type="public_health.wave04.notification.dispatch_requested", aggregate_type="wave04_workflow", aggregate_id=None, payload=outbox_payload)
+        self.outbox_writer(
+            self.db,
+            event_type="public_health.wave04.notification.dispatch_requested",
+            aggregate_type="wave04_workflow",
+            aggregate_id=None,
+            payload=outbox_payload,
+        )
         notif_log[dedupe_key] = {
             "attempts": attempts,
             "suppressed_duplicate_dispatch": False,
@@ -425,12 +576,25 @@ class Wave04PublicHealthWorkflowService:
         if rec.status == "decision_boundary":
             self._transition(rec, "notified")
         rec.payload["last_notification_dedupe_key"] = dedupe_key
-        self._audit(actor=actor, action="public_health.wave04.notify", resource_type="wave04_workflow", resource_id=workflow_id, details={"dedupe_key": dedupe_key, "channel": channel.strip(), "attempt": attempts})
-        event = NationalDomainEvent(event_type="public_health.wave04.notification.requested", aggregate_id=workflow_id, aggregate_type="wave04_workflow", payload=outbox_payload)
+        self._audit(
+            actor=actor,
+            action="public_health.wave04.notify",
+            resource_type="wave04_workflow",
+            resource_id=workflow_id,
+            details={"dedupe_key": dedupe_key, "channel": channel.strip(), "attempt": attempts},
+        )
+        event = NationalDomainEvent(
+            event_type="public_health.wave04.notification.requested",
+            aggregate_id=workflow_id,
+            aggregate_type="wave04_workflow",
+            payload=outbox_payload,
+        )
         self._emit_event(actor=actor, event=event)
         return rec
 
-    def close_workflow(self, *, actor: Wave04ActorContext, workflow_id: str, reason: str) -> Wave04WorkflowRecord:
+    def close_workflow(
+        self, *, actor: Wave04ActorContext, workflow_id: str, reason: str
+    ) -> Wave04WorkflowRecord:
         self._require_actor(actor)
         self._require_authorization(actor, "public_health.wave04.close", workflow_id)
         rec = self._get_record(workflow_id)
@@ -442,24 +606,61 @@ class Wave04PublicHealthWorkflowService:
         self._transition(rec, "closed")
         rec.closure_reason = reason.strip()
         rec.closure_actor = actor.actor_id
-        self._audit(actor=actor, action="public_health.wave04.close", resource_type="wave04_workflow", resource_id=workflow_id, details={"reason": reason.strip()})
-        event = NationalDomainEvent(event_type="public_health.wave04.closed", aggregate_id=workflow_id, aggregate_type="wave04_workflow", payload={"workflow_id": workflow_id, "closure_reason": reason.strip(), "declared_over_not_declaration": True})
+        self._audit(
+            actor=actor,
+            action="public_health.wave04.close",
+            resource_type="wave04_workflow",
+            resource_id=workflow_id,
+            details={"reason": reason.strip()},
+        )
+        event = NationalDomainEvent(
+            event_type="public_health.wave04.closed",
+            aggregate_id=workflow_id,
+            aggregate_type="wave04_workflow",
+            payload={
+                "workflow_id": workflow_id,
+                "closure_reason": reason.strip(),
+                "declared_over_not_declaration": True,
+            },
+        )
         self._emit_event(actor=actor, event=event)
         return rec
 
-    def attach_lab_result_reference(self, *, actor: Wave04ActorContext, workflow_id: str, lab_result_ref: dict[str, Any]) -> Wave04WorkflowRecord:
+    def attach_lab_result_reference(
+        self, *, actor: Wave04ActorContext, workflow_id: str, lab_result_ref: dict[str, Any]
+    ) -> Wave04WorkflowRecord:
         self._require_actor(actor)
         self._require_authorization(actor, "public_health.wave04.lab.attach", workflow_id)
         rec = self._get_record(workflow_id)
         self._assert_tenant(actor, rec)
         validated = build_lab_result_reference_v1(lab_result_ref)
         rec.lab_refs.append(validated)
-        self._audit(actor=actor, action="public_health.wave04.lab.attach", resource_type="wave04_workflow", resource_id=workflow_id, details={"lab_result_id": validated.get("lab_result_id"), "contract_version": validated.get("contract_version")})
-        event = NationalDomainEvent(event_type="public_health.wave04.lab.linked", aggregate_id=workflow_id, aggregate_type="wave04_workflow", payload={"workflow_id": workflow_id, "lab_result_id": validated.get("lab_result_id"), "source_event_id": validated.get("source_event_id")})
+        self._audit(
+            actor=actor,
+            action="public_health.wave04.lab.attach",
+            resource_type="wave04_workflow",
+            resource_id=workflow_id,
+            details={
+                "lab_result_id": validated.get("lab_result_id"),
+                "contract_version": validated.get("contract_version"),
+            },
+        )
+        event = NationalDomainEvent(
+            event_type="public_health.wave04.lab.linked",
+            aggregate_id=workflow_id,
+            aggregate_type="wave04_workflow",
+            payload={
+                "workflow_id": workflow_id,
+                "lab_result_id": validated.get("lab_result_id"),
+                "source_event_id": validated.get("source_event_id"),
+            },
+        )
         self._emit_event(actor=actor, event=event)
         return rec
 
-    def run_indicator_analysis(self, *, actor: Wave04ActorContext, workflow_id: str, observed_value: Any = None) -> dict[str, Any]:
+    def run_indicator_analysis(
+        self, *, actor: Wave04ActorContext, workflow_id: str, observed_value: Any = None
+    ) -> dict[str, Any]:
         """Run a deterministic indicator gate against injected provenance-bearing policy.
 
         Decision values:
@@ -480,24 +681,42 @@ class Wave04PublicHealthWorkflowService:
         thresholds = policy_dict.get("thresholds")
         if not isinstance(baseline, dict) or not isinstance(thresholds, dict):
             raise Wave04ValidationError("INVALID_BASELINE: baseline and thresholds must be objects")
-        if "expected_weekly" not in baseline and "expected_daily" not in baseline and "expected_count" not in baseline:
+        if (
+            "expected_weekly" not in baseline
+            and "expected_daily" not in baseline
+            and "expected_count" not in baseline
+        ):
             raise Wave04ValidationError("INVALID_BASELINE: missing expected baseline metric")
-        if "alert" not in thresholds and "threshold" not in thresholds and "max_allowed" not in thresholds:
+        if (
+            "alert" not in thresholds
+            and "threshold" not in thresholds
+            and "max_allowed" not in thresholds
+        ):
             raise Wave04ValidationError("INVALID_BASELINE: missing threshold metric")
         try:
-            obs = float(observed_value) if observed_value is not None else float(rec.payload.get("case_count", 0))
+            obs = (
+                float(observed_value)
+                if observed_value is not None
+                else float(rec.payload.get("case_count", 0))
+            )
         except (TypeError, ValueError) as exc:
             raise Wave04ValidationError("INVALID_BASELINE: observed_value must be numeric") from exc
-        threshold_raw = thresholds.get("alert", thresholds.get("threshold", thresholds.get("max_allowed")))
+        threshold_raw = thresholds.get(
+            "alert", thresholds.get("threshold", thresholds.get("max_allowed"))
+        )
         try:
             threshold_val = float(threshold_raw)
         except (TypeError, ValueError) as exc:
             raise Wave04ValidationError("INVALID_BASELINE: threshold must be numeric") from exc
-        baseline_raw = baseline.get("expected_weekly", baseline.get("expected_daily", baseline.get("expected_count", 0)))
+        baseline_raw = baseline.get(
+            "expected_weekly", baseline.get("expected_daily", baseline.get("expected_count", 0))
+        )
         try:
             baseline_val = float(baseline_raw)
         except (TypeError, ValueError) as exc:
-            raise Wave04ValidationError("INVALID_BASELINE: baseline expected value must be numeric") from exc
+            raise Wave04ValidationError(
+                "INVALID_BASELINE: baseline expected value must be numeric"
+            ) from exc
         decision = "THRESHOLD_EXCEEDED" if obs > threshold_val else "WITHIN_BASELINE"
         result = {
             "workflow_id": workflow_id,
@@ -512,7 +731,18 @@ class Wave04PublicHealthWorkflowService:
             "analysis": "deterministic_threshold_gate",
         }
         rec.payload["indicator_decision"] = decision
-        self._audit(actor=actor, action="public_health.wave04.indicator.analyze", resource_type="wave04_workflow", resource_id=workflow_id, details={"policy_id": policy_dict.get("policy_id"), "decision": decision})
-        event = NationalDomainEvent(event_type="public_health.wave04.indicator.analyzed", aggregate_id=workflow_id, aggregate_type="wave04_workflow", payload=result)
+        self._audit(
+            actor=actor,
+            action="public_health.wave04.indicator.analyze",
+            resource_type="wave04_workflow",
+            resource_id=workflow_id,
+            details={"policy_id": policy_dict.get("policy_id"), "decision": decision},
+        )
+        event = NationalDomainEvent(
+            event_type="public_health.wave04.indicator.analyzed",
+            aggregate_id=workflow_id,
+            aggregate_type="wave04_workflow",
+            payload=result,
+        )
         self._emit_event(actor=actor, event=event)
         return result

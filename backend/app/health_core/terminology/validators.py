@@ -69,7 +69,9 @@ class _CuratedValidator:
         folded: dict[str, CuratedCode] = {}
         for entry in self._entries:
             if not entry.code or entry.code in by_code:
-                raise ValueError(f"invalid or duplicate curated code for {self._system}: {entry.code!r}")
+                raise ValueError(
+                    f"invalid or duplicate curated code for {self._system}: {entry.code!r}"
+                )
             if not entry.source_ref:
                 raise ValueError(f"curated code without source reference: {entry.code!r}")
             by_code[entry.code] = entry
@@ -117,7 +119,13 @@ class _CuratedValidator:
     def _reject_string(self, value: str) -> ValidationResult | None:
         """Return an INVALID result for inputs that cannot be codes at all."""
         if not value:
-            return self._make(value, None, ValidationStatus.INVALID, VerificationStage.STRUCTURAL, "code must not be empty")
+            return self._make(
+                value,
+                None,
+                ValidationStatus.INVALID,
+                VerificationStage.STRUCTURAL,
+                "code must not be empty",
+            )
         if value.strip() != value:
             return self._make(
                 value,
@@ -203,7 +211,9 @@ class IcdValidator(_CuratedValidator):
     _system = TerminologySystem.ICD10.value
     _pattern = _ICD10_PATTERN
     _entries = ICD10_CODES
-    _check_note = "structural pattern and curated allowlist only; official release conformance not verified"
+    _check_note = (
+        "structural pattern and curated allowlist only; official release conformance not verified"
+    )
 
     def validate(self, code: object) -> ValidationResult:
         """Accept only ICD-10-shaped codes present in the curated allowlist."""

@@ -139,7 +139,9 @@ def detect_report_kind(report_path: Path, data: Any) -> dict[str, Any]:
                 has_mem = False
                 for t in tables:
                     for c in (t.get("orm", {}) or {}).get("columns", []) or []:
-                        if isinstance(c.get("default"), str) and MEM_ADDR_RE.search(c.get("default") or ""):
+                        if isinstance(c.get("default"), str) and MEM_ADDR_RE.search(
+                            c.get("default") or ""
+                        ):
                             has_mem = True
                             break
                     if has_mem:
@@ -193,7 +195,9 @@ def normalize_runtime_report(data: dict[str, Any]) -> dict[str, Any]:
             orm_fks = (t.get("orm") or {}).get("foreign_keys") or []
             db_fks = (t.get("db") or {}).get("foreign_keys") or []
             try:
-                computed = classify_fk_comparison_notes(orm_fks, db_fks, internal_table_names=internal_tables)
+                computed = classify_fk_comparison_notes(
+                    orm_fks, db_fks, internal_table_names=internal_tables
+                )
                 computed = replace_mem_addrs(computed)
                 # true note-level counts
                 note_kinds: dict[str, int] = {}
@@ -238,7 +242,9 @@ def normalize_runtime_report(data: dict[str, Any]) -> dict[str, Any]:
         ]:
             if k in diffs and isinstance(diffs[k], list):
                 with contextlib.suppress(Exception):
-                    diffs[k] = sorted(diffs[k], key=lambda x: json.dumps(x, sort_keys=True, default=str))
+                    diffs[k] = sorted(
+                        diffs[k], key=lambda x: json.dumps(x, sort_keys=True, default=str)
+                    )
         t["diffs"] = diffs
     data2["tables"] = tables
     data2["_fk_classifier_imported"] = _FK_CLASSIFIER_IMPORTED
@@ -287,9 +293,13 @@ def aggregate_runtime_counts(norm_report: dict[str, Any]) -> dict[str, Any]:
             fk_classifier_used_count += 1
         fk_classifier_computed_total += int(fkc.get("computed_notes_total") or 0)
         for kind, cnt in (fkc.get("computed_note_kinds") or {}).items():
-            fk_classifier_computed_kinds[kind] = fk_classifier_computed_kinds.get(kind, 0) + int(cnt)
+            fk_classifier_computed_kinds[kind] = fk_classifier_computed_kinds.get(kind, 0) + int(
+                cnt
+            )
         for kind in fkc.get("per_table_distinct_kind_presence") or []:
-            fk_classifier_per_table_presence[kind] = fk_classifier_per_table_presence.get(kind, 0) + 1
+            fk_classifier_per_table_presence[kind] = (
+                fk_classifier_per_table_presence.get(kind, 0) + 1
+            )
         ic = diffs.get("index_counts") or {}
         orm_ic = ic.get("orm")
         db_ic = ic.get("db")
@@ -322,19 +332,24 @@ def aggregate_runtime_counts(norm_report: dict[str, Any]) -> dict[str, Any]:
             "tables_with_classifier_used": fk_classifier_used_count,
             "computed_notes_total": fk_classifier_computed_total,
             "computed_note_kinds": dict(sorted(fk_classifier_computed_kinds.items())),
-            "per_table_distinct_kind_presence_counts": dict(sorted(fk_classifier_per_table_presence.items())),
+            "per_table_distinct_kind_presence_counts": dict(
+                sorted(fk_classifier_per_table_presence.items())
+            ),
         },
         "index_count_mismatch_tables": index_count_mismatch_tables,
         "unique_constraint_diff_tables": unique_diff_tables,
         "check_constraint_diff_tables": check_diff_tables,
     }
 
+
 def load_json(path: Path) -> Any:
     with path.open("r", encoding="utf-8") as f:
         return json.load(f)
 
 
-def build_classifications(runtime_agg: dict[str, Any], runtime_raw: dict[str, Any] | None) -> dict[str, Any]:
+def build_classifications(
+    runtime_agg: dict[str, Any], runtime_raw: dict[str, Any] | None
+) -> dict[str, Any]:
     # Classify discrepancy groups per instructions (counts derived from runtime_agg)
     groups: dict[str, Any] = {}
     tcount = runtime_agg.get("tables_total")
@@ -419,11 +434,25 @@ def build_classifications(runtime_agg: dict[str, Any], runtime_raw: dict[str, An
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Wave 04 D offline parity disposition analyzer")
-    ap.add_argument("--runtime-report", required=True, help="Path to authoritative runtime SCHEMA_PARITY_REPORT.json")
-    ap.add_argument("--static-baseline-doc", required=True, help="Path to DB_DRIFT_FORENSIC_REPORT.md (static baseline context)")
-    ap.add_argument("--heuristic-report", required=True, help="Path to DB_DRIFT_016_PARITY_DIFFERENCE_ANALYSIS.json")
+    ap.add_argument(
+        "--runtime-report",
+        required=True,
+        help="Path to authoritative runtime SCHEMA_PARITY_REPORT.json",
+    )
+    ap.add_argument(
+        "--static-baseline-doc",
+        required=True,
+        help="Path to DB_DRIFT_FORENSIC_REPORT.md (static baseline context)",
+    )
+    ap.add_argument(
+        "--heuristic-report",
+        required=True,
+        help="Path to DB_DRIFT_016_PARITY_DIFFERENCE_ANALYSIS.json",
+    )
     ap.add_argument("--repo", required=True, help="Repo root path")
-    ap.add_argument("--out-dir", required=True, help="Output directory (e.g. /tmp/opencode/wave04_d)")
+    ap.add_argument(
+        "--out-dir", required=True, help="Output directory (e.g. /tmp/opencode/wave04_d)"
+    )
     args = ap.parse_args(argv)
 
     repo = Path(args.repo).resolve()
@@ -470,9 +499,15 @@ def main(argv: list[str] | None = None) -> int:
     if heuristic_exists:
         heuristic_raw = load_json(heuristic_path)
         heuristic_kind = detect_report_kind(heuristic_path, heuristic_raw)
-    report_checks["heuristic_report"] = {**heuristic_kind, "path": str(heuristic_path), "exists": heuristic_exists}
+    report_checks["heuristic_report"] = {
+        **heuristic_kind,
+        "path": str(heuristic_path),
+        "exists": heuristic_exists,
+    }
     if heuristic_exists and heuristic_kind.get("kind") != "HEURISTIC_CLASSIFICATION_JSON":
-        report_checks["heuristic_report"]["note"] = (report_checks["heuristic_report"].get("note") or "") + " (unexpected shape)"
+        report_checks["heuristic_report"]["note"] = (
+            report_checks["heuristic_report"].get("note") or ""
+        ) + " (unexpected shape)"
 
     # stale/incomplete local copy check (repo docs copy)
     repo_stale_path = repo / "docs" / "pharmacy-platform" / "SCHEMA_PARITY_REPORT.json"
@@ -532,7 +567,10 @@ def main(argv: list[str] | None = None) -> int:
     # Reproduce exact runtime counts check: compare against provided parity_summary.json expectations if desired,
     # but we computed from runtime report; record both.
     provided_expected = {
-        "source": str(Path(tempfile.gettempdir()) / "opencode" / "wave03_db" / "parity_summary.json") + " (authoritative context)",
+        "source": str(
+            Path(tempfile.gettempdir()) / "opencode" / "wave03_db" / "parity_summary.json"
+        )
+        + " (authoritative context)",
         "tables_all_diff": 27,
         "missing_orm_columns": 216,
         "db_only_columns": 218,
@@ -568,7 +606,9 @@ def main(argv: list[str] | None = None) -> int:
         "kinds_equal": stored_kinds == computed_kinds,
         "totals_equal": stored_sum == computed_sum,
         "classifier_imported": fk_cls.get("imported", False),
-        "per_table_distinct_kind_presence_counts": fk_cls.get("per_table_distinct_kind_presence_counts", {}),
+        "per_table_distinct_kind_presence_counts": fk_cls.get(
+            "per_table_distinct_kind_presence_counts", {}
+        ),
         "note": (
             "computed_note_kinds/computed_notes_total are note-level counts from scripts.parity_audit_core.classify_fk_comparison_notes "
             "applied per table (same aggregation level as stored fk_note_kinds). per_table_distinct_kind_presence_counts is a separate "
@@ -629,10 +669,20 @@ def main(argv: list[str] | None = None) -> int:
             "pk_mismatch_0": len(runtime_agg.get("pk_mismatch_tables") or []) == 0,
             "orm_fk_unresolved_8": runtime_agg.get("orm_fk_unresolved_total") == 8,
             "db_fk_unresolved_0": runtime_agg.get("db_fk_unresolved_total") == 0,
-            "fk_note_kinds_match": runtime_agg.get("fk_note_kinds") == {"MISSING_DATABASE_FK": 16, "UNRESOLVED_EXTERNAL_FK": 8},
-            "index_count_mismatch_tables_22": len(runtime_agg.get("index_count_mismatch_tables") or []) == 22,
-            "unique_constraint_diff_tables_23": len(runtime_agg.get("unique_constraint_diff_tables") or []) == 23,
-            "check_constraint_diff_tables_4": len(runtime_agg.get("check_constraint_diff_tables") or []) == 4,
+            "fk_note_kinds_match": runtime_agg.get("fk_note_kinds")
+            == {"MISSING_DATABASE_FK": 16, "UNRESOLVED_EXTERNAL_FK": 8},
+            "index_count_mismatch_tables_22": len(
+                runtime_agg.get("index_count_mismatch_tables") or []
+            )
+            == 22,
+            "unique_constraint_diff_tables_23": len(
+                runtime_agg.get("unique_constraint_diff_tables") or []
+            )
+            == 23,
+            "check_constraint_diff_tables_4": len(
+                runtime_agg.get("check_constraint_diff_tables") or []
+            )
+            == 4,
         },
         "classifications": classifications,
         "hold_and_gate_status": {
@@ -660,15 +710,25 @@ def main(argv: list[str] | None = None) -> int:
     lines.append("# Wave 04 D — Schema Parity Disposition (Offline Analyzer Output)")
     lines.append("")
     lines.append(f"- Generated (UTC): `{disposition['generated_utc']}`")
-    lines.append("- Method: offline analysis only (no DB, no Alembic, no network). Uses `scripts.parity_audit_core.classify_fk_comparison_notes` (imported via repo-root `sys.path` adjustment) for FK classification assistance; no DB/network/Alembic calls. Runtime report default memory-address reprs normalized to `<MEMADDR>` in analysis artifacts (counts unaffected).")
-    lines.append(f"- FK classifier imported at runtime (from disposition): `{fk_cls.get('imported')}`")
+    lines.append(
+        "- Method: offline analysis only (no DB, no Alembic, no network). Uses `scripts.parity_audit_core.classify_fk_comparison_notes` (imported via repo-root `sys.path` adjustment) for FK classification assistance; no DB/network/Alembic calls. Runtime report default memory-address reprs normalized to `<MEMADDR>` in analysis artifacts (counts unaffected)."
+    )
+    lines.append(
+        f"- FK classifier imported at runtime (from disposition): `{fk_cls.get('imported')}`"
+    )
     lines.append("")
     lines.append("## Sources (labeled; never collapse conflicting counts)")
     lines.append("")
     lines.append(f"- RUNTIME_DISPOSABLE_PG16: `{runtime_path}` (sha256: `{runtime_sha}`)")
-    lines.append(f"- STATIC_SOURCE_BASELINE: `{static_path}` (exists={static_exists}, sha256={static_sha})")
-    lines.append(f"- HEURISTIC_CLASSIFICATION: `{heuristic_path}` (exists={heuristic_exists}, sha256={heuristic_sha})")
-    lines.append(f"- Repo stale/incomplete copy detected: `{report_checks.get('repo_stale_copy',{}).get('path')}` kind={report_checks.get('repo_stale_copy',{}).get('kind')} stale={report_checks.get('repo_stale_copy',{}).get('stale')}")
+    lines.append(
+        f"- STATIC_SOURCE_BASELINE: `{static_path}` (exists={static_exists}, sha256={static_sha})"
+    )
+    lines.append(
+        f"- HEURISTIC_CLASSIFICATION: `{heuristic_path}` (exists={heuristic_exists}, sha256={heuristic_sha})"
+    )
+    lines.append(
+        f"- Repo stale/incomplete copy detected: `{report_checks.get('repo_stale_copy', {}).get('path')}` kind={report_checks.get('repo_stale_copy', {}).get('kind')} stale={report_checks.get('repo_stale_copy', {}).get('stale')}"
+    )
     lines.append("")
     lines.append("## Report detection")
     lines.append("")
@@ -685,7 +745,11 @@ def main(argv: list[str] | None = None) -> int:
     lines.append("## FK classifier (runtime, derived)")
     lines.append("")
     lines.append("```json")
-    lines.append(json.dumps({"fk_classifier_runtime": fk_cls, "fk_classifier_consistency": fk_consistency}, indent=2))
+    lines.append(
+        json.dumps(
+            {"fk_classifier_runtime": fk_cls, "fk_classifier_consistency": fk_consistency}, indent=2
+        )
+    )
     lines.append("```")
     lines.append("")
     lines.append("## Per-table FK classifier details (from runtime_norm)")
@@ -721,7 +785,9 @@ def main(argv: list[str] | None = None) -> int:
     lines.append("")
     lines.append(f"- HOLD: **{disposition['hold_and_gate_status']['HOLD']}**")
     lines.append(f"- gate_awarded: **{disposition['hold_and_gate_status']['gate_awarded']}**")
-    lines.append(f"- production_claim: **{disposition['hold_and_gate_status']['production_claim']}**")
+    lines.append(
+        f"- production_claim: **{disposition['hold_and_gate_status']['production_claim']}**"
+    )
     lines.append(f"- Notes: {disposition['hold_and_gate_status']['notes']}")
     lines.append("")
     lines.append("## Explicit non-actions")

@@ -128,9 +128,7 @@ def _read(
     denial = assert_resource_scope(principal, record.resource)
     if denial is not None:
         return error_response(denial)
-    return _resource_response(
-        record.resource, headers={"ETag": etag_for(record.resource)}
-    )
+    return _resource_response(record.resource, headers={"ETag": etag_for(record.resource)})
 
 
 def _vread(
@@ -142,16 +140,16 @@ def _vread(
 ) -> JSONResponse:
     """Return an exact version or a structured 400/404."""
     if not version_id.isdigit() or int(version_id) < 1:
-        return error_response(bad_request("Version id must be a positive integer", field="versionId"))
+        return error_response(
+            bad_request("Version id must be a positive integer", field="versionId")
+        )
     record = repo.version(resource_type, resource_id, int(version_id))
     if record is None:
         return error_response(not_found())
     denial = assert_resource_scope(principal, record.resource)
     if denial is not None:
         return error_response(denial)
-    return _resource_response(
-        record.resource, headers={"ETag": etag_for(record.resource)}
-    )
+    return _resource_response(record.resource, headers={"ETag": etag_for(record.resource)})
 
 
 def _parse_count(raw: str | None) -> tuple[int | None, ErrorBody | None]:
@@ -186,7 +184,9 @@ def _validate_observation_payload(payload: object) -> ErrorBody | None:
 
     meta = payload.get("meta")
     if not isinstance(meta, dict) or version_from_meta(payload) < 1:
-        return bad_request("meta.versionId must be a positive integer string", field="meta.versionId")
+        return bad_request(
+            "meta.versionId must be a positive integer string", field="meta.versionId"
+        )
 
     identifiers = payload.get("identifier")
     if not isinstance(identifiers, list) or not identifiers:
@@ -195,7 +195,9 @@ def _validate_observation_payload(payload: object) -> ErrorBody | None:
         if not isinstance(item, dict) or set(item) != {"system", "value"}:
             return bad_request("identifier must carry only system and value", field="identifier")
         if item["system"] != IDENTIFIER_SYSTEM:
-            return bad_request("identifier uses an unexpected identifier system", field="identifier")
+            return bad_request(
+                "identifier uses an unexpected identifier system", field="identifier"
+            )
         value = item["value"]
         if not isinstance(value, str):
             return bad_request("identifier value must be a string", field="identifier")
@@ -204,7 +206,9 @@ def _validate_observation_payload(payload: object) -> ErrorBody | None:
         except HealthCoreError:
             return bad_request("identifier value is not a synthetic reference", field="identifier")
         if not is_synthetic_id(value) or not value.startswith("SYN-OBS-"):
-            return bad_request("identifier value is not a synthetic observation", field="identifier")
+            return bad_request(
+                "identifier value is not a synthetic observation", field="identifier"
+            )
 
     extensions = payload.get("extension", [])
     if not isinstance(extensions, list):
@@ -284,8 +288,7 @@ def search_patients(
         "type": "searchset",
         "total": len(visible),
         "entry": [
-            {"fullUrl": f"/fhir/Patient/{item['id']}", "resource": item}
-            for item in visible[:limit]
+            {"fullUrl": f"/fhir/Patient/{item['id']}", "resource": item} for item in visible[:limit]
         ],
     }
     return _resource_response(bundle)
@@ -393,12 +396,16 @@ def create_observation(
     assert principal is not None
 
     if not isinstance(payload, dict):
-        return error_response(bad_request("Observation resource must be a JSON object", field="resourceType"))
+        return error_response(
+            bad_request("Observation resource must be a JSON object", field="resourceType")
+        )
     canonical_result = _canonical_observation(payload, principal)
     if isinstance(canonical_result, JSONResponse):
         return canonical_result
     if canonical_result is None:
-        return error_response(bad_request("Observation could not be normalised", field="resourceType"))
+        return error_response(
+            bad_request("Observation could not be normalised", field="resourceType")
+        )
 
     record = repo.store("Observation", canonical_result)
     return _resource_response(
@@ -441,7 +448,9 @@ def update_observation(
     if isinstance(canonical_result, JSONResponse):
         return canonical_result
     if canonical_result is None:
-        return error_response(bad_request("Observation could not be normalised", field="resourceType"))
+        return error_response(
+            bad_request("Observation could not be normalised", field="resourceType")
+        )
 
     record = repo.store("Observation", canonical_result)
     return _resource_response(

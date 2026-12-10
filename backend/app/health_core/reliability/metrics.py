@@ -36,9 +36,7 @@ class MetricsRegistry:
     @staticmethod
     def _check_number(value: object, *, field: str) -> float:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise InvalidMetricNameError(
-                f"{field} must be numeric", details={"field": field}
-            )
+            raise InvalidMetricNameError(f"{field} must be numeric", details={"field": field})
         number = float(value)
         if not math.isfinite(number):
             raise InvalidMetricNameError(f"{field} must be finite", details={"field": field})

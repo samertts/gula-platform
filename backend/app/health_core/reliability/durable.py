@@ -57,8 +57,13 @@ def make_wal_record(
 ) -> WALRecord:
     """Build a WAL record with a freshly computed checksum."""
     body = _record_body(sequence, operation, key, value)
-    return WALRecord(sequence=sequence, operation=operation, key=key, value=value,
-                     checksum=sha256_hex(canonical_json_bytes(body)))
+    return WALRecord(
+        sequence=sequence,
+        operation=operation,
+        key=key,
+        value=value,
+        checksum=sha256_hex(canonical_json_bytes(body)),
+    )
 
 
 def validate_snapshot(payload: bytes) -> None:

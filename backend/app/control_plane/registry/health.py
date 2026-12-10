@@ -378,7 +378,10 @@ class HealthAggregator:
             "total_components": total,
             "healthy": healthy,
             "degraded": degraded,
-            "components": {r.name: {"status": r.status, "error": r.error, "last_checked": r.last_checked} for r in results},
+            "components": {
+                r.name: {"status": r.status, "error": r.error, "last_checked": r.last_checked}
+                for r in results
+            },
             "circuit_breakers": circuit_health,
             "timestamp": datetime.now(UTC).isoformat(),
         }

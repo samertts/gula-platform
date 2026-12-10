@@ -54,7 +54,12 @@ ERROR_RESPONSE_BODIES: tuple[ErrorBodyContract, ...] = (
     ErrorBodyContract(
         name="fhir_operation_outcome",
         content_type="application/fhir+json",
-        shape=("resourceType=OperationOutcome", "issue[].severity", "issue[].code", "issue[].diagnostics"),
+        shape=(
+            "resourceType=OperationOutcome",
+            "issue[].severity",
+            "issue[].code",
+            "issue[].diagnostics",
+        ),
         source_contract="FHIR R4 OperationOutcome (national ehr_fhir routes)",
         status="documented for the future adapter; no FHIR resource in this sandbox",
     ),

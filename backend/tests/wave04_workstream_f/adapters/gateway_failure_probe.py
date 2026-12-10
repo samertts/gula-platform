@@ -99,7 +99,9 @@ class GatewayFailureProbe:
             self.invocations.append(Invocation(path, "rate_limited", "synthetic quota exhausted"))
             raise SyntheticGatewayFault("synthetic rate limit exceeded")
         if not self.validator.validate(path, request):
-            self.invocations.append(Invocation(path, "rejected", "synthetic validator denied request"))
+            self.invocations.append(
+                Invocation(path, "rejected", "synthetic validator denied request")
+            )
             raise SyntheticGatewayFault("synthetic request validation failed")
         route = self.router.match(path, method)
         if route is None:
@@ -128,12 +130,16 @@ class GatewayFailureProbe:
     def notification_call(self, send: Callable[[], bool]) -> bool:
         """Drive canonical shared breaker with a synthetic notification result."""
         if not self.shared_breaker.allow_request():
-            self.invocations.append(Invocation("notification", "short_circuited", "shared circuit open"))
+            self.invocations.append(
+                Invocation("notification", "short_circuited", "shared circuit open")
+            )
             return False
         ok = send()
         if not ok:
             self.shared_breaker.record_failure()
-            self.invocations.append(Invocation("notification", "failed", "synthetic sender failure"))
+            self.invocations.append(
+                Invocation("notification", "failed", "synthetic sender failure")
+            )
             return False
         self.shared_breaker.record_success()
         self.invocations.append(Invocation("notification", "succeeded", "synthetic sender success"))

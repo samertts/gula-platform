@@ -69,9 +69,7 @@ class AuditAnchorStore:
                 try:
                     value = json.loads(line)
                 except json.JSONDecodeError as exc:
-                    raise AuditStoreError(
-                        f"malformed audit record at line {line_number}"
-                    ) from exc
+                    raise AuditStoreError(f"malformed audit record at line {line_number}") from exc
                 if not isinstance(value, dict):
                     raise AuditStoreError(f"audit record at line {line_number} is not an object")
                 entries.append(value)

@@ -3,6 +3,7 @@
 Requires reachable PostgreSQL baseline 127.0.0.1:55434/gula_parity (read-only). If unavailable, test is SKIPPED
 with explicit BLOCKED evidence (not a passed unit test).
 """
+
 from __future__ import annotations
 
 import json

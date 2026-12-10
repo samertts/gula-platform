@@ -54,9 +54,7 @@ class BackupArtifact:
     payload: bytes
 
 
-def create_backup(
-    store: DurableStore, *, artifact_id: str, created_at: str
-) -> BackupArtifact:
+def create_backup(store: DurableStore, *, artifact_id: str, created_at: str) -> BackupArtifact:
     """Checkpoint the store and create a backup of the resulting snapshot."""
     safe_id = require_synthetic_id(artifact_id, field="artifact_id")
     if not isinstance(created_at, str) or not created_at:

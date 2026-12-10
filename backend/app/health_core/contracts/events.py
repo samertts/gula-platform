@@ -259,9 +259,7 @@ def validate_domain_event(event: DomainEvent) -> None:
         )
     missing = definition.required_payload_keys.difference(event.payload)
     if missing:
-        raise EventContractViolation(
-            f"{event_type.value} missing payload keys: {sorted(missing)}"
-        )
+        raise EventContractViolation(f"{event_type.value} missing payload keys: {sorted(missing)}")
     for label, value in (
         ("event_id", event.event_id),
         ("aggregate_id", event.aggregate_id),

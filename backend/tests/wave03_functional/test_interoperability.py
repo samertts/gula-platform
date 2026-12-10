@@ -147,9 +147,8 @@ class SyntheticInteropAdapter(AdapterBase):
                 payload=payload,
             )
 
-        if (
-            context.principal.role != InteropRole.READER
-            or not context.principal.has_permission(operation)
+        if context.principal.role != InteropRole.READER or not context.principal.has_permission(
+            operation
         ):
             return self._failure(
                 direction="outbound",
@@ -340,7 +339,9 @@ async def test_interoperability_synthetic_slice(canonical_authorization, wave03_
     # Adapter authorization negative: a principal without the operation
     # permission is denied with an audit event before the exchange is touched.
     unauthorized = replace(principal, permissions=frozenset(), request_id="SYN-REQ-W03-INT-0002")
-    unauthorized_context = replace(context, principal=unauthorized, request_id=unauthorized.request_id)
+    unauthorized_context = replace(
+        context, principal=unauthorized, request_id=unauthorized.request_id
+    )
     denied = await adapter.call_outbound(INTEROP_FHIR_READ, payload, unauthorized_context)
     assert denied.ok is False
     assert denied.error_class == "authorization_denied"

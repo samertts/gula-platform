@@ -56,7 +56,9 @@ def test_behavior_12_batch_expiry_tracking_through_canonical_service(monkeypatch
         )
     )
     assert receipt.state_after is LifecycleState.BATCH_TRACKED
-    batches = [item for item in harness.session.of_type(DrugBatch) if item.batch_number == "SYN-LOT-NEW"]
+    batches = [
+        item for item in harness.session.of_type(DrugBatch) if item.batch_number == "SYN-LOT-NEW"
+    ]
     assert len(batches) == 1
     assert str(batches[0].expiry_date) == "2099-12-31"
     assert harness.record().batch_ids == ("SYN-W04-BATCH-NEW",)
@@ -235,7 +237,10 @@ def test_recall_failure_rolls_back_recall_stock_and_event(monkeypatch) -> None:
                     patient_ref=PATIENT,
                     batch_id=BATCH_ID,
                     drug_catalog_id=DRUG_ID,
-                    payload={"recall_ref": "SYN-W04-RECALL-FAIL", "affected_patients": [PATIENT, SECOND_PATIENT]},
+                    payload={
+                        "recall_ref": "SYN-W04-RECALL-FAIL",
+                        "affected_patients": [PATIENT, SECOND_PATIENT],
+                    },
                     failure_point="after_write",
                 )
             )
@@ -278,7 +283,10 @@ def test_unauthorized_and_foreign_tenant_cannot_trace_recall(monkeypatch) -> Non
                     patient_ref=SECOND_PATIENT,
                     batch_id=BATCH_ID,
                     drug_catalog_id=DRUG_ID,
-                    payload={"recall_ref": "SYN-W04-RECALL-FOREIGN", "affected_patients": [SECOND_PATIENT]},
+                    payload={
+                        "recall_ref": "SYN-W04-RECALL-FOREIGN",
+                        "affected_patients": [SECOND_PATIENT],
+                    },
                 )
             )
         )
@@ -298,7 +306,10 @@ def test_recall_requires_synthetic_batch_and_catalog(monkeypatch) -> None:
                     idempotency_key="SYN-W04-IDEM-RECALL-INVALID",
                     expected_version=7,
                     patient_ref=PATIENT,
-                    payload={"recall_ref": "SYN-W04-RECALL-INVALID", "affected_patients": [PATIENT]},
+                    payload={
+                        "recall_ref": "SYN-W04-RECALL-INVALID",
+                        "affected_patients": [PATIENT],
+                    },
                 )
             )
         )

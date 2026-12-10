@@ -96,18 +96,14 @@ def verify_chain(
     try:
         entries = store.read_all()
     except Exception:
-        return VerificationReport(
-            ok=False, total=0, first_bad_seq=None, reason="store_unreadable"
-        )
+        return VerificationReport(ok=False, total=0, first_bad_seq=None, reason="store_unreadable")
 
     total = len(entries)
     if total == 0:
         return VerificationReport(ok=True, total=0, first_bad_seq=None, reason=None)
 
     def bad(seq: int | None, reason: str) -> VerificationReport:
-        return VerificationReport(
-            ok=False, total=total, first_bad_seq=seq, reason=reason
-        )
+        return VerificationReport(ok=False, total=total, first_bad_seq=seq, reason=reason)
 
     expected_seq = 1
     expected_prev = GENESIS_HASH

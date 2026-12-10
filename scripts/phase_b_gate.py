@@ -17,6 +17,7 @@ Checks (in mandatory order):
 Exit 0 = all checks PASS; exit 1 = at least one FAIL. A missing expected test
 file or source package is a FAIL, never a silent skip.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -147,7 +148,9 @@ def check_preservation() -> Check:
     rc, out = _run(["git", "rev-parse", "HEAD"], PLATFORM_REPO)
     _record(commands, ["git", "rev-parse", "HEAD"], rc, out)
     if rc != 0 or out.strip() != EXPECTED_PLATFORM_HEAD:
-        failures.append(f"platform HEAD drifted (expected {EXPECTED_PLATFORM_HEAD[:8]}, got {out[:8]})")
+        failures.append(
+            f"platform HEAD drifted (expected {EXPECTED_PLATFORM_HEAD[:8]}, got {out[:8]})"
+        )
 
     # Integration branch: verify the authorized branch and a well-formed HEAD.
     # Its hash is intentionally NOT pinned because local reviewed commits must
@@ -215,7 +218,10 @@ def check_focused() -> Check:
             env_extra={"ENV": "test", "PYTHONPATH": ".:.."},
         )
         _record(commands, cmd, rc, out)
-        summary = next((line for line in reversed(out.splitlines()) if " passed" in line or " error" in line), "")
+        summary = next(
+            (line for line in reversed(out.splitlines()) if " passed" in line or " error" in line),
+            "",
+        )
         if rc != 0:
             failures.append(f"{relpath}: {summary or 'failed'}")
     return Check(
@@ -259,9 +265,7 @@ def check_mypy() -> Check:
     lines = out.splitlines()
     errors = [line for line in lines if ": error:" in line]
     new_errors = [
-        line
-        for line in errors
-        if not any(line.startswith(known) for known in BASELINE_MYPY_ERRORS)
+        line for line in errors if not any(line.startswith(known) for known in BASELINE_MYPY_ERRORS)
     ]
     detail = (
         f"{len(new_errors)} new MyPy error(s); {len(errors) - len(new_errors)} documented baseline tolerated"
@@ -282,7 +286,10 @@ def check_regression() -> Check:
     )
     commands: list[dict[str, Any]] = []
     _record(commands, cmd, rc, out)
-    summary = next((line for line in reversed(out.splitlines()) if " passed" in line or " failed" in line), "no summary")
+    summary = next(
+        (line for line in reversed(out.splitlines()) if " passed" in line or " failed" in line),
+        "no summary",
+    )
     return Check("regression", rc == 0 and "773 passed" in out, summary, commands)
 
 

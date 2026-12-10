@@ -97,7 +97,11 @@ class KernelBusProbe:
         self.inbox = InboxPattern()
         self.recovery = self.bus.recovery
         self._effects: list[str] = []
-        self._names = tuple(event_names) or (CITIZEN_CREATED, HEALTH_NUMBER_ASSIGNED, CITIZEN_UPDATED)
+        self._names = tuple(event_names) or (
+            CITIZEN_CREATED,
+            HEALTH_NUMBER_ASSIGNED,
+            CITIZEN_UPDATED,
+        )
         for name in self._names:
             self.bus.subscribe(name, self.received.append)
 
@@ -150,9 +154,7 @@ class KernelBusProbe:
 
     def assert_delivered(self, *, name: str, tenant_id: str, count: int = 1) -> Event:
         matches = [
-            event
-            for event in self.received
-            if event.name == name and event.tenant_id == tenant_id
+            event for event in self.received if event.name == name and event.tenant_id == tenant_id
         ]
         assert len(matches) == count, f"expected {count} deliveries of {name}, got {len(matches)}"
         assert self.bus.store.get(matches[0].id) == matches[0]
@@ -164,8 +166,12 @@ class KernelBusProbe:
 
     def assert_tenant_scoped(self, tenant_id: str) -> None:
         assert self.received
-        assert {event.tenant_id for event in self.received} == {tenant_id}, f"tenant scope differs from {tenant_id}"
-        assert {event.data["tenant_id"] for event in self.received} == {tenant_id}, f"payload tenant scope differs from {tenant_id}"
+        assert {event.tenant_id for event in self.received} == {tenant_id}, (
+            f"tenant scope differs from {tenant_id}"
+        )
+        assert {event.data["tenant_id"] for event in self.received} == {tenant_id}, (
+            f"payload tenant scope differs from {tenant_id}"
+        )
 
     def assert_duplicate_suppressed(self, event: Event, handler: Callable[[Event], None]) -> None:
         first = self.deliver_once(event, handler)
@@ -179,7 +185,9 @@ class KernelBusProbe:
         """Register an in-memory recovery handler that applies each event once."""
 
         def handler(event: Event, _job: Any) -> None:
-            self.deliver_once(event, lambda delivered: self._effects.append(f"replay:{delivered.id}"))
+            self.deliver_once(
+                event, lambda delivered: self._effects.append(f"replay:{delivered.id}")
+            )
 
         self.recovery.register_handler(CITIZEN_CREATED, handler)
         self.recovery.register_handler(HEALTH_NUMBER_ASSIGNED, handler)

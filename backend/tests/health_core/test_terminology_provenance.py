@@ -49,14 +49,22 @@ def _assigned_value(relative_path: str, name: str) -> ast.AST:
             isinstance(target, ast.Name) and target.id == name for target in node.targets
         ):
             return node.value
-        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id == name:
+        if (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == name
+        ):
             assert node.value is not None, f"{name} has no assigned value"
             return node.value
     raise AssertionError(f"{name} not assigned in {relative_path}")
 
 
 def _string_constants(node: ast.AST) -> set[str]:
-    return {item.value for item in ast.walk(node) if isinstance(item, ast.Constant) and isinstance(item.value, str)}
+    return {
+        item.value
+        for item in ast.walk(node)
+        if isinstance(item, ast.Constant) and isinstance(item.value, str)
+    }
 
 
 def _source_line(source_ref: str) -> str:
@@ -105,9 +113,7 @@ def test_loinc_curated_set_includes_every_controlled_fhir_mapping() -> None:
             first = item.args[0]
             if isinstance(first, ast.Constant) and isinstance(first.value, str):
                 offline.add(first.value)
-    curated = {
-        entry.code for entry in LOINC_CODES if "fhir/terminology.py" in entry.source_ref
-    }
+    curated = {entry.code for entry in LOINC_CODES if "fhir/terminology.py" in entry.source_ref}
     assert offline == curated
     assert len(offline) == 11
 
@@ -120,9 +126,7 @@ def test_loinc_curated_set_includes_every_health_core_code_unit_key() -> None:
         for key in value.keys
         if isinstance(key, ast.Constant) and isinstance(key.value, str)
     }
-    curated = {
-        entry.code for entry in LOINC_CODES if "clinical/validation.py" in entry.source_ref
-    }
+    curated = {entry.code for entry in LOINC_CODES if "clinical/validation.py" in entry.source_ref}
     assert offline == curated
     assert len(offline) == 5
 
@@ -213,9 +217,9 @@ def test_check_digit_uses_official_algorithm_with_declared_boundaries() -> None:
     assert "check-digit" in (LoincValidator.__doc__ or "").lower()
 
     # Static implementation module: no network/runtime dependency.
-    checkdigit_source = (
-        REPO_ROOT / "backend/app/health_core/terminology/checkdigit.py"
-    ).read_text(encoding="utf-8")
+    checkdigit_source = (REPO_ROOT / "backend/app/health_core/terminology/checkdigit.py").read_text(
+        encoding="utf-8"
+    )
     assert "def compute_loinc_check_digit" in checkdigit_source
     assert "def validate_loinc_check_digit" in checkdigit_source
     assert compute_loinc_check_digit("12345") == 5
@@ -235,7 +239,11 @@ def test_no_official_release_dataset_is_bundled_in_the_package() -> None:
     package_dir = REPO_ROOT / "backend/app/health_core/terminology"
     files = sorted(package_dir.rglob("*"))
     python_files = [path for path in files if path.is_file() and path.suffix == ".py"]
-    data_files = [path for path in files if path.is_file() and path.suffix in {".json", ".csv", ".xml", ".zip"}]
+    data_files = [
+        path
+        for path in files
+        if path.is_file() and path.suffix in {".json", ".csv", ".xml", ".zip"}
+    ]
     assert len(python_files) >= 8
     assert data_files == []
     forbidden_roots = {"httpx", "requests", "socket", "urllib", "sqlalchemy", "alembic"}
@@ -270,5 +278,10 @@ def test_provenance_metadata_is_complete_and_consistent(release) -> None:
 
 def test_release_registry_contains_exactly_three_partially_verified_records() -> None:
     assert set(TERMINOLOGY_RELEASES) == {system.value for system in TerminologySystem}
-    assert all(release.coverage is CoverageLevel.PARTIALLY_VERIFIED for release in TERMINOLOGY_RELEASES.values())
-    assert all(release.verified_on == VERIFICATION_DATE for release in TERMINOLOGY_RELEASES.values())
+    assert all(
+        release.coverage is CoverageLevel.PARTIALLY_VERIFIED
+        for release in TERMINOLOGY_RELEASES.values()
+    )
+    assert all(
+        release.verified_on == VERIFICATION_DATE for release in TERMINOLOGY_RELEASES.values()
+    )

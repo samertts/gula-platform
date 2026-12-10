@@ -69,7 +69,9 @@ def redact(
     innocuously named keys are not inspected; callers must keep payloads small
     and structured. ``append`` always applies this helper before hashing/signing.
     """
-    tokens = tuple(_normalise_key(token) for token in (*_SENSITIVE_KEY_PARTS, *extra_sensitive_keys))
+    tokens = tuple(
+        _normalise_key(token) for token in (*_SENSITIVE_KEY_PARTS, *extra_sensitive_keys)
+    )
 
     def clean(value: Any) -> Any:
         if isinstance(value, Mapping):
@@ -119,8 +121,7 @@ def append(
         "seq": prior.total + 1,
         "prev_hash": prior.tail_hash if prior.tail_hash is not None else GENESIS_HASH,
         "payload_hash": payload_hash(redact(payload)),
-        "timestamp": timestamp
-        or datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+        "timestamp": timestamp or datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "tenant_id": tenant_id,
         "actor": actor,
         "action": action,

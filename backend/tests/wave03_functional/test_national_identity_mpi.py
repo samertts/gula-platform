@@ -179,7 +179,9 @@ async def test_national_identity_mpi_synthetic_slice(
             tenant_id=wave03_tenant,
         )
     assert len(received) == events_before_denial
-    assert [obj for obj in in_memory_session.objects if isinstance(obj, NationalCitizen)].__len__() == 1
+    assert [
+        obj for obj in in_memory_session.objects if isinstance(obj, NationalCitizen)
+    ].__len__() == 1
 
     # Audit and persistence assertions.
     assert_canonical_auth_audited(guard.audit, allow=True, deny=True)

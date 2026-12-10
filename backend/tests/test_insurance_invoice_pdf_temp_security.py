@@ -1,4 +1,5 @@
 """Regression tests for secure invoice PDF temporary-file handling."""
+
 from __future__ import annotations
 
 import json

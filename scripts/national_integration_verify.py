@@ -22,6 +22,7 @@ pinned in this script — a registry cannot widen its own status set to pass.
 
 Exit codes: 0 = PASS (warnings allowed), 1 = one or more integrity failures.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -180,9 +181,7 @@ def validate(registry: dict[str, Any], repo_root: Path = REPO_ROOT) -> tuple[lis
     if not isinstance(protected, list) or not protected:
         errors.append("protected_evidence must be a non-empty list")
     else:
-        seen_paths = {
-            str(record.get("path")) for record in protected if isinstance(record, dict)
-        }
+        seen_paths = {str(record.get("path")) for record in protected if isinstance(record, dict)}
         for expected in EXPECTED_PROTECTED_PATHS:
             if expected not in seen_paths:
                 errors.append(f"protected_evidence is missing required record: {expected}")

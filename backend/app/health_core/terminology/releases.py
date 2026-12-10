@@ -232,7 +232,11 @@ def previous_release(system: TerminologySystem | str, version: str) -> ReleaseLi
     if index is None:
         raise UnknownReleaseVersionError(
             f"no release lineage record for {key!r} version {version!r}",
-            details={"system": key, "version": version, "available": tuple(record.version for record in system_records)},
+            details={
+                "system": key,
+                "version": version,
+                "available": tuple(record.version for record in system_records),
+            },
         )
     if index == 0:
         raise NoPreviousReleaseError(

@@ -68,12 +68,15 @@ class NotificationSender:
             self._http_client = httpx.Client(timeout=30.0)
         return self._http_client
 
-    def send_push(self, token: str, title: str, body: str, data: dict[str, Any] | None = None) -> bool:
+    def send_push(
+        self, token: str, title: str, body: str, data: dict[str, Any] | None = None
+    ) -> bool:
         if not self._fcm_key:
             logger.warning("FCM key not configured, skipping push notification")
             return False
         try:
             from firebase_admin import messaging
+
             msg = messaging.Message(
                 notification=messaging.Notification(title=title, body=body),
                 data={k: str(v) for k, v in (data or {}).items()},
@@ -86,7 +89,11 @@ class NotificationSender:
             return False
 
     def send_email(
-        self, to: str, subject: str, body: str, content_type: str = "plain",
+        self,
+        to: str,
+        subject: str,
+        body: str,
+        content_type: str = "plain",
     ) -> bool:
         if content_type not in {"plain", "html"}:
             raise ValueError("content_type must be 'plain' or 'html'")

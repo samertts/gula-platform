@@ -47,8 +47,7 @@ def _append_entries(store: Any, provider: RotatingKeyProvider, count: int) -> No
 def _write_records(store: Any, records: list[dict[str, Any]]) -> None:
     store.path.write_text(
         "".join(
-            json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n"
-            for record in records
+            json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n" for record in records
         ),
         encoding="utf-8",
     )

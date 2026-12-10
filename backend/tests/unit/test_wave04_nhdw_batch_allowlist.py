@@ -30,11 +30,15 @@ def _change(**overrides):
 
 def test_valid_upsert_uses_trusted_server_fields():
     validated = validate_batch_change(
-        _change(), lab_id=LAB_ID, user_id=USER_ID, now=NOW,
+        _change(),
+        lab_id=LAB_ID,
+        user_id=USER_ID,
+        now=NOW,
     )
     assert validated.action == "upsert"
     assert validated.client_fields == {
-        "patient_id": "SYN-PATIENT", "admission_type": "emergency",
+        "patient_id": "SYN-PATIENT",
+        "admission_type": "emergency",
     }
     assert validated.server_fields["lab_id"] == LAB_ID
     assert validated.server_fields["created_by"] == USER_ID
@@ -51,7 +55,10 @@ def test_every_supported_entity_has_an_explicit_allowlist(entity_type):
     allowed_field = sorted(ENTITY_ALLOWLISTS[entity_type])[0]
     payload = _change(entity_type=entity_type, data={allowed_field: "SYNTHETIC"})
     validated = validate_batch_change(
-        payload, lab_id=LAB_ID, user_id=USER_ID, now=NOW,
+        payload,
+        lab_id=LAB_ID,
+        user_id=USER_ID,
+        now=NOW,
     )
     assert validated.entity_type == entity_type
     assert validated.client_fields == {allowed_field: "SYNTHETIC"}
@@ -88,18 +95,25 @@ def test_unknown_entity_type_and_action_are_rejected():
     with pytest.raises(ValueError, match="unsupported entity_type"):
         validate_batch_change(
             _change(entity_type="nhdw_not_a_table"),
-            lab_id=LAB_ID, user_id=USER_ID, now=NOW,
+            lab_id=LAB_ID,
+            user_id=USER_ID,
+            now=NOW,
         )
     with pytest.raises(ValidationError):
         validate_batch_change(
-            _change(action="drop"), lab_id=LAB_ID, user_id=USER_ID, now=NOW,
+            _change(action="drop"),
+            lab_id=LAB_ID,
+            user_id=USER_ID,
+            now=NOW,
         )
 
 
 def test_delete_change_has_no_client_fields():
     validated = validate_batch_change(
         _change(action="delete", data=None),
-        lab_id=LAB_ID, user_id=USER_ID, now=NOW,
+        lab_id=LAB_ID,
+        user_id=USER_ID,
+        now=NOW,
     )
     assert validated.client_fields == {}
     assert validated.server_fields["lab_id"] == LAB_ID
@@ -108,16 +122,25 @@ def test_delete_change_has_no_client_fields():
 def test_upsert_requires_data_mapping():
     with pytest.raises(ValueError, match="data mapping"):
         validate_batch_change(
-            _change(data=None), lab_id=LAB_ID, user_id=USER_ID, now=NOW,
+            _change(data=None),
+            lab_id=LAB_ID,
+            user_id=USER_ID,
+            now=NOW,
         )
 
 
 def test_tenant_lab_context_cannot_be_overridden_by_client():
     first = validate_batch_change(
-        _change(), lab_id=1, user_id=7, now=NOW,
+        _change(),
+        lab_id=1,
+        user_id=7,
+        now=NOW,
     )
     second = validate_batch_change(
-        _change(), lab_id=2, user_id=9, now=NOW,
+        _change(),
+        lab_id=2,
+        user_id=9,
+        now=NOW,
     )
     assert first.server_fields["lab_id"] == 1
     assert second.server_fields["lab_id"] == 2

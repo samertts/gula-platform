@@ -84,10 +84,7 @@ async def test_public_health_synthetic_slice(
     # Canonical PublicHealthService.detect_outbreak_cluster with five synthetic
     # cases. The resulting record is an investigating alert, not a declaration.
     await guard.authorize(permission=PH_SURVEILLANCE_ANALYZE, resource_id="SYN-CLUSTER-W03-000001")
-    synthetic_cases = [
-        {"date": "2026-11-29", "confirmed": index < 3}
-        for index in range(5)
-    ]
+    synthetic_cases = [{"date": "2026-11-29", "confirmed": index < 3} for index in range(5)]
     detection = service.detect_outbreak_cluster(disease, region, synthetic_cases)
     assert detection["alert_raised"] is True
     assert detection["confirmed_cases"] == 3
@@ -130,7 +127,9 @@ async def test_public_health_synthetic_slice(
     )
     assert updated.status == "investigating"
 
-    alert_models = [item for item in in_memory_session.objects if isinstance(item, OutbreakAlertModel)]
+    alert_models = [
+        item for item in in_memory_session.objects if isinstance(item, OutbreakAlertModel)
+    ]
     assert len(alert_models) == 2
     assert all(item.declared_by in (None, "") for item in alert_models)
     assert all(item.declared_over_at is None for item in alert_models)
@@ -205,8 +204,12 @@ async def test_public_health_synthetic_slice(
         service.get_case("SYN-CASE-W03-MISSING")
     assert service.get_case(case.id) == case
     assert service.get_case_stats(region=region, days=30)["total_cases"] == 1
-    assert [item.id for item in service.list_cases(disease_code=disease_code, region=region)] == [case.id]
-    assert [item.id for item in service.list_reports(report_type="weekly", region=region)] == [report.id]
+    assert [item.id for item in service.list_cases(disease_code=disease_code, region=region)] == [
+        case.id
+    ]
+    assert [item.id for item in service.list_reports(report_type="weekly", region=region)] == [
+        report.id
+    ]
     assert service.list_cases(region=foreign_region) == []
     assert service.list_reports(region=foreign_region) == []
     assert service.list_alerts(region=foreign_region) == []

@@ -240,9 +240,7 @@ async def test_all_documented_authority_roles_are_allowed(db: Session, role_key:
     await _authorize(db)
 
     entry = db.scalar(
-        select(IdentityAuditEntry).where(
-            IdentityAuditEntry.action == "AUTHZ_ALLOW_SENSITIVE"
-        )
+        select(IdentityAuditEntry).where(IdentityAuditEntry.action == "AUTHZ_ALLOW_SENSITIVE")
     )
     assert entry is not None
     assert entry.actor_id == ACCOUNT_ID
@@ -262,9 +260,7 @@ async def test_no_assignment_is_denied_and_audited(db: Session) -> None:
         await _authorize(db)
 
     assert exc.value.status_code == 403
-    entry = db.scalar(
-        select(IdentityAuditEntry).where(IdentityAuditEntry.action == "AUTHZ_DENY")
-    )
+    entry = db.scalar(select(IdentityAuditEntry).where(IdentityAuditEntry.action == "AUTHZ_DENY"))
     assert entry is not None
     assert entry.actor_id == ACCOUNT_ID
     assert entry.outcome == "denied"
@@ -560,9 +556,7 @@ async def test_allow_audit_survives_request_rollback(durable_engine: Engine) -> 
 
     with Session() as check:
         entry = check.scalar(
-            select(IdentityAuditEntry).where(
-                IdentityAuditEntry.action == "AUTHZ_ALLOW_SENSITIVE"
-            )
+            select(IdentityAuditEntry).where(IdentityAuditEntry.action == "AUTHZ_ALLOW_SENSITIVE")
         )
         assert entry is not None
         assert entry.actor_id == ACCOUNT_ID

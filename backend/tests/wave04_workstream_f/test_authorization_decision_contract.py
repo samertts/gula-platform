@@ -47,7 +47,9 @@ class FakeRepo:
         return list(self.rows)
 
 
-def _assignment(*, org: str = ORG_ID, facility: int = 901, status: str = "active") -> SimpleNamespace:
+def _assignment(
+    *, org: str = ORG_ID, facility: int = 901, status: str = "active"
+) -> SimpleNamespace:
     return SimpleNamespace(
         id="SYN-W04F-ASSIGN-0001",
         person_id="SYN-W04F-PERSON-0001",
@@ -79,10 +81,21 @@ async def test_authorization_service_allows_only_org_and_facility_scoped_assignm
     service.assignment_repo = FakeRepo([_assignment()])  # type: ignore[assignment]
     service.policy_repo = FakeRepo([_policy()])  # type: ignore[assignment]
 
-    assert await service.has_permission("SYN-W04F-PERSON-0001", "lab_result.read", ORG_ID, 901) is True
-    assert await service.has_permission("SYN-W04F-PERSON-0001", "lab_result.read", FOREIGN_ORG_ID, 901) is False
-    assert await service.has_permission("SYN-W04F-PERSON-0001", "lab_result.read", ORG_ID, 902) is False
-    assert await service.has_permission("SYN-W04F-PERSON-0001", "lab_result.read", ORG_ID, None) is False
+    assert (
+        await service.has_permission("SYN-W04F-PERSON-0001", "lab_result.read", ORG_ID, 901) is True
+    )
+    assert (
+        await service.has_permission("SYN-W04F-PERSON-0001", "lab_result.read", FOREIGN_ORG_ID, 901)
+        is False
+    )
+    assert (
+        await service.has_permission("SYN-W04F-PERSON-0001", "lab_result.read", ORG_ID, 902)
+        is False
+    )
+    assert (
+        await service.has_permission("SYN-W04F-PERSON-0001", "lab_result.read", ORG_ID, None)
+        is False
+    )
 
 
 @pytest.mark.asyncio
@@ -91,7 +104,10 @@ async def test_authorization_service_deny_policy_overrides_allow() -> None:
     service.assignment_repo = FakeRepo([_assignment()])  # type: ignore[assignment]
     service.policy_repo = FakeRepo([_policy(effect="allow"), _policy(effect="deny")])  # type: ignore[assignment]
 
-    assert await service.has_permission("SYN-W04F-PERSON-0001", "lab_result.read", ORG_ID, 901) is False
+    assert (
+        await service.has_permission("SYN-W04F-PERSON-0001", "lab_result.read", ORG_ID, 901)
+        is False
+    )
 
 
 @pytest.mark.asyncio
@@ -138,15 +154,21 @@ async def test_decision_service_denies_cross_tenant_and_scope_mismatch() -> None
         AuthorizationSessionStub(membership=membership(), permissions=["lab_result.read"])
     ).authorize(
         actor(),
-        authorization_request(facility_id=FACILITY_ID, resource_context={"exists": True, "organization_id": ORG_ID, "facility_id": 902}),
+        authorization_request(
+            facility_id=FACILITY_ID,
+            resource_context={"exists": True, "organization_id": ORG_ID, "facility_id": 902},
+        ),
     )
 
     assert cross.reason_code is AuthorizationReason.cross_tenant_denied
     # Full authorization refuses to resolve a membership whose facility scope
     # does not match; the canonical scope predicate gives the precise reason.
-    assert AuthorizationDecisionService._check_scope(
-        authorization_request(facility_id=902), membership()
-    ) is AuthorizationReason.scope_mismatch
+    assert (
+        AuthorizationDecisionService._check_scope(
+            authorization_request(facility_id=902), membership()
+        )
+        is AuthorizationReason.scope_mismatch
+    )
     assert scope.reason_code is AuthorizationReason.membership_unresolved
     assert cross.audit_reference and scope.audit_reference
 
@@ -154,7 +176,9 @@ async def test_decision_service_denies_cross_tenant_and_scope_mismatch() -> None
 @pytest.mark.asyncio
 async def test_decision_service_fails_closed_on_store_failure() -> None:
     decision = await AuthorizationDecisionService(
-        AuthorizationSessionStub(membership=membership(), permissions=["lab_result.read"], fail=True)
+        AuthorizationSessionStub(
+            membership=membership(), permissions=["lab_result.read"], fail=True
+        )
     ).authorize(actor(), authorization_request())
 
     assert decision.allowed is False

@@ -17,15 +17,22 @@ from app.public_health.application.wave04_workflow import (
 from tests.wave04_public_health.support import FakeAuthorizationChecker
 
 
-def test_full_positive_workflow_event_based_with_lab_notification_dedupe_suppression_and_closure(in_memory_session, wave04_audit_writer):
+def test_full_positive_workflow_event_based_with_lab_notification_dedupe_suppression_and_closure(
+    in_memory_session, wave04_audit_writer
+):
     checker = FakeAuthorizationChecker()
     outbox_calls = []
 
     def fake_outbox(db, event_type, aggregate_type=None, aggregate_id=None, payload=None):
-        outbox_calls.append({"event_type": event_type, "aggregate_type": aggregate_type, "payload": payload or {}})
+        outbox_calls.append(
+            {"event_type": event_type, "aggregate_type": aggregate_type, "payload": payload or {}}
+        )
 
     service = Wave04PublicHealthWorkflowService(
-        in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer, outbox_writer=fake_outbox
+        in_memory_session,
+        authorization_checker=checker,
+        audit_writer=wave04_audit_writer,
+        outbox_writer=fake_outbox,
     )
 
     actor = Wave04ActorContext(actor_id="101", role="ph_officer", tenant_id="tenant-a", lab_id=7)
@@ -53,13 +60,19 @@ def test_full_positive_workflow_event_based_with_lab_notification_dedupe_suppres
     )
     assert rec.status == "signal_received"
 
-    rec = service.validate_signal(actor=actor, workflow_id=rec.workflow_id, notes="synthetic validation")
+    rec = service.validate_signal(
+        actor=actor, workflow_id=rec.workflow_id, notes="synthetic validation"
+    )
     assert rec.status == "validated"
 
-    rec = service.classify_signal(actor=actor, workflow_id=rec.workflow_id, classification={"level": "watch"})
+    rec = service.classify_signal(
+        actor=actor, workflow_id=rec.workflow_id, classification={"level": "watch"}
+    )
     assert rec.status == "classified"
 
-    rec = service.start_investigation(actor=actor, workflow_id=rec.workflow_id, notes="synthetic investigation")
+    rec = service.start_investigation(
+        actor=actor, workflow_id=rec.workflow_id, notes="synthetic investigation"
+    )
     assert rec.status == "investigating"
 
     rec = service.escalate(actor=actor, workflow_id=rec.workflow_id, reason="synthetic escalation")
@@ -90,7 +103,11 @@ def test_full_positive_workflow_event_based_with_lab_notification_dedupe_suppres
     )
     assert rec.status == "notified"
     assert rec.payload.get("last_notification_dedupe_key") == "dedupe-key-001"
-    dispatch_events = [c for c in outbox_calls if c["event_type"] == "public_health.wave04.notification.dispatch_requested"]
+    dispatch_events = [
+        c
+        for c in outbox_calls
+        if c["event_type"] == "public_health.wave04.notification.dispatch_requested"
+    ]
     assert len(dispatch_events) == 1
     assert dispatch_events[0]["payload"].get("attempt") == 1
     assert dispatch_events[0]["payload"].get("dedupe_key") == "dedupe-key-001"
@@ -106,12 +123,20 @@ def test_full_positive_workflow_event_based_with_lab_notification_dedupe_suppres
             "dedupe_key": "dedupe-key-001",
         },
     )
-    dispatch_events2 = [c for c in outbox_calls if c["event_type"] == "public_health.wave04.notification.dispatch_requested"]
+    dispatch_events2 = [
+        c
+        for c in outbox_calls
+        if c["event_type"] == "public_health.wave04.notification.dispatch_requested"
+    ]
     assert len(dispatch_events2) == 1
     assert rec.payload["notification_log"]["dedupe-key-001"]["attempts"] == 2
-    assert rec.payload["notification_log"]["dedupe-key-001"]["suppressed_duplicate_dispatch"] is True
+    assert (
+        rec.payload["notification_log"]["dedupe-key-001"]["suppressed_duplicate_dispatch"] is True
+    )
 
-    rec = service.close_workflow(actor=actor, workflow_id=rec.workflow_id, reason="synthetic closure")
+    rec = service.close_workflow(
+        actor=actor, workflow_id=rec.workflow_id, reason="synthetic closure"
+    )
     assert rec.status == "closed"
     assert rec.closure_reason == "synthetic closure"
     assert rec.closure_actor == actor.actor_id
@@ -132,9 +157,13 @@ def test_full_positive_workflow_event_based_with_lab_notification_dedupe_suppres
     assert actions == expected
 
 
-def test_indicator_based_signal_threshold_gate_positive_and_negative(in_memory_session, wave04_audit_writer):
+def test_indicator_based_signal_threshold_gate_positive_and_negative(
+    in_memory_session, wave04_audit_writer
+):
     checker = FakeAuthorizationChecker()
-    service = Wave04PublicHealthWorkflowService(in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer)
+    service = Wave04PublicHealthWorkflowService(
+        in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer
+    )
     actor = Wave04ActorContext(actor_id="102", role="ph_analyst", tenant_id="tenant-a", lab_id=7)
 
     policy = Wave04Policy(
@@ -162,10 +191,14 @@ def test_indicator_based_signal_threshold_gate_positive_and_negative(in_memory_s
     rec = service.classify_signal(actor=actor, workflow_id=rec.workflow_id)
 
     # Below threshold
-    res_ok = service.run_indicator_analysis(actor=actor, workflow_id=rec.workflow_id, observed_value=5)
+    res_ok = service.run_indicator_analysis(
+        actor=actor, workflow_id=rec.workflow_id, observed_value=5
+    )
     assert res_ok["decision"] == "WITHIN_BASELINE"
     # Exceed threshold
-    res_bad = service.run_indicator_analysis(actor=actor, workflow_id=rec.workflow_id, observed_value=11)
+    res_bad = service.run_indicator_analysis(
+        actor=actor, workflow_id=rec.workflow_id, observed_value=11
+    )
     assert res_bad["decision"] == "THRESHOLD_EXCEEDED"
 
     assert [r.action for r in wave04_audit_writer.records] == [
@@ -179,7 +212,9 @@ def test_indicator_based_signal_threshold_gate_positive_and_negative(in_memory_s
 
 def test_indicator_based_signal_missing_or_invalid_policy(in_memory_session, wave04_audit_writer):
     checker = FakeAuthorizationChecker()
-    service = Wave04PublicHealthWorkflowService(in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer)
+    service = Wave04PublicHealthWorkflowService(
+        in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer
+    )
     actor = Wave04ActorContext(actor_id="102b", role="ph_analyst", tenant_id="tenant-a", lab_id=7)
 
     # Missing baseline/thresholds fields => INVALID_BASELINE
@@ -196,7 +231,12 @@ def test_indicator_based_signal_missing_or_invalid_policy(in_memory_session, wav
     )
     rec = service.ingest_signal(
         actor=actor,
-        data={"disease": "d", "region": "r", "source_type": "indicator", "fingerprint_seed": "bad-seed-1"},
+        data={
+            "disease": "d",
+            "region": "r",
+            "source_type": "indicator",
+            "fingerprint_seed": "bad-seed-1",
+        },
         policy=bad_policy,
     )
     rec = service.validate_signal(actor=actor, workflow_id=rec.workflow_id)
@@ -212,7 +252,9 @@ def test_indicator_based_signal_missing_or_invalid_policy(in_memory_session, wav
 
 def test_indicator_analysis_missing_policy_at_analysis_time(in_memory_session, wave04_audit_writer):
     checker = FakeAuthorizationChecker()
-    service = Wave04PublicHealthWorkflowService(in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer)
+    service = Wave04PublicHealthWorkflowService(
+        in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer
+    )
     actor = Wave04ActorContext(actor_id="102c", role="ph_analyst", tenant_id="tenant-a", lab_id=7)
     # Ingest with valid policy, then strip policy from provenance to simulate missing policy at analysis time.
     policy = Wave04Policy(
@@ -228,7 +270,12 @@ def test_indicator_analysis_missing_policy_at_analysis_time(in_memory_session, w
     )
     rec = service.ingest_signal(
         actor=actor,
-        data={"disease": "d2", "region": "r2", "source_type": "indicator", "fingerprint_seed": "ok-seed-1"},
+        data={
+            "disease": "d2",
+            "region": "r2",
+            "source_type": "indicator",
+            "fingerprint_seed": "ok-seed-1",
+        },
         policy=policy,
     )
     rec = service.validate_signal(actor=actor, workflow_id=rec.workflow_id)
@@ -245,7 +292,9 @@ def test_indicator_analysis_missing_policy_at_analysis_time(in_memory_session, w
 
 def test_lab_result_linkage_and_provenance(in_memory_session, wave04_audit_writer):
     checker = FakeAuthorizationChecker()
-    service = Wave04PublicHealthWorkflowService(in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer)
+    service = Wave04PublicHealthWorkflowService(
+        in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer
+    )
     actor = Wave04ActorContext(actor_id="103", role="ph_officer", tenant_id="tenant-a", lab_id=7)
     policy = Wave04Policy(
         policy_id="POL-LAB-001",
@@ -258,7 +307,12 @@ def test_lab_result_linkage_and_provenance(in_memory_session, wave04_audit_write
     )
     rec = service.ingest_signal(
         actor=actor,
-        data={"disease": "d", "region": "r", "source_type": "event", "fingerprint_seed": "lab-seed-001"},
+        data={
+            "disease": "d",
+            "region": "r",
+            "source_type": "event",
+            "fingerprint_seed": "lab-seed-001",
+        },
         policy=policy,
     )
 
@@ -273,7 +327,9 @@ def test_lab_result_linkage_and_provenance(in_memory_session, wave04_audit_write
         "result_status": "validated",
         "region": "r",
     }
-    rec = service.attach_lab_result_reference(actor=actor, workflow_id=rec.workflow_id, lab_result_ref=lab_ref)
+    rec = service.attach_lab_result_reference(
+        actor=actor, workflow_id=rec.workflow_id, lab_result_ref=lab_ref
+    )
     assert len(rec.lab_refs) == 1
     assert rec.lab_refs[0]["contract_version"] == LAB_RESULT_REFERENCE_VERSION
     assert rec.lab_refs[0]["source_event_id"] == "EVT-LAB-001"
@@ -285,7 +341,9 @@ def test_lab_result_linkage_and_provenance(in_memory_session, wave04_audit_write
 
 def test_duplicate_signal_detection(in_memory_session, wave04_audit_writer):
     checker = FakeAuthorizationChecker()
-    service = Wave04PublicHealthWorkflowService(in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer)
+    service = Wave04PublicHealthWorkflowService(
+        in_memory_session, authorization_checker=checker, audit_writer=wave04_audit_writer
+    )
     actor = Wave04ActorContext(actor_id="104", role="ph_officer", tenant_id="tenant-a", lab_id=7)
     policy = Wave04Policy(
         policy_id="POL-DUP-001",
@@ -296,7 +354,12 @@ def test_duplicate_signal_detection(in_memory_session, wave04_audit_writer):
         received_at="2026-11-29T06:00:01+00:00",
         kind="event",
     )
-    data = {"disease": "d", "region": "r", "source_type": "event", "fingerprint_seed": "dup-seed-001"}
+    data = {
+        "disease": "d",
+        "region": "r",
+        "source_type": "event",
+        "fingerprint_seed": "dup-seed-001",
+    }
     service.ingest_signal(actor=actor, data=data, policy=policy)
     try:
         service.ingest_signal(actor=actor, data=data, policy=policy)

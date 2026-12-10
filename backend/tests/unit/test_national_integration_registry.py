@@ -3,6 +3,7 @@
 These tests exercise the governance gate that keeps the machine-readable
 registry honest. No test is skipped and no assertion is weakened.
 """
+
 from __future__ import annotations
 
 import copy
@@ -27,9 +28,7 @@ from scripts.national_integration_verify import (
     validate,
 )
 
-REAL_REGISTRY = (
-    REPO_ROOT / "GOVERNANCE" / "NATIONAL_INTEGRATION" / "status_registry.json"
-)
+REAL_REGISTRY = REPO_ROOT / "GOVERNANCE" / "NATIONAL_INTEGRATION" / "status_registry.json"
 
 
 def _fixture_root(tmp_path: Path) -> tuple[dict, Path]:
@@ -96,9 +95,7 @@ def _fixture_root(tmp_path: Path) -> tuple[dict, Path]:
             "WS-01": {"status": "TESTED", "survey": "survey.md"},
             **{ws: {"status": "TESTED"} for ws in EXPECTED_WORKSTREAMS[1:]},
         },
-        "governance_items": [
-            {"id": gid, "status": "BLOCKED"} for gid in EXPECTED_GOVERNANCE_IDS
-        ],
+        "governance_items": [{"id": gid, "status": "BLOCKED"} for gid in EXPECTED_GOVERNANCE_IDS],
         "engineering_artifacts": [{"status": "TESTED"}],
         "production_ready_items": 0,
     }
@@ -220,7 +217,9 @@ class TestValidatorNegativeCases:
         path.write_text(json.dumps(registry), encoding="utf-8")
         assert main(["--registry", str(path), "--repo-root", str(root)]) == 1
 
-    def test_cli_json_output_reports_fail(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_cli_json_output_reports_fail(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         path = tmp_path / "missing.json"
         assert main(["--registry", str(path), "--json"]) == 1
         payload = json.loads(capsys.readouterr().out)
@@ -258,6 +257,7 @@ class TestValidatorNegativeCases:
             elif isinstance(node, list):
                 for value in node:
                     rewrite(value)
+
         rewrite(registry)
         errors, _ = validate(registry, root)
         assert any("status_vocabulary" in error for error in errors)

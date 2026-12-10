@@ -67,28 +67,37 @@ class HealthIdentityService:
         self._hmac_key = hmac_key
 
     async def verify_identity(
-        self, citizen_id: str, national_id: str,
+        self,
+        citizen_id: str,
+        national_id: str,
     ) -> dict[str, Any]:
         citizen = await self._citizen_service.get_citizen(citizen_id)
         stored_encrypted = citizen.national_id_hash
         if not stored_encrypted:
             return {"verified": False, "reason": "no_national_id_on_file"}
         decrypted = decrypt_national_id(
-            stored_encrypted, self._encryption_key, self._hmac_key,
+            stored_encrypted,
+            self._encryption_key,
+            self._hmac_key,
         )
         if decrypted is None:
             return {"verified": False, "reason": "decryption_failed"}
         return {"verified": decrypted == national_id, "citizen_id": citizen.id}
 
     async def encrypt_and_store_national_id(
-        self, citizen_id: str, national_id: str,
+        self,
+        citizen_id: str,
+        national_id: str,
     ) -> str:
         await self._citizen_service.get_citizen(citizen_id)
         secure_token = encrypt_national_id(
-            national_id, self._encryption_key, self._hmac_key,
+            national_id,
+            self._encryption_key,
+            self._hmac_key,
         )
         await self._citizen_service.update_citizen(
-            citizen_id, {"national_id_hash": secure_token},
+            citizen_id,
+            {"national_id_hash": secure_token},
         )
         return secure_token
 
@@ -125,7 +134,10 @@ class EmergencyQRService:
 
     @staticmethod
     def _binding_payload(
-        qr_id: str, citizen_id: str, created_at: str, expires_at: str,
+        qr_id: str,
+        citizen_id: str,
+        created_at: str,
+        expires_at: str,
     ) -> str:
         # The signed payload binds purpose, QR id, citizen and both timestamps.
         # A token issued for one citizen can never be replayed for another.
@@ -174,7 +186,8 @@ class EmergencyQRService:
             if not qr:
                 return {"valid": False, "reason": "qr_not_found"}
             if expected_citizen_id is not None and not hmac.compare_digest(
-                qr.citizen_id, expected_citizen_id,
+                qr.citizen_id,
+                expected_citizen_id,
             ):
                 return {"valid": False, "reason": "citizen_mismatch"}
             if not isinstance(token, str) or "." not in token:
@@ -183,7 +196,10 @@ class EmergencyQRService:
             if qr.purpose != _QR_PURPOSE:
                 return {"valid": False, "reason": "purpose_mismatch"}
             expected_data = self._binding_payload(
-                qr.qr_id, qr.citizen_id, qr.created_at, qr.expires_at,
+                qr.qr_id,
+                qr.citizen_id,
+                qr.created_at,
+                qr.expires_at,
             )
             if not hmac.compare_digest(data, expected_data):
                 return {"valid": False, "reason": "binding_mismatch"}
@@ -227,7 +243,9 @@ class IdentityRecoveryService:
         self._requests: dict[str, IdentityRecoveryRequest] = {}
 
     def create_recovery_request(
-        self, citizen_id: str, method: str,
+        self,
+        citizen_id: str,
+        method: str,
     ) -> IdentityRecoveryRequest:
         req_id = str(uuid.uuid4())
         token = str(uuid.uuid4()).replace("-", "")

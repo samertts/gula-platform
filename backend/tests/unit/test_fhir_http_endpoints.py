@@ -160,7 +160,9 @@ def test_capability_statement_declares_r4_conformance(client: TestClient) -> Non
     rest = capability["rest"]
     assert len(rest) == 1
     assert rest[0]["mode"] == "server"
-    declared = {item["type"]: {op["code"] for op in item["interaction"]} for item in rest[0]["resource"]}
+    declared = {
+        item["type"]: {op["code"] for op in item["interaction"]} for item in rest[0]["resource"]
+    }
     assert set(declared) == set(SUPPORTED_INTERACTIONS)
     for resource_type, interactions in SUPPORTED_INTERACTIONS.items():
         assert set(interactions) == declared[resource_type]
@@ -238,7 +240,9 @@ def test_vread_missing_version_is_structured_404(client: TestClient) -> None:
 
 
 def test_vread_invalid_version_is_structured_400(client: TestClient) -> None:
-    response = client.get("/fhir/Patient/SYN-PAT-0001/_history/not-a-number", headers=_read_headers())
+    response = client.get(
+        "/fhir/Patient/SYN-PAT-0001/_history/not-a-number", headers=_read_headers()
+    )
     _assert_operation_outcome(response, 400, issue_code="invalid")
 
 
@@ -247,7 +251,9 @@ def test_vread_invalid_version_is_structured_400(client: TestClient) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_create_observation_returns_201_location_etag_and_stores_resource(client: TestClient) -> None:
+def test_create_observation_returns_201_location_etag_and_stores_resource(
+    client: TestClient,
+) -> None:
     payload = _observation_payload()
 
     response = client.post("/fhir/Observation", headers=_write_headers(), json=payload)
@@ -469,7 +475,9 @@ def test_search_patients_count_cap_limits_entries_not_total(client: TestClient) 
 
 def test_search_patients_invalid_count_is_structured_400(client: TestClient) -> None:
     for bad_count in ("0", "101", "not-a-number"):
-        response = client.get("/fhir/Patient", headers=_read_headers(), params={"_count": bad_count})
+        response = client.get(
+            "/fhir/Patient", headers=_read_headers(), params={"_count": bad_count}
+        )
         body = _assert_operation_outcome(response, 400, issue_code="invalid")
         assert bad_count not in json.dumps(body)
 
@@ -582,9 +590,7 @@ def test_cross_tenant_update_of_existing_resource_is_denied_403(client: TestClie
 
 def test_search_hides_resources_from_other_tenants(client: TestClient) -> None:
     own = client.get("/fhir/Patient", headers=_read_headers())
-    other = client.get(
-        "/fhir/Patient", headers=_read_headers(tenant=TENANT_B, facility=FACILITY_B)
-    )
+    other = client.get("/fhir/Patient", headers=_read_headers(tenant=TENANT_B, facility=FACILITY_B))
 
     assert own.status_code == 200
     assert other.status_code == 200

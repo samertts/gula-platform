@@ -113,7 +113,8 @@ def _citizen(
     **service_kwargs,
 ):
     monkeypatch.setattr(
-        "app.identity.lifecycle.services.secrets.randbelow", lambda _n: 123456,
+        "app.identity.lifecycle.services.secrets.randbelow",
+        lambda _n: 123456,
     )
     citizen = CitizenLifecycle(
         citizen_id=citizen_id,
@@ -123,7 +124,9 @@ def _citizen(
     )
     db = FakeDb(citizen)
     svc = CitizenService(
-        challenge_store=store, clock=clock, **service_kwargs,
+        challenge_store=store,
+        clock=clock,
+        **service_kwargs,
     )
     return citizen, db, svc
 
@@ -134,7 +137,10 @@ async def test_send_and_verify_valid_otp_transitions_status(monkeypatch, caplog)
 
     with caplog.at_level(logging.INFO):
         sent = await svc.send_otp(
-            db, citizen.citizen_id, actor_id=ACTOR, tenant_id=TENANT,
+            db,
+            citizen.citizen_id,
+            actor_id=ACTOR,
+            tenant_id=TENANT,
         )
         sent_status = sent.citizen.status
         verified = await svc.verify_otp(
@@ -159,13 +165,20 @@ async def test_wrong_code_is_rejected_without_status_transition(monkeypatch):
     store = FakeChallengeStore()
     citizen, db, svc = _citizen(store, monkeypatch)
     sent = await svc.send_otp(
-        db, citizen.citizen_id, actor_id=ACTOR, tenant_id=TENANT,
+        db,
+        citizen.citizen_id,
+        actor_id=ACTOR,
+        tenant_id=TENANT,
     )
 
     with pytest.raises(OtpChallengeError, match="Invalid OTP code"):
         await svc.verify_otp(
-            db, citizen.citizen_id, code="000000",
-            challenge_id=sent.challenge_id, actor_id=ACTOR, tenant_id=TENANT,
+            db,
+            citizen.citizen_id,
+            code="000000",
+            challenge_id=sent.challenge_id,
+            actor_id=ACTOR,
+            tenant_id=TENANT,
         )
 
     assert citizen.status == "otp_sent"
@@ -180,18 +193,28 @@ async def test_expired_challenge_is_rejected_across_boundary(monkeypatch):
         return current["now"]
 
     citizen, db, svc = _citizen(
-        store, monkeypatch, citizen_id="C-EXPIRED", clock=clock,
+        store,
+        monkeypatch,
+        citizen_id="C-EXPIRED",
+        clock=clock,
         otp_ttl_seconds=60,
     )
     sent = await svc.send_otp(
-        db, citizen.citizen_id, actor_id=ACTOR, tenant_id=TENANT,
+        db,
+        citizen.citizen_id,
+        actor_id=ACTOR,
+        tenant_id=TENANT,
     )
     current["now"] += timedelta(seconds=61)
 
     with pytest.raises(OtpChallengeError, match="expired"):
         await svc.verify_otp(
-            db, citizen.citizen_id, code=FIXED_CODE,
-            challenge_id=sent.challenge_id, actor_id=ACTOR, tenant_id=TENANT,
+            db,
+            citizen.citizen_id,
+            code=FIXED_CODE,
+            challenge_id=sent.challenge_id,
+            actor_id=ACTOR,
+            tenant_id=TENANT,
         )
 
     assert citizen.status == "otp_sent"
@@ -202,18 +225,29 @@ async def test_replay_is_rejected_without_further_transition(monkeypatch):
     store = FakeChallengeStore()
     citizen, db, svc = _citizen(store, monkeypatch)
     sent = await svc.send_otp(
-        db, citizen.citizen_id, actor_id=ACTOR, tenant_id=TENANT,
+        db,
+        citizen.citizen_id,
+        actor_id=ACTOR,
+        tenant_id=TENANT,
     )
     await svc.verify_otp(
-        db, citizen.citizen_id, code=FIXED_CODE,
-        challenge_id=sent.challenge_id, actor_id=ACTOR, tenant_id=TENANT,
+        db,
+        citizen.citizen_id,
+        code=FIXED_CODE,
+        challenge_id=sent.challenge_id,
+        actor_id=ACTOR,
+        tenant_id=TENANT,
     )
     verified_at = citizen.otp_verified_at
 
     with pytest.raises(OtpChallengeError, match="already been used"):
         await svc.verify_otp(
-            db, citizen.citizen_id, code=FIXED_CODE,
-            challenge_id=sent.challenge_id, actor_id=ACTOR, tenant_id=TENANT,
+            db,
+            citizen.citizen_id,
+            code=FIXED_CODE,
+            challenge_id=sent.challenge_id,
+            actor_id=ACTOR,
+            tenant_id=TENANT,
         )
 
     assert citizen.status == "otp_verified"
@@ -224,19 +258,30 @@ async def test_attempt_limit_is_enforced(monkeypatch):
     store = FakeChallengeStore()
     citizen, db, svc = _citizen(store, monkeypatch, max_otp_attempts=2)
     sent = await svc.send_otp(
-        db, citizen.citizen_id, actor_id=ACTOR, tenant_id=TENANT,
+        db,
+        citizen.citizen_id,
+        actor_id=ACTOR,
+        tenant_id=TENANT,
     )
 
     for _ in range(2):
         with pytest.raises(OtpChallengeError, match="Invalid OTP code"):
             await svc.verify_otp(
-                db, citizen.citizen_id, code="000000",
-                challenge_id=sent.challenge_id, actor_id=ACTOR, tenant_id=TENANT,
+                db,
+                citizen.citizen_id,
+                code="000000",
+                challenge_id=sent.challenge_id,
+                actor_id=ACTOR,
+                tenant_id=TENANT,
             )
     with pytest.raises(OtpChallengeError, match="attempt limit"):
         await svc.verify_otp(
-            db, citizen.citizen_id, code=FIXED_CODE,
-            challenge_id=sent.challenge_id, actor_id=ACTOR, tenant_id=TENANT,
+            db,
+            citizen.citizen_id,
+            code=FIXED_CODE,
+            challenge_id=sent.challenge_id,
+            actor_id=ACTOR,
+            tenant_id=TENANT,
         )
 
     assert citizen.status == "otp_sent"
@@ -260,20 +305,31 @@ async def test_cross_tenant_and_cross_actor_challenges_fail(monkeypatch):
     store = FakeChallengeStore()
     citizen, db, svc = _citizen(store, monkeypatch)
     sent = await svc.send_otp(
-        db, citizen.citizen_id, actor_id=ACTOR, tenant_id=TENANT,
+        db,
+        citizen.citizen_id,
+        actor_id=ACTOR,
+        tenant_id=TENANT,
     )
 
     # A different actor/tenant derives a different namespace key, so the
     # challenge is absent there. Either fail-closed error is acceptable.
     with pytest.raises((OtpAuthorizationError, OtpChallengeError)):
         await svc.verify_otp(
-            db, citizen.citizen_id, code=FIXED_CODE,
-            challenge_id=sent.challenge_id, actor_id=ACTOR, tenant_id="tenant-other",
+            db,
+            citizen.citizen_id,
+            code=FIXED_CODE,
+            challenge_id=sent.challenge_id,
+            actor_id=ACTOR,
+            tenant_id="tenant-other",
         )
     with pytest.raises((OtpAuthorizationError, OtpChallengeError)):
         await svc.verify_otp(
-            db, citizen.citizen_id, code=FIXED_CODE,
-            challenge_id=sent.challenge_id, actor_id="actor-other", tenant_id=TENANT,
+            db,
+            citizen.citizen_id,
+            code=FIXED_CODE,
+            challenge_id=sent.challenge_id,
+            actor_id="actor-other",
+            tenant_id=TENANT,
         )
 
     assert citizen.status == "otp_sent"
@@ -284,13 +340,20 @@ async def test_unauthorized_missing_actor_scope_fails_closed(monkeypatch):
     store = FakeChallengeStore()
     citizen, db, svc = _citizen(store, monkeypatch)
     sent = await svc.send_otp(
-        db, citizen.citizen_id, actor_id=ACTOR, tenant_id=TENANT,
+        db,
+        citizen.citizen_id,
+        actor_id=ACTOR,
+        tenant_id=TENANT,
     )
 
     with pytest.raises(OtpAuthorizationError):
         await svc.verify_otp(
-            db, citizen.citizen_id, code=FIXED_CODE,
-            challenge_id=sent.challenge_id, actor_id=None, tenant_id=TENANT,
+            db,
+            citizen.citizen_id,
+            code=FIXED_CODE,
+            challenge_id=sent.challenge_id,
+            actor_id=None,
+            tenant_id=TENANT,
         )
 
     assert citizen.status == "otp_sent"
@@ -301,7 +364,10 @@ async def test_malformed_code_and_challenge_id_rejected(monkeypatch):
     store = FakeChallengeStore()
     citizen, db, svc = _citizen(store, monkeypatch)
     sent = await svc.send_otp(
-        db, citizen.citizen_id, actor_id=ACTOR, tenant_id=TENANT,
+        db,
+        citizen.citizen_id,
+        actor_id=ACTOR,
+        tenant_id=TENANT,
     )
 
     for bad_code, bad_challenge in (
@@ -311,8 +377,12 @@ async def test_malformed_code_and_challenge_id_rejected(monkeypatch):
     ):
         with pytest.raises(OtpChallengeError):
             await svc.verify_otp(
-                db, citizen.citizen_id, code=bad_code,
-                challenge_id=bad_challenge, actor_id=ACTOR, tenant_id=TENANT,
+                db,
+                citizen.citizen_id,
+                code=bad_code,
+                challenge_id=bad_challenge,
+                actor_id=ACTOR,
+                tenant_id=TENANT,
             )
 
     assert citizen.status == "otp_sent"
@@ -323,11 +393,18 @@ async def test_audit_records_success_without_code(monkeypatch, audit_events):
     store = FakeChallengeStore()
     citizen, db, svc = _citizen(store, monkeypatch)
     sent = await svc.send_otp(
-        db, citizen.citizen_id, actor_id=ACTOR, tenant_id=TENANT,
+        db,
+        citizen.citizen_id,
+        actor_id=ACTOR,
+        tenant_id=TENANT,
     )
     await svc.verify_otp(
-        db, citizen.citizen_id, code=FIXED_CODE,
-        challenge_id=sent.challenge_id, actor_id=ACTOR, tenant_id=TENANT,
+        db,
+        citizen.citizen_id,
+        code=FIXED_CODE,
+        challenge_id=sent.challenge_id,
+        actor_id=ACTOR,
+        tenant_id=TENANT,
     )
 
     assert len(audit_events) == 2

@@ -109,9 +109,7 @@ def _base(
             "profile": [profile_for(resource_type)],
             "versionId": str(version),
         },
-        "identifier": [
-            make_identifier(clean_id, field="identifier", expected_prefix=id_prefix)
-        ],
+        "identifier": [make_identifier(clean_id, field="identifier", expected_prefix=id_prefix)],
         "extension": extensions,
     }
 
@@ -201,9 +199,7 @@ def serialize_diagnosis(entity: Diagnosis) -> FhirResource:
         id_prefix="SYN-DIA-",
         extras=extras,
     )
-    resource["clinicalStatus"] = {
-        "coding": [{"system": CODE_SYSTEM, "code": entity.status.value}]
-    }
+    resource["clinicalStatus"] = {"coding": [{"system": CODE_SYSTEM, "code": entity.status.value}]}
     resource["severity"] = {"text": entity.severity.value}
     resource["code"] = {
         "coding": [{"system": CODE_SYSTEM, "code": entity.code}],
@@ -254,9 +250,7 @@ def serialize_order(entity: LabOrder) -> FhirResource:
     if entity.cancelled_at is not None:
         extras.append(extension_datetime(EXT_ORDER_CANCELLED_AT, entity.cancelled_at))
     if entity.cancellation_reason is not None:
-        extras.append(
-            extension_string(EXT_ORDER_CANCELLATION_REASON, entity.cancellation_reason)
-        )
+        extras.append(extension_string(EXT_ORDER_CANCELLATION_REASON, entity.cancellation_reason))
     resource = _base(
         "ServiceRequest",
         entity.order_id,
@@ -268,9 +262,7 @@ def serialize_order(entity: LabOrder) -> FhirResource:
     resource["status"] = ORDER_STATUS_TO_FHIR[entity.status]
     resource["intent"] = "order"
     resource["code"] = {
-        "coding": [
-            {"system": TEST_CODE_SYSTEM, "code": code} for code in entity.test_codes
-        ]
+        "coding": [{"system": TEST_CODE_SYSTEM, "code": code} for code in entity.test_codes]
     }
     resource["subject"] = make_reference("Patient", entity.patient.ref, field="subject")
     resource["priority"] = entity.priority.value
@@ -285,9 +277,7 @@ def serialize_specimen(entity: Specimen) -> FhirResource:
         extension_string(EXT_PATIENT_LABEL, entity.patient.label),
     ]
     if entity.rejection_reason is not None:
-        extras.append(
-            extension_string(EXT_SPECIMEN_REJECTION_REASON, entity.rejection_reason)
-        )
+        extras.append(extension_string(EXT_SPECIMEN_REJECTION_REASON, entity.rejection_reason))
     resource = _base(
         "Specimen",
         entity.specimen_id,
@@ -344,9 +334,7 @@ def serialize_result(entity: LabResult) -> FhirResource:
     status = "corrected" if entity.version > 1 else "final"
     extras: list[dict[str, object]] = [
         extension_quantity(EXT_RESULT_VALUE, float(entity.value), entity.unit),
-        extension_string(
-            EXT_RESULT_RANGE, f"{entity.reference_low}|{entity.reference_high}"
-        ),
+        extension_string(EXT_RESULT_RANGE, f"{entity.reference_low}|{entity.reference_high}"),
         extension_boolean(EXT_RESULT_CRITICAL, bool(entity.critical_flag)),
         extension_string(EXT_RESULT_IDEMPOTENCY, entity.idempotency_key),
         extension_string(EXT_PATIENT_LABEL, entity.patient.label),

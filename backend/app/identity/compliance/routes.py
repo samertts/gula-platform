@@ -40,7 +40,9 @@ async def _require_compliance_permission(
         ),
     )
     if not decision.allowed:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Compliance authorization denied")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Compliance authorization denied"
+        )
 
 
 @router.post("/frameworks")
@@ -52,8 +54,12 @@ async def register_framework(
     actor: NiamActor = Depends(get_current_niam_actor),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_compliance_permission(actor, db, organization_id=organization_id, permission_key="compliance.manage")
-    framework = await ComplianceService(db).register_framework(name=name, framework_type=framework_type, version=version or None)
+    await _require_compliance_permission(
+        actor, db, organization_id=organization_id, permission_key="compliance.manage"
+    )
+    framework = await ComplianceService(db).register_framework(
+        name=name, framework_type=framework_type, version=version or None
+    )
     return {"framework": framework.to_dict()}
 
 
@@ -63,7 +69,9 @@ async def list_frameworks(
     actor: NiamActor = Depends(get_current_niam_actor),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_compliance_permission(actor, db, organization_id=organization_id, permission_key="compliance.read")
+    await _require_compliance_permission(
+        actor, db, organization_id=organization_id, permission_key="compliance.read"
+    )
     frameworks = await ComplianceService(db).list_frameworks()
     return {"frameworks": [framework.to_dict() for framework in frameworks]}
 
@@ -75,10 +83,14 @@ async def get_framework(
     actor: NiamActor = Depends(get_current_niam_actor),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_compliance_permission(actor, db, organization_id=organization_id, permission_key="compliance.read")
+    await _require_compliance_permission(
+        actor, db, organization_id=organization_id, permission_key="compliance.read"
+    )
     framework = await ComplianceService(db).get_framework(framework_id)
     if framework is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Compliance framework not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Compliance framework not found"
+        )
     return {"framework": framework.to_dict()}
 
 
@@ -93,9 +105,14 @@ async def run_check(
     actor: NiamActor = Depends(get_current_niam_actor),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_compliance_permission(actor, db, organization_id=organization_id, permission_key="compliance.manage")
+    await _require_compliance_permission(
+        actor, db, organization_id=organization_id, permission_key="compliance.manage"
+    )
     if target_type not in {"organization", "facility", "workspace", "control", "system"}:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Unsupported compliance target type")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Unsupported compliance target type",
+        )
     try:
         check = await ComplianceService(db).run_check(
             framework_id=framework_id,
@@ -107,7 +124,9 @@ async def run_check(
             check_type=check_type,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
     return {"check": check.to_dict()}
 
 
@@ -119,8 +138,12 @@ async def list_checks(
     actor: NiamActor = Depends(get_current_niam_actor),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_compliance_permission(actor, db, organization_id=organization_id, permission_key="compliance.read")
-    checks = await ComplianceService(db).get_checks(target_type, target_id, organization_id=organization_id)
+    await _require_compliance_permission(
+        actor, db, organization_id=organization_id, permission_key="compliance.read"
+    )
+    checks = await ComplianceService(db).get_checks(
+        target_type, target_id, organization_id=organization_id
+    )
     return {"checks": [check.to_dict() for check in checks]}
 
 
@@ -132,7 +155,9 @@ async def generate_report(
     actor: NiamActor = Depends(get_current_niam_actor),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_compliance_permission(actor, db, organization_id=organization_id, permission_key="compliance.report")
+    await _require_compliance_permission(
+        actor, db, organization_id=organization_id, permission_key="compliance.report"
+    )
     report = await ComplianceService(db).generate_report(
         org_id=organization_id,
         framework_id=framework_id,
@@ -150,8 +175,12 @@ async def get_report(
 ):
     report = await ComplianceService(db).get_report(report_id)
     if report is None or report.organization_id is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Compliance report not found")
-    await _require_compliance_permission(actor, db, organization_id=report.organization_id, permission_key="compliance.read")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Compliance report not found"
+        )
+    await _require_compliance_permission(
+        actor, db, organization_id=report.organization_id, permission_key="compliance.read"
+    )
     return {"report": report.to_dict()}
 
 
@@ -161,6 +190,8 @@ async def get_org_compliance_status(
     actor: NiamActor = Depends(get_current_niam_actor),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_compliance_permission(actor, db, organization_id=org_id, permission_key="compliance.read")
+    await _require_compliance_permission(
+        actor, db, organization_id=org_id, permission_key="compliance.read"
+    )
     statuses = await ComplianceService(db).get_org_compliance_status(org_id)
     return {"compliance_status": statuses}

@@ -12,4 +12,9 @@ from app.health_core.identity.port import (
 )
 from app.health_core.identity.synthetic import SyntheticPatientRegistry
 
-__all__ = ["DEFAULT_SYNTHETIC_TENANT", "PatientIdentityPort", "PatientRef", "SyntheticPatientRegistry"]
+__all__ = [
+    "DEFAULT_SYNTHETIC_TENANT",
+    "PatientIdentityPort",
+    "PatientRef",
+    "SyntheticPatientRegistry",
+]

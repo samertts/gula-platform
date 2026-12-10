@@ -114,9 +114,7 @@ class InMemoryTestExecutionRepository:
     def list_for_tenant(self, tenant_id: str) -> tuple[TestExecution, ...]:
         """Return all execution records owned by one synthetic tenant."""
         return tuple(
-            execution
-            for execution in self._executions.values()
-            if execution.tenant_id == tenant_id
+            execution for execution in self._executions.values() if execution.tenant_id == tenant_id
         )
 
 
@@ -175,22 +173,16 @@ class InMemoryVerificationRepository:
     def find_by_idempotency_key(self, key: str) -> Verification | None:
         """Return the original verification for a replayed key, or ``None``."""
         verification_id = self._by_key.get(key)
-        return (
-            self._verifications.get(verification_id) if verification_id is not None else None
-        )
+        return self._verifications.get(verification_id) if verification_id is not None else None
 
     def for_result(self, result_id: str) -> Verification | None:
         """Return the verification associated with one synthetic result."""
         verification_id = self._by_result.get(result_id)
-        return (
-            self._verifications.get(verification_id) if verification_id is not None else None
-        )
+        return self._verifications.get(verification_id) if verification_id is not None else None
 
     def list_for_tenant(self, tenant_id: str) -> tuple[Verification, ...]:
         """Return all verifications owned by one synthetic tenant."""
-        return tuple(
-            item for item in self._verifications.values() if item.tenant_id == tenant_id
-        )
+        return tuple(item for item in self._verifications.values() if item.tenant_id == tenant_id)
 
 
 class InMemoryEventStore:

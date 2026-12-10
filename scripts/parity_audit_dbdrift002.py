@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """DB-DRIFT-002/004: pharmacy schema parity auditor against disposable PG16 (migrated via Alembic)."""
+
 from __future__ import annotations
 
 import argparse
@@ -51,14 +52,20 @@ def _install_database_stub_if_needed() -> None:
         stub.get_db_error_counts = dict
         stub.get_db_window_snapshot = lambda **k: {}
         sys.modules["app.database"] = stub
-        stage("installed app.database stub (parity mode; stub Base != app.database.Base in real app; use PharmacyBase.metadata)")
+        stage(
+            "installed app.database stub (parity mode; stub Base != app.database.Base in real app; use PharmacyBase.metadata)"
+        )
     except Exception as e:
         stage(f"could not install app.database stub: {e}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="DB-DRIFT pharmacy schema parity auditor")
-    parser.add_argument("--output-dir", default=None, help="Directory to write JSON/CSV outputs (default: docs/pharmacy-platform)")
+    parser.add_argument(
+        "--output-dir",
+        default=None,
+        help="Directory to write JSON/CSV outputs (default: docs/pharmacy-platform)",
+    )
     args = parser.parse_args()
 
     try:
@@ -76,10 +83,14 @@ def main() -> int:
         os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
         os.environ.setdefault("BASE_URL", "https://localhost")
         os.environ.setdefault("ALLOWED_ORIGINS", "http://localhost")
-        os.environ.setdefault("DATABASE_URL", "postgresql://postgres:postgres@127.0.0.1:55434/gula_parity")
+        os.environ.setdefault(
+            "DATABASE_URL", "postgresql://postgres:postgres@127.0.0.1:55434/gula_parity"
+        )
 
         db_url = os.environ["DATABASE_URL"]
-        stage(f"DATABASE_URL host/port/db set (masked): {db_url.split('@')[-1] if '@' in db_url else '(masked)'}")
+        stage(
+            f"DATABASE_URL host/port/db set (masked): {db_url.split('@')[-1] if '@' in db_url else '(masked)'}"
+        )
 
         stage("importing SQLAlchemy + inspection deps")
         from sqlalchemy import create_engine, inspect
@@ -92,7 +103,9 @@ def main() -> int:
         from app.pharmacy.base import PharmacyBase
 
         stage("ORM metadata loaded")
-        out_dir = Path(args.output_dir) if args.output_dir else (repo_dir / "docs" / "pharmacy-platform")
+        out_dir = (
+            Path(args.output_dir) if args.output_dir else (repo_dir / "docs" / "pharmacy-platform")
+        )
         out_dir.mkdir(parents=True, exist_ok=True)
 
         def normalize_pg_type(col) -> dict[str, Any]:
@@ -157,7 +170,9 @@ def main() -> int:
                 base["referred_column"] = getattr(rcol, "name", None)
             except Exception:
                 base["referred_column"] = None
-            return classify_orm_fk_dict(base, internal_table_names=set(PharmacyBase.metadata.tables.keys()))
+            return classify_orm_fk_dict(
+                base, internal_table_names=set(PharmacyBase.metadata.tables.keys())
+            )
 
         def orm_snapshot_for_table(table) -> dict[str, Any]:
             cols = []
@@ -166,8 +181,12 @@ def main() -> int:
                     {
                         "name": c.name,
                         "nullable": bool(c.nullable),
-                        "default": repr(c.default.arg) if c.default is not None and hasattr(c.default, "arg") else (repr(c.default) if c.default is not None else None),
-                        "server_default": str(c.server_default.arg) if c.server_default is not None and hasattr(c.server_default, "arg") else (str(c.server_default) if c.server_default is not None else None),
+                        "default": repr(c.default.arg)
+                        if c.default is not None and hasattr(c.default, "arg")
+                        else (repr(c.default) if c.default is not None else None),
+                        "server_default": str(c.server_default.arg)
+                        if c.server_default is not None and hasattr(c.server_default, "arg")
+                        else (str(c.server_default) if c.server_default is not None else None),
                         "type_normalized": normalize_pg_type(c),
                         "type_repr": str(c.type),
                     }
@@ -192,8 +211,11 @@ def main() -> int:
                 for uc in table.constraints:
                     try:
                         from sqlalchemy import CheckConstraint, UniqueConstraint
+
                         if isinstance(uc, UniqueConstraint):
-                            orm_uniques.append({"name": uc.name, "column_names": [c.name for c in uc.columns]})
+                            orm_uniques.append(
+                                {"name": uc.name, "column_names": [c.name for c in uc.columns]}
+                            )
                         if isinstance(uc, CheckConstraint):
                             orm_checks.append({"name": uc.name, "sqltext": str(uc.sqltext)})
                     except Exception:
@@ -236,7 +258,9 @@ def main() -> int:
                         "referred_table": fk.get("referred_table"),
                         "referred_columns": fk.get("referred_columns") or [],
                         "options": opts,
-                        "fk_classification": "RESOLVED_INTERNAL_FK" if fk.get("referred_table") else "UNRESOLVED_EXTERNAL_FK",
+                        "fk_classification": "RESOLVED_INTERNAL_FK"
+                        if fk.get("referred_table")
+                        else "UNRESOLVED_EXTERNAL_FK",
                     }
                 )
             indexes = [
@@ -263,18 +287,32 @@ def main() -> int:
         engine = create_engine(db_url)
         insp = inspect(engine)
 
-        tables = {tname: t for tname, t in PharmacyBase.metadata.tables.items() if tname.startswith("pharmacy_")}
+        tables = {
+            tname: t
+            for tname, t in PharmacyBase.metadata.tables.items()
+            if tname.startswith("pharmacy_")
+        }
         orm_names = sorted(tables.keys())
         db_names = set(insp.get_table_names())
         missing_in_db = [t for t in orm_names if t not in db_names]
-        extra_pharmacy_in_db = sorted([t for t in db_names if t.startswith("pharmacy_") and t not in tables])
+        extra_pharmacy_in_db = sorted(
+            [t for t in db_names if t.startswith("pharmacy_") and t not in tables]
+        )
 
         stage(f"comparing {len(orm_names)} ORM pharmacy tables vs DB")
         results = []
         for tname in orm_names:
             orm = orm_snapshot_for_table(tables[tname])
             if tname not in db_names:
-                results.append({"table": tname, "status": "MISSING_IN_DB", "orm": orm, "db": None, "diffs": {"error": "missing"}})
+                results.append(
+                    {
+                        "table": tname,
+                        "status": "MISSING_IN_DB",
+                        "orm": orm,
+                        "db": None,
+                        "diffs": {"error": "missing"},
+                    }
+                )
                 continue
             db = db_snapshot_for_table(insp, tname)
             orm_cols = {c["name"]: c for c in orm["columns"]}
@@ -290,45 +328,82 @@ def main() -> int:
                 dt = str(dc["type"]).lower()
                 if fam == "string":
                     if "varchar" not in dt and "character varying" not in dt and "char(" not in dt:
-                        type_mismatches.append({"column": k, "orm_family": fam, "orm_len": oc["type_normalized"].get("length"), "db_type": str(dc["type"])})
+                        type_mismatches.append(
+                            {
+                                "column": k,
+                                "orm_family": fam,
+                                "orm_len": oc["type_normalized"].get("length"),
+                                "db_type": str(dc["type"]),
+                            }
+                        )
                 elif fam == "text":
                     if "text" not in dt:
-                        type_mismatches.append({"column": k, "orm_family": fam, "db_type": str(dc["type"])})
+                        type_mismatches.append(
+                            {"column": k, "orm_family": fam, "db_type": str(dc["type"])}
+                        )
                 elif fam == "integer":
                     if "integer" not in dt and dt != "int" and "serial" not in dt:
-                        type_mismatches.append({"column": k, "orm_family": fam, "db_type": str(dc["type"])})
+                        type_mismatches.append(
+                            {"column": k, "orm_family": fam, "db_type": str(dc["type"])}
+                        )
                 elif fam == "boolean":
                     if "bool" not in dt:
-                        type_mismatches.append({"column": k, "orm_family": fam, "db_type": str(dc["type"])})
+                        type_mismatches.append(
+                            {"column": k, "orm_family": fam, "db_type": str(dc["type"])}
+                        )
                 elif fam == "datetime":
                     if "timestamp" not in dt and "datetime" not in dt:
-                        type_mismatches.append({"column": k, "orm_family": fam, "db_type": str(dc["type"])})
+                        type_mismatches.append(
+                            {"column": k, "orm_family": fam, "db_type": str(dc["type"])}
+                        )
                 elif fam == "numeric":
                     if "numeric" not in dt and "decimal" not in dt:
-                        type_mismatches.append({"column": k, "orm_family": fam, "db_type": str(dc["type"])})
+                        type_mismatches.append(
+                            {"column": k, "orm_family": fam, "db_type": str(dc["type"])}
+                        )
                 elif fam == "json" and "json" not in dt and "jsonb" not in dt:
-                    type_mismatches.append({"column": k, "orm_family": fam, "db_type": str(dc["type"])})
+                    type_mismatches.append(
+                        {"column": k, "orm_family": fam, "db_type": str(dc["type"])}
+                    )
                 if oc["nullable"] != dc["nullable"]:
-                    null_mismatches.append({"column": k, "orm_nullable": oc["nullable"], "db_nullable": dc["nullable"]})
+                    null_mismatches.append(
+                        {"column": k, "orm_nullable": oc["nullable"], "db_nullable": dc["nullable"]}
+                    )
                 oh = oc.get("server_default") or oc.get("default")
                 dh = dc.get("default")
                 if oh and dh is None:
-                    default_mismatches.append({"column": k, "orm_has_default": True, "db_default": None})
+                    default_mismatches.append(
+                        {"column": k, "orm_has_default": True, "db_default": None}
+                    )
             # FK classification summary
-            orm_fk_unresolved = [f for f in orm["foreign_keys"] if f.get("fk_classification") in (FK_CLASS_UNRESOLVED_EXTERNAL, FK_CLASS_INVALID)]
-            db_fk_unresolved = [f for f in db["foreign_keys"] if f.get("fk_classification") == FK_CLASS_UNRESOLVED_EXTERNAL]
+            orm_fk_unresolved = [
+                f
+                for f in orm["foreign_keys"]
+                if f.get("fk_classification") in (FK_CLASS_UNRESOLVED_EXTERNAL, FK_CLASS_INVALID)
+            ]
+            db_fk_unresolved = [
+                f
+                for f in db["foreign_keys"]
+                if f.get("fk_classification") == FK_CLASS_UNRESOLVED_EXTERNAL
+            ]
             fk_mismatches = classify_fk_comparison_notes(
                 orm["foreign_keys"], db["foreign_keys"], internal_table_names=set(tables.keys())
             )
+
             # Unique/check diffs (normalize)
             def _norm_u(u):
                 if isinstance(u, dict):
-                    return (u.get("name"), tuple(sorted(u.get("column_names") or u.get("columns") or [])))
+                    return (
+                        u.get("name"),
+                        tuple(sorted(u.get("column_names") or u.get("columns") or [])),
+                    )
                 return (str(u),)
+
             def _norm_c(c):
                 if isinstance(c, dict):
                     return (c.get("name"), str(c.get("sqltext") or c.get("expression") or ""))
                 return (None, str(c))
+
             ou = {_norm_u(x) for x in (orm.get("unique_constraints") or [])}
             du = {_norm_u(x) for x in (db.get("unique_constraints") or [])}
             oc = {_norm_c(x) for x in (orm.get("check_constraints") or [])}
@@ -337,7 +412,22 @@ def main() -> int:
             check_diff = oc != dc
             pk_match = list(orm["primary_key"]) == list(db["primary_key"])
             status = "OK"
-            if missing_orm_in_db or db_only or type_mismatches or null_mismatches or default_mismatches or not pk_match or unique_diff or check_diff or orm_fk_unresolved or db_fk_unresolved or any(k.get("kind") in ("MISSING_DATABASE_FK","ORM_DATABASE_FK_MISMATCH") for k in fk_mismatches):
+            if (
+                missing_orm_in_db
+                or db_only
+                or type_mismatches
+                or null_mismatches
+                or default_mismatches
+                or not pk_match
+                or unique_diff
+                or check_diff
+                or orm_fk_unresolved
+                or db_fk_unresolved
+                or any(
+                    k.get("kind") in ("MISSING_DATABASE_FK", "ORM_DATABASE_FK_MISMATCH")
+                    for k in fk_mismatches
+                )
+            ):
                 status = "DIFF"
             results.append(
                 {
@@ -352,7 +442,10 @@ def main() -> int:
                         "nullability_mismatches": null_mismatches,
                         "default_mismatches": default_mismatches,
                         "pk_match": pk_match,
-                        "fk_counts": {"orm": len(orm["foreign_keys"]), "db": len(db["foreign_keys"])},
+                        "fk_counts": {
+                            "orm": len(orm["foreign_keys"]),
+                            "db": len(db["foreign_keys"]),
+                        },
                         "orm_fk_unresolved_count": len(orm_fk_unresolved),
                         "orm_fk_unresolved": orm_fk_unresolved,
                         "db_fk_unresolved_count": len(db_fk_unresolved),
@@ -435,7 +528,7 @@ def main() -> int:
             "",
             f"- Tables compared: **{len(results)}**",
             f"- Tables with diffs: **{len(diffs)}**",
-            f"- Tables OK: **{len(results)-len(diffs)}**",
+            f"- Tables OK: **{len(results) - len(diffs)}**",
             "",
             "## Notes (constraints)",
             "",
@@ -455,11 +548,17 @@ def main() -> int:
                 if r["status"] == "MISSING_IN_DB":
                     lines.append("- Table missing in DB.")
                     continue
-                lines.append(f"- Missing ORM columns in DB: {d.get('missing_orm_columns_in_db') or 'none'}")
+                lines.append(
+                    f"- Missing ORM columns in DB: {d.get('missing_orm_columns_in_db') or 'none'}"
+                )
                 lines.append(f"- DB-only columns: {d.get('db_only_columns') or 'none'}")
                 lines.append(f"- Type mismatches: {len(d.get('type_mismatches') or [])}")
-                lines.append(f"- Nullability mismatches: {len(d.get('nullability_mismatches') or [])}")
-                lines.append(f"- Default mismatches (ORM default/server_default present but DB default NULL in snapshot): {len(d.get('default_mismatches') or [])}")
+                lines.append(
+                    f"- Nullability mismatches: {len(d.get('nullability_mismatches') or [])}"
+                )
+                lines.append(
+                    f"- Default mismatches (ORM default/server_default present but DB default NULL in snapshot): {len(d.get('default_mismatches') or [])}"
+                )
                 lines.append(f"- PK match: {d.get('pk_match')}")
                 lines.append("")
         md_path.write_text("\n".join(lines), encoding="utf-8")

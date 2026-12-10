@@ -153,7 +153,15 @@ async def test_pharmacy_synthetic_slice(
     partial_queue = _queue("SYN-QUEUE-W03-PARTIAL", lab_id, partial_rx.id)
     cancel_queue = _queue("SYN-QUEUE-W03-CANCEL", lab_id, cancel_rx.id)
     foreign_queue = _queue("SYN-QUEUE-W03-9999", foreign_lab_id, "SYN-RX-W03-FOREIGN")
-    for item in (full_rx, partial_rx, cancel_rx, full_queue, partial_queue, cancel_queue, foreign_queue):
+    for item in (
+        full_rx,
+        partial_rx,
+        cancel_rx,
+        full_queue,
+        partial_queue,
+        cancel_queue,
+        foreign_queue,
+    ):
         in_memory_session.add(item)
     in_memory_session.add(_drug(lab_id))
 
@@ -164,7 +172,9 @@ async def test_pharmacy_synthetic_slice(
     # Prescriber/pharmacy authorization is checked at the slice boundary before
     # the canonical service is invoked. Unauthenticated and foreign-tenant
     # actors are denied without a domain mutation.
-    await guard.authorize(permission=PRESCRIPTION_CREATE, resource_id=full_rx.id, tenant_id=wave03_tenant)
+    await guard.authorize(
+        permission=PRESCRIPTION_CREATE, resource_id=full_rx.id, tenant_id=wave03_tenant
+    )
     with pytest.raises(CanonicalAuthorizationDenied):
         await guard.authorize(
             person_id="",
@@ -264,7 +274,9 @@ async def test_pharmacy_synthetic_slice(
 
     # Canonical expiry monitoring separates soon-to-expire stock from already
     # expired stock; only the former remains eligible for dispensing.
-    await guard.authorize(permission=MEDICATION_UPDATE, resource_id=valid_batch.id, tenant_id=wave03_tenant)
+    await guard.authorize(
+        permission=MEDICATION_UPDATE, resource_id=valid_batch.id, tenant_id=wave03_tenant
+    )
     expiry_service = ExpiryMonitoringService(in_memory_session, lab_id=lab_id)
     assert [item["batch_id"] for item in expiry_service.get_expiring_batches(within_days=90)] == [
         valid_batch.id
@@ -284,11 +296,15 @@ async def test_pharmacy_synthetic_slice(
         "is_deleted": False,
         "version": 1,
     }
-    await guard.authorize(permission=DISPENSE_RECORD, resource_id=expired_batch.id, tenant_id=wave03_tenant)
+    await guard.authorize(
+        permission=DISPENSE_RECORD, resource_id=expired_batch.id, tenant_id=wave03_tenant
+    )
     with pytest.raises(PharmacyWorkflowError, match="quarantined or expired"):
         preparer.create_dispense_record(dispense_payload)
 
-    await guard.authorize(permission=DISPENSE_RECORD, resource_id=valid_batch.id, tenant_id=wave03_tenant)
+    await guard.authorize(
+        permission=DISPENSE_RECORD, resource_id=valid_batch.id, tenant_id=wave03_tenant
+    )
     valid_payload = {**dispense_payload, "id": "SYN-DISP-W03-000002", "batch_id": valid_batch.id}
     record = preparer.create_dispense_record(valid_payload)
     assert record.status is DispenseStatus.DISPENSED
@@ -298,7 +314,9 @@ async def test_pharmacy_synthetic_slice(
 
     # Recall check is canonical: initiating a recall quarantines the batch and
     # zeroes available stock, after which a repeat dispense fails closed.
-    await guard.authorize(permission=RECALL_INITIATE, resource_id=valid_batch.id, tenant_id=wave03_tenant)
+    await guard.authorize(
+        permission=RECALL_INITIATE, resource_id=valid_batch.id, tenant_id=wave03_tenant
+    )
     recall_service = RecallService(in_memory_session, user_id=101, lab_id=lab_id)
     recall = recall_service.initiate_recall(
         drug_catalog_id="SYN-DRUG-W03-000001",
@@ -316,7 +334,9 @@ async def test_pharmacy_synthetic_slice(
     # Controlled custody/dual-signature boundary: canonical primitives require
     # a distinct witness. No schedule, legal status or dose rule is invented.
     confirmation = DispensingConfirmation()
-    signature_hash = confirmation.capture_electronic_signature("SYN-PRC-W03-DISPENSER", "SYN-SIGNATURE-0001")
+    signature_hash = confirmation.capture_electronic_signature(
+        "SYN-PRC-W03-DISPENSER", "SYN-SIGNATURE-0001"
+    )
     assert confirmation.get_signature(signature_hash) is not None
     witness_check = confirmation.verify_controlled_substance_witness(
         "SYN-PRC-W03-DISPENSER", "SYN-PRC-W03-WITNESS", "SYN-SUBSTANCE-0001"

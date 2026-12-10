@@ -58,7 +58,8 @@ def test_identity_governance_registration_logs_are_redacted(caplog):
     svc = IdentityGovernanceService(nid_hmac_key="synthetic-key")
     with caplog.at_level(logging.INFO, logger="gula.identity.governance"):
         citizen = svc.register_citizen(
-            full_name=SYNTHETIC_NAME, national_id=SYNTHETIC_NID,
+            full_name=SYNTHETIC_NAME,
+            national_id=SYNTHETIC_NID,
         )
         svc.register_newborn(
             full_name="Newborn " + SYNTHETIC_NAME,
@@ -85,8 +86,13 @@ def test_identity_governance_registration_logs_are_redacted(caplog):
         unknown = svc.register_unknown_patient(approximate_age=40)
 
     for secret in (
-        SYNTHETIC_NAME, SYNTHETIC_NID, SYNTHETIC_PASSPORT, SYNTHETIC_VISA,
-        SYNTHETIC_RESIDENCY, citizen.health_number, unknown.health_number,
+        SYNTHETIC_NAME,
+        SYNTHETIC_NID,
+        SYNTHETIC_PASSPORT,
+        SYNTHETIC_VISA,
+        SYNTHETIC_RESIDENCY,
+        citizen.health_number,
+        unknown.health_number,
     ):
         assert secret not in caplog.text
     assert caplog.text.count("[REDACTED]") >= 6
@@ -95,8 +101,10 @@ def test_identity_governance_registration_logs_are_redacted(caplog):
 def test_governance_history_stores_hashes_not_document_numbers():
     svc = IdentityGovernanceService(nid_hmac_key="synthetic-key")
     foreigner = svc.register_foreigner(
-        full_name="Foreign Synthetic", passport_number=SYNTHETIC_PASSPORT,
-        country_of_origin="SY", visa_number=SYNTHETIC_VISA,
+        full_name="Foreign Synthetic",
+        passport_number=SYNTHETIC_PASSPORT,
+        country_of_origin="SY",
+        visa_number=SYNTHETIC_VISA,
     )
     serialized = json.dumps(foreigner.history)
 

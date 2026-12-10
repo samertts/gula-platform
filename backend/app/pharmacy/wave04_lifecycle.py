@@ -228,7 +228,9 @@ class RuleDecision:
 class RulePort(Protocol):
     """Owner-injected synthetic rule boundary (clinical/legal/regulatory)."""
 
-    def evaluate(self, *, domain: str, operation: Wave04Operation, reference: str) -> RuleDecision: ...
+    def evaluate(
+        self, *, domain: str, operation: Wave04Operation, reference: str
+    ) -> RuleDecision: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -391,7 +393,9 @@ class TransitionCommand:
         Wave04Operation.VERIFY_PHARMACY: frozenset({"pharmacy_ref"}),
         Wave04Operation.VERIFY_PRESCRIPTION: frozenset({"prescription_id"}),
         Wave04Operation.DISPENSE_FULL: frozenset({"drug_catalog_id", "batch_id", "verifier_ref"}),
-        Wave04Operation.DISPENSE_PARTIAL: frozenset({"drug_catalog_id", "batch_id", "verifier_ref"}),
+        Wave04Operation.DISPENSE_PARTIAL: frozenset(
+            {"drug_catalog_id", "batch_id", "verifier_ref"}
+        ),
         Wave04Operation.CANCEL_PRESCRIPTION: frozenset({"reason"}),
         Wave04Operation.PREVENT_DUPLICATE: frozenset({"candidate_number"}),
         Wave04Operation.RENEW_PRESCRIPTION: frozenset({"source_prescription_id"}),
@@ -807,7 +811,9 @@ class Wave04LifecycleService:
                 resource_id=command.aggregate_id,
                 details=audit_details,
             )
-            next_record = self._next_record(command, state, new_state, canonical_entity_id, fingerprint)
+            next_record = self._next_record(
+                command, state, new_state, canonical_entity_id, fingerprint
+            )
             self.repository.put(next_record)
             if hasattr(self.db, "commit"):
                 self.db.commit()
@@ -918,7 +924,10 @@ class Wave04LifecycleService:
             return None
         if operation is Wave04Operation.LINK_PATIENT:
             linkage_ref = command.payload.get("linkage_ref")
-            if not command.patient_ref or self.policy.patient_links.get(str(linkage_ref)) != command.patient_ref:
+            if (
+                not command.patient_ref
+                or self.policy.patient_links.get(str(linkage_ref)) != command.patient_ref
+            ):
                 raise VerificationBlocked("patient linkage: " + BLOCKED_NOT_APPROVED)
             return None
         if operation is Wave04Operation.VERIFY_PHARMACY:
@@ -936,9 +945,11 @@ class Wave04LifecycleService:
             candidate = command.payload.get("candidate_number")
             if not isinstance(candidate, str) or not is_synthetic_id(candidate):
                 raise InvalidLifecycleCommand("synthetic candidate_number is required")
-            existing = self.db.query(Prescription).filter(
-                Prescription.prescription_number == candidate
-            ).all()
+            existing = (
+                self.db.query(Prescription)
+                .filter(Prescription.prescription_number == candidate)
+                .all()
+            )
             if existing or candidate == state.prescription_number:
                 raise InvalidLifecycleCommand("duplicate prescription number blocked")
             return None
@@ -953,7 +964,9 @@ class Wave04LifecycleService:
             return self._write_dispense(command, state)
         if operation is Wave04Operation.CANCEL_PRESCRIPTION:
             if not state.prescription_id:
-                raise InvalidLifecycleCommand("prescription linkage is required before cancellation")
+                raise InvalidLifecycleCommand(
+                    "prescription linkage is required before cancellation"
+                )
             rx = self.pharmacy.cancel_prescription(state.prescription_id)
             if rx is None:
                 raise VerificationBlocked("prescription not found in current tenant")
@@ -998,7 +1011,9 @@ class Wave04LifecycleService:
             return movement.id
         if operation is Wave04Operation.TRACE_RECALL:
             if not command.drug_catalog_id or not command.batch_id:
-                raise InvalidLifecycleCommand("drug_catalog_id and batch_id are required for recall trace")
+                raise InvalidLifecycleCommand(
+                    "drug_catalog_id and batch_id are required for recall trace"
+                )
             recall = self.pharmacy.create_recall(
                 {
                     "recall_number": command.payload.get("recall_ref", command.aggregate_id),
@@ -1033,7 +1048,9 @@ class Wave04LifecycleService:
         if not isinstance(verifier, str) or not is_synthetic_id(verifier):
             raise VerificationBlocked("distinct verifier: " + BLOCKED_NOT_APPROVED)
         if verifier == command.actor.subject_id:
-            raise VerificationBlocked("distinct verifier required: dispenser cannot verify own dispense")
+            raise VerificationBlocked(
+                "distinct verifier required: dispenser cannot verify own dispense"
+            )
         if command.quantity <= 0:
             raise InvalidLifecycleCommand("dispensed quantity must be positive")
         record = self.pharmacy.create_dispense_record(
@@ -1049,7 +1066,9 @@ class Wave04LifecycleService:
             }
         )
         if command.operation is Wave04Operation.DISPENSE_FULL:
-            self.pharmacy.update_prescription_status(state.prescription_id, PrescriptionStatus.COMPLETED)
+            self.pharmacy.update_prescription_status(
+                state.prescription_id, PrescriptionStatus.COMPLETED
+            )
         return record.id
 
     def _check_replay(self, command: TransitionCommand) -> None:
@@ -1070,9 +1089,9 @@ class Wave04LifecycleService:
                     actor_id=command.actor.subject_id,
                     payload=json.dumps(dict(command.payload), sort_keys=True),
                     status="processed",
-                    fingerprint=self._fingerprint(command, LifecycleRecord.initial(
-                        command.aggregate_id, command.tenant_id
-                    )),
+                    fingerprint=self._fingerprint(
+                        command, LifecycleRecord.initial(command.aggregate_id, command.tenant_id)
+                    ),
                 )
             )
             return
@@ -1147,11 +1166,16 @@ class Wave04LifecycleService:
             batch_ids=batch_ids,
             affected_patients=affected,
             dispensed_quantity=state.dispensed_quantity
-            + (command.quantity if command.operation in (
-                Wave04Operation.DISPENSE_FULL,
-                Wave04Operation.DISPENSE_PARTIAL,
-                Wave04Operation.REPLAY_OFFLINE,
-            ) else 0),
+            + (
+                command.quantity
+                if command.operation
+                in (
+                    Wave04Operation.DISPENSE_FULL,
+                    Wave04Operation.DISPENSE_PARTIAL,
+                    Wave04Operation.REPLAY_OFFLINE,
+                )
+                else 0
+            ),
             integrity_hash=hashlib.sha256(
                 f"{fingerprint}:{state.integrity_hash}:{new_state.value}:{state.version + 1}".encode()
             ).hexdigest(),

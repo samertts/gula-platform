@@ -55,7 +55,10 @@ def test_platform_core_synthetic_slice(authorized_context, wave03_tenant, wave03
 
     # Authorization: a scoped read succeeds; an unscoped read is denied before
     # the wrapped clinical service is touched.
-    assert guard.get_encounter(owner, tenant_id=wave03_tenant, encounter_id=encounter.encounter_id) == encounter
+    assert (
+        guard.get_encounter(owner, tenant_id=wave03_tenant, encounter_id=encounter.encounter_id)
+        == encounter
+    )
     unscoped_viewer = Principal(
         principal_id=principal_id(),
         tenant_id=wave03_tenant,
@@ -88,7 +91,10 @@ def test_platform_core_synthetic_slice(authorized_context, wave03_tenant, wave03
 
     # Persistence: the guarded read returns the same frozen encounter from the
     # in-memory repository after all denials.
-    assert guard.get_encounter(owner, tenant_id=wave03_tenant, encounter_id=encounter.encounter_id) == encounter
+    assert (
+        guard.get_encounter(owner, tenant_id=wave03_tenant, encounter_id=encounter.encounter_id)
+        == encounter
+    )
 
     # Audit assertion: every allow and deny is recorded in the append-only,
     # hash-chained authorization audit log.

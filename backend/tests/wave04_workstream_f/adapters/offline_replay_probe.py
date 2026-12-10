@@ -104,7 +104,10 @@ class OfflineReplayProbe:
         assert self.journal.version_of(aggregate_key(event)) == expected
 
     def assert_enqueued_once(self, event: DomainEvent) -> None:
-        assert len([entry for entry in self.outbox.entries if entry.event.event_id == event.event_id]) == 1
+        assert (
+            len([entry for entry in self.outbox.entries if entry.event.event_id == event.event_id])
+            == 1
+        )
 
     def assert_event_id_reuse_rejected(self, event: DomainEvent, changed: DomainEvent) -> None:
         try:

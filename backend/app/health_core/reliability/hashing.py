@@ -55,9 +55,7 @@ def decode_checked_envelope(payload: bytes, *, schema: str, label: str) -> dict[
     body = {key: value for key, value in envelope.items() if key != "checksum"}
     expected = sha256_hex(canonical_json_bytes(body))
     if not isinstance(supplied, str) or supplied != expected:
-        raise ChecksumMismatchError(
-            f"{label} checksum mismatch", details={"label": label}
-        )
+        raise ChecksumMismatchError(f"{label} checksum mismatch", details={"label": label})
     return body
 
 

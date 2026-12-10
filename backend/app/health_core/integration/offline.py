@@ -155,7 +155,9 @@ class ReplayJournal:
         )
 
 
-def replay(outbox: OfflineOutbox, journal: ReplayJournal | None = None) -> tuple[ApplyDecision, ...]:
+def replay(
+    outbox: OfflineOutbox, journal: ReplayJournal | None = None
+) -> tuple[ApplyDecision, ...]:
     """Replay an outbox in deterministic order into the given (or a new) journal."""
     target = journal if journal is not None else ReplayJournal()
     return tuple(target.apply(entry.event) for entry in outbox.ordered_entries())

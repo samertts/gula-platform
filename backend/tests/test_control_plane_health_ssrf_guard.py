@@ -4,6 +4,7 @@ All DNS answers and HTTP responses are faked; these tests never open a network
 connection.  An autouse guard turns any unexpected ``socket.getaddrinfo`` call
 into a test failure.
 """
+
 from __future__ import annotations
 
 import gzip
@@ -62,7 +63,9 @@ def _isolated_dns(monkeypatch: pytest.MonkeyPatch) -> None:
     ) -> list[tuple[Any, ...]]:
         key = host.lower().rstrip(".")
         if key not in _DNS_ANSWERS:
-            raise AssertionError(f"Unexpected DNS lookup for {host!r}; tests must never use real DNS")
+            raise AssertionError(
+                f"Unexpected DNS lookup for {host!r}; tests must never use real DNS"
+            )
         return _fake_addrinfo(port or 0, _DNS_ANSWERS[key])
 
     monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
@@ -125,7 +128,9 @@ class _FakeClient:
         return _FakeStreamContext(_FakeStreamResponse())
 
     async def get(self, url: str, **_kwargs: Any) -> _FakeStreamResponse:
-        raise AssertionError("check_component must stream responses, not buffer them via client.get")
+        raise AssertionError(
+            "check_component must stream responses, not buffer them via client.get"
+        )
 
 
 @pytest.fixture
@@ -144,7 +149,9 @@ def _aggregator_with_endpoint(endpoint: str) -> HealthAggregator:
 
 
 def test_validate_health_endpoint_accepts_loopback_http() -> None:
-    assert validate_health_endpoint("http://127.0.0.1:8080/health/") == "http://127.0.0.1:8080/health/"
+    assert (
+        validate_health_endpoint("http://127.0.0.1:8080/health/") == "http://127.0.0.1:8080/health/"
+    )
 
 
 def test_validate_health_endpoint_accepts_ipv6_loopback() -> None:
@@ -155,7 +162,10 @@ def test_validate_health_endpoint_accepts_configured_https_host(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv(_ALLOWED_HOSTS_ENV, " health.internal.example , other.example ")
-    assert validate_health_endpoint("https://health.internal.example/health/") == "https://health.internal.example/health/"
+    assert (
+        validate_health_endpoint("https://health.internal.example/health/")
+        == "https://health.internal.example/health/"
+    )
 
 
 @pytest.mark.parametrize(
@@ -235,7 +245,10 @@ def test_loopback_dns_answer_requires_explicit_optin(monkeypatch: pytest.MonkeyP
     with pytest.raises(ValueError, match="GULA_CONTROL_PLANE_HEALTH_ALLOW_LOOPBACK"):
         validate_health_endpoint("https://loopback.example/health/")
     monkeypatch.setenv(_ALLOW_LOOPBACK_ENV, "true")
-    assert validate_health_endpoint("https://loopback.example/health/") == "https://loopback.example/health/"
+    assert (
+        validate_health_endpoint("https://loopback.example/health/")
+        == "https://loopback.example/health/"
+    )
 
 
 def test_literal_loopback_host_must_resolve_to_loopback(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -401,9 +414,7 @@ async def test_idn_host_uses_ascii_host_header_and_punycode_sni(
         )
     ]
     method, url, kwargs = fake_client.calls[0]
-    request = httpx.Request(
-        method, url, headers=kwargs["headers"], extensions=kwargs["extensions"]
-    )
+    request = httpx.Request(method, url, headers=kwargs["headers"], extensions=kwargs["extensions"])
     assert request.headers["Host"] == "xn--sant-epa.example"
     assert (b"Host", b"xn--sant-epa.example") in request.headers.raw
 
@@ -430,9 +441,7 @@ async def test_idn_host_header_preserves_explicit_port(
     assert health.status == "healthy"
     assert fake_client.calls[0][2]["headers"]["Host"] == "xn--sant-epa.example:443"
     method, url, kwargs = fake_client.calls[0]
-    request = httpx.Request(
-        method, url, headers=kwargs["headers"], extensions=kwargs["extensions"]
-    )
+    request = httpx.Request(method, url, headers=kwargs["headers"], extensions=kwargs["extensions"])
     assert request.headers["Host"] == "xn--sant-epa.example:443"
 
 

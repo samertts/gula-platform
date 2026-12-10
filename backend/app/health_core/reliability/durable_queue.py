@@ -419,11 +419,15 @@ def _coerce_event(raw: object) -> EventValidation:
     elif isinstance(raw, Mapping):
         data = dict(raw)
     else:
-        return EventValidation(QueueStatus.REJECTED, QueueReason.MALFORMED_EVENT, None, "event must be an object")
+        return EventValidation(
+            QueueStatus.REJECTED, QueueReason.MALFORMED_EVENT, None, "event must be an object"
+        )
 
     event_id = data.get("event_id")
     if event_id is None or (isinstance(event_id, str) and not event_id.strip()):
-        return EventValidation(QueueStatus.REJECTED, QueueReason.MISSING_EVENT_ID, None, "event_id is required")
+        return EventValidation(
+            QueueStatus.REJECTED, QueueReason.MISSING_EVENT_ID, None, "event_id is required"
+        )
     entity_key = data.get("entity_key")
     if entity_key is None or (isinstance(entity_key, str) and not entity_key.strip()):
         return EventValidation(
@@ -435,7 +439,10 @@ def _coerce_event(raw: object) -> EventValidation:
         value = data.get(name)
         if not isinstance(value, str) or not value:
             return EventValidation(
-                QueueStatus.REJECTED, QueueReason.MALFORMED_EVENT, None, f"{name} must be a non-empty string"
+                QueueStatus.REJECTED,
+                QueueReason.MALFORMED_EVENT,
+                None,
+                f"{name} must be a non-empty string",
             )
         identifiers[name] = value
     for name in ("event_id", "entity_key", "tenant_id", "facility_id"):
@@ -452,7 +459,10 @@ def _coerce_event(raw: object) -> EventValidation:
     version = data.get("version", 1)
     if isinstance(version, bool) or not isinstance(version, int) or version < 1:
         return EventValidation(
-            QueueStatus.REJECTED, QueueReason.MALFORMED_EVENT, None, "version must be a positive integer"
+            QueueStatus.REJECTED,
+            QueueReason.MALFORMED_EVENT,
+            None,
+            "version must be a positive integer",
         )
     payload = data.get("payload", {})
     if not isinstance(payload, dict) or any(not isinstance(key, str) for key in payload):
@@ -578,7 +588,9 @@ class DurableEventQueue:
         ):
             return replace(failure, detail="log terminal anchors are missing or malformed"), ()
         if record_count != len(raw_entries) or last_sequence != len(raw_entries):
-            return replace(failure, detail="log record count or last sequence does not match entries"), ()
+            return replace(
+                failure, detail="log record count or last sequence does not match entries"
+            ), ()
 
         entries: list[LogEntry] = []
         previous_hash = GENESIS_HASH
@@ -602,7 +614,9 @@ class DurableEventQueue:
             except (KeyError, TypeError, ValueError):
                 return replace(failure, detail=f"log entry {index} is malformed"), ()
             if entry.sequence != index or entry.operation not in LOG_OPERATIONS:
-                return replace(failure, detail=f"log entry {index} sequence or operation is invalid"), ()
+                return replace(
+                    failure, detail=f"log entry {index} sequence or operation is invalid"
+                ), ()
             if entry.previous_hash != previous_hash:
                 return replace(failure, detail=f"log entry {index} has a broken link"), ()
             if sha256_hex(canonical_json_bytes(entry.body())) != entry.entry_hash:
@@ -611,7 +625,9 @@ class DurableEventQueue:
             previous_hash = entry.entry_hash
         if anchored_head != previous_hash:
             return replace(failure, detail="log anchored head does not match its chain"), ()
-        if self._anchor_count and (record_count != self._anchor_count or anchored_head != self._anchor_head):
+        if self._anchor_count and (
+            record_count != self._anchor_count or anchored_head != self._anchor_head
+        ):
             return replace(failure, detail="log anchors do not match in-process anchors"), ()
         return (
             LogVerification(QueueStatus.OK, QueueReason.ACCEPTED, len(entries), "log verified"),
@@ -630,10 +646,15 @@ class DurableEventQueue:
         """Register the handler used for an event type during delivery and replay."""
         if not isinstance(event_type, str) or not event_type or not callable(handler):
             return HandlerResult(
-                QueueStatus.REJECTED, QueueReason.MALFORMED_EVENT, str(event_type), "invalid handler registration"
+                QueueStatus.REJECTED,
+                QueueReason.MALFORMED_EVENT,
+                str(event_type),
+                "invalid handler registration",
             )
         self._handlers[event_type] = handler
-        return HandlerResult(QueueStatus.OK, QueueReason.HANDLER_REGISTERED, event_type, "handler registered")
+        return HandlerResult(
+            QueueStatus.OK, QueueReason.HANDLER_REGISTERED, event_type, "handler registered"
+        )
 
     def enqueue(self, event: QueueEvent | Mapping[str, object]) -> EnqueueResult:
         """Validate and append an event exactly once by ``event_id``."""
@@ -664,7 +685,11 @@ class DurableEventQueue:
         self._states[safe_event.event_id] = EventState.PENDING
         self._attempts[safe_event.event_id] = []
         return EnqueueResult(
-            QueueStatus.OK, QueueReason.ACCEPTED, safe_event.event_id, entry.sequence, "event appended"
+            QueueStatus.OK,
+            QueueReason.ACCEPTED,
+            safe_event.event_id,
+            entry.sequence,
+            "event appended",
         )
 
     def _scope_reason(self, event: QueueEvent) -> QueueReason | None:
@@ -679,11 +704,18 @@ class DurableEventQueue:
         event = self._events.get(event_id)
         if event is None:
             return TransactionResult(
-                QueueStatus.REJECTED, QueueReason.UNKNOWN_EVENT, str(event_id), 0, EventState.PENDING, "unknown event"
+                QueueStatus.REJECTED,
+                QueueReason.UNKNOWN_EVENT,
+                str(event_id),
+                0,
+                EventState.PENDING,
+                "unknown event",
             )
         scope = self._scope_reason(event)
         if scope is not None:
-            return TransactionResult(QueueStatus.REJECTED, scope, event_id, 0, EventState.PENDING, "scope mismatch")
+            return TransactionResult(
+                QueueStatus.REJECTED, scope, event_id, 0, EventState.PENDING, "scope mismatch"
+            )
         if event_id in self._processed_keys:
             return TransactionResult(
                 QueueStatus.DUPLICATE,
@@ -705,7 +737,12 @@ class DurableEventQueue:
         entry = self._append("BEGIN", event, {"state": EventState.IN_FLIGHT.value})
         self._states[event_id] = EventState.IN_FLIGHT
         return TransactionResult(
-            QueueStatus.OK, QueueReason.ACCEPTED, event_id, entry.sequence, EventState.IN_FLIGHT, "transaction begun"
+            QueueStatus.OK,
+            QueueReason.ACCEPTED,
+            event_id,
+            entry.sequence,
+            EventState.IN_FLIGHT,
+            "transaction begun",
         )
 
     def _dead_letter(self, event: QueueEvent, attempts: tuple[AttemptRecord, ...]) -> None:
@@ -746,12 +783,20 @@ class DurableEventQueue:
                 error_type = type(exc).__name__
                 error_digest = sha256_hex(str(exc).encode("utf-8"))[:MAX_ERROR_CHARS]
                 delay = self.config.delay_for(attempt_no)
-                record = AttemptRecord(attempt_no, at_ms, AttemptOutcome.FAILED, delay, error_type, error_digest)
+                record = AttemptRecord(
+                    attempt_no, at_ms, AttemptOutcome.FAILED, delay, error_type, error_digest
+                )
                 self._append(
                     "ATTEMPT",
                     event,
-                    {"attempt": attempt_no, "at_ms": at_ms, "outcome": AttemptOutcome.FAILED.value,
-                     "delay_ms": delay, "error_type": error_type, "error_digest": error_digest},
+                    {
+                        "attempt": attempt_no,
+                        "at_ms": at_ms,
+                        "outcome": AttemptOutcome.FAILED.value,
+                        "delay_ms": delay,
+                        "error_type": error_type,
+                        "error_digest": error_digest,
+                    },
                 )
                 attempts.append(record)
                 if delay:
@@ -761,8 +806,12 @@ class DurableEventQueue:
             self._append(
                 "ATTEMPT",
                 event,
-                {"attempt": attempt_no, "at_ms": at_ms, "outcome": AttemptOutcome.SUCCEEDED.value,
-                 "delay_ms": 0},
+                {
+                    "attempt": attempt_no,
+                    "at_ms": at_ms,
+                    "outcome": AttemptOutcome.SUCCEEDED.value,
+                    "delay_ms": 0,
+                },
             )
             attempts.append(record)
             trace = tuple(item.delay_ms for item in attempts if item.delay_ms)
@@ -792,22 +841,43 @@ class DurableEventQueue:
         event = self._events.get(event_id)
         if event is None:
             return DeliveryResult(
-                QueueStatus.REJECTED, QueueReason.UNKNOWN_EVENT, str(event_id), (), (), EventState.PENDING,
+                QueueStatus.REJECTED,
+                QueueReason.UNKNOWN_EVENT,
+                str(event_id),
+                (),
+                (),
+                EventState.PENDING,
                 "unknown event",
             )
         scope = self._scope_reason(event)
         if scope is not None:
             return DeliveryResult(
-                QueueStatus.REJECTED, scope, event_id, (), (), self._states[event_id], "scope mismatch"
+                QueueStatus.REJECTED,
+                scope,
+                event_id,
+                (),
+                (),
+                self._states[event_id],
+                "scope mismatch",
             )
         if self._states[event_id] is not EventState.IN_FLIGHT:
             return DeliveryResult(
-                QueueStatus.REJECTED, QueueReason.NOT_IN_FLIGHT, event_id, (), (), self._states[event_id],
+                QueueStatus.REJECTED,
+                QueueReason.NOT_IN_FLIGHT,
+                event_id,
+                (),
+                (),
+                self._states[event_id],
                 "begin must precede delivery",
             )
         if not callable(handler):
             return DeliveryResult(
-                QueueStatus.REJECTED, QueueReason.MALFORMED_EVENT, event_id, (), (), self._states[event_id],
+                QueueStatus.REJECTED,
+                QueueReason.MALFORMED_EVENT,
+                event_id,
+                (),
+                (),
+                self._states[event_id],
                 "handler is not callable",
             )
         return self._run_attempts(event, handler)
@@ -817,22 +887,39 @@ class DurableEventQueue:
         event = self._events.get(event_id)
         if event is None:
             return CommitResult(
-                QueueStatus.REJECTED, QueueReason.UNKNOWN_EVENT, str(event_id), EventState.PENDING, None,
+                QueueStatus.REJECTED,
+                QueueReason.UNKNOWN_EVENT,
+                str(event_id),
+                EventState.PENDING,
+                None,
                 "unknown event",
             )
         scope = self._scope_reason(event)
         if scope is not None:
             return CommitResult(
-                QueueStatus.REJECTED, scope, event_id, self._states[event_id], None, "scope mismatch"
+                QueueStatus.REJECTED,
+                scope,
+                event_id,
+                self._states[event_id],
+                None,
+                "scope mismatch",
             )
         if event_id in self._processed_keys:
             return CommitResult(
-                QueueStatus.DUPLICATE, QueueReason.ALREADY_COMMITTED, event_id, EventState.COMMITTED, None,
+                QueueStatus.DUPLICATE,
+                QueueReason.ALREADY_COMMITTED,
+                event_id,
+                EventState.COMMITTED,
+                None,
                 "event already committed",
             )
         if self._states[event_id] is not EventState.IN_FLIGHT:
             return CommitResult(
-                QueueStatus.REJECTED, QueueReason.NOT_IN_FLIGHT, event_id, self._states[event_id], None,
+                QueueStatus.REJECTED,
+                QueueReason.NOT_IN_FLIGHT,
+                event_id,
+                self._states[event_id],
+                None,
                 "begin must precede commit",
             )
 
@@ -863,17 +950,30 @@ class DurableEventQueue:
             self._conflicts[conflict_id] = conflict
             self._states[event_id] = EventState.QUARANTINED
             return CommitResult(
-                QueueStatus.QUARANTINED, QueueReason.VERSION_CONFLICT, event_id, EventState.QUARANTINED,
-                conflict_id, "divergent version quarantined; no overwrite",
+                QueueStatus.QUARANTINED,
+                QueueReason.VERSION_CONFLICT,
+                event_id,
+                EventState.QUARANTINED,
+                conflict_id,
+                "divergent version quarantined; no overwrite",
             )
 
-        self._append("COMMIT", event, {"state": EventState.COMMITTED.value, "payload_digest": event.payload_digest})
+        self._append(
+            "COMMIT",
+            event,
+            {"state": EventState.COMMITTED.value, "payload_digest": event.payload_digest},
+        )
         self._entity_versions[scope_key] = event.version
         self._entity_digests[scope_key] = event.payload_digest
         self._processed_keys.add(event_id)
         self._states[event_id] = EventState.COMMITTED
         return CommitResult(
-            QueueStatus.OK, QueueReason.COMMITTED, event_id, EventState.COMMITTED, None, "event committed"
+            QueueStatus.OK,
+            QueueReason.COMMITTED,
+            event_id,
+            EventState.COMMITTED,
+            None,
+            "event committed",
         )
 
     @staticmethod
@@ -890,15 +990,30 @@ class DurableEventQueue:
         """Convenience transaction: ``begin -> deliver -> commit``."""
         if event_id in self._processed_keys:
             return ProcessResult(
-                QueueStatus.DUPLICATE, QueueReason.ALREADY_COMMITTED, str(event_id), None, None, None,
+                QueueStatus.DUPLICATE,
+                QueueReason.ALREADY_COMMITTED,
+                str(event_id),
+                None,
+                None,
+                None,
                 "event already committed",
             )
         begun = self.begin(event_id)
         if begun.status is QueueStatus.REJECTED or begun.status is QueueStatus.DUPLICATE:
-            return ProcessResult(begun.status, begun.reason, str(event_id), None, None, None, begun.detail)
+            return ProcessResult(
+                begun.status, begun.reason, str(event_id), None, None, None, begun.detail
+            )
         delivery = self.deliver(event_id, handler)
         if delivery.status is not QueueStatus.OK:
-            return ProcessResult(delivery.status, delivery.reason, str(event_id), delivery, None, None, delivery.detail)
+            return ProcessResult(
+                delivery.status,
+                delivery.reason,
+                str(event_id),
+                delivery,
+                None,
+                None,
+                delivery.detail,
+            )
         committed = self.commit(event_id)
         return ProcessResult(
             committed.status,
@@ -932,34 +1047,68 @@ class DurableEventQueue:
         conflict = self._conflicts.get(conflict_id)
         if conflict is None:
             return ResolutionResult(
-                QueueStatus.REJECTED, QueueReason.UNKNOWN_CONFLICT, str(conflict_id), "", action, None, 0,
+                QueueStatus.REJECTED,
+                QueueReason.UNKNOWN_CONFLICT,
+                str(conflict_id),
+                "",
+                action,
+                None,
+                0,
                 "unknown conflict",
             )
         if conflict.state is ConflictState.RESOLVED:
             if conflict.resolution_action is action and conflict.chosen_version == chosen_input:
                 return ResolutionResult(
-                    QueueStatus.DUPLICATE, QueueReason.ALREADY_RESOLVED, conflict_id,
-                    conflict.resolution_id or "", action, conflict.chosen_version, 0,
+                    QueueStatus.DUPLICATE,
+                    QueueReason.ALREADY_RESOLVED,
+                    conflict_id,
+                    conflict.resolution_id or "",
+                    action,
+                    conflict.chosen_version,
+                    0,
                     "resolution already applied",
                 )
             return ResolutionResult(
-                QueueStatus.REJECTED, QueueReason.CONFLICT_ALREADY_DECIDED, conflict_id,
-                conflict.resolution_id or "", action, conflict.chosen_version, 0,
+                QueueStatus.REJECTED,
+                QueueReason.CONFLICT_ALREADY_DECIDED,
+                conflict_id,
+                conflict.resolution_id or "",
+                action,
+                conflict.chosen_version,
+                0,
                 "conflict already resolved differently",
             )
         if conflict.tenant_id != self.config.tenant_id:
             return ResolutionResult(
-                QueueStatus.REJECTED, QueueReason.TENANT_MISMATCH, conflict_id, "", action, None, 0,
+                QueueStatus.REJECTED,
+                QueueReason.TENANT_MISMATCH,
+                conflict_id,
+                "",
+                action,
+                None,
+                0,
                 "conflict belongs to another tenant",
             )
         if conflict.facility_id != self.config.facility_id:
             return ResolutionResult(
-                QueueStatus.REJECTED, QueueReason.FACILITY_MISMATCH, conflict_id, "", action, None, 0,
+                QueueStatus.REJECTED,
+                QueueReason.FACILITY_MISMATCH,
+                conflict_id,
+                "",
+                action,
+                None,
+                0,
                 "conflict belongs to another facility",
             )
         if isinstance(chosen_input, bool) or not isinstance(chosen_input, int) or chosen_input < 1:
             return ResolutionResult(
-                QueueStatus.REJECTED, QueueReason.MALFORMED_EVENT, conflict_id, "", action, None, 0,
+                QueueStatus.REJECTED,
+                QueueReason.MALFORMED_EVENT,
+                conflict_id,
+                "",
+                action,
+                None,
+                0,
                 "chosen_version must be a positive integer",
             )
 
@@ -1000,8 +1149,14 @@ class DurableEventQueue:
         self._states[conflict.event_id] = EventState.RESOLVED
         self._processed_keys.add(conflict.event_id)
         return ResolutionResult(
-            QueueStatus.OK, QueueReason.RESOLVED, conflict_id, resolution_id, action, chosen_version,
-            entry.sequence, "conflict resolved explicitly",
+            QueueStatus.OK,
+            QueueReason.RESOLVED,
+            conflict_id,
+            resolution_id,
+            action,
+            chosen_version,
+            entry.sequence,
+            "conflict resolved explicitly",
         )
 
     # -- crash, recovery and queries ------------------------------------
@@ -1204,4 +1359,6 @@ class DurableEventQueue:
 
     def entity_version(self, entity_key: str) -> int | None:
         """Currently committed version of an entity in this queue's scope."""
-        return self._entity_versions.get((self.config.tenant_id, self.config.facility_id, str(entity_key)))
+        return self._entity_versions.get(
+            (self.config.tenant_id, self.config.facility_id, str(entity_key))
+        )

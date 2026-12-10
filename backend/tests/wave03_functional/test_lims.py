@@ -28,7 +28,9 @@ def test_lims_synthetic_slice(authorized_context, wave03_tenant, wave03_event_bu
     guard = authorized_context
     bus, received = wave03_event_bus
 
-    patient = guard._clinical.identity.register_patient(tenant_id=wave03_tenant, label="wave03-lims")
+    patient = guard._clinical.identity.register_patient(
+        tenant_id=wave03_tenant, label="wave03-lims"
+    )
     lab_actor = Principal(
         principal_id=principal_id(),
         tenant_id=wave03_tenant,
@@ -64,9 +66,12 @@ def test_lims_synthetic_slice(authorized_context, wave03_tenant, wave03_event_bu
             to_status=SpecimenStatus.FINAL,
             actor_id=principal_id(),
         )
-    assert guard.get_specimen(
-        lab_actor, tenant_id=wave03_tenant, specimen_id=specimen.specimen_id
-    ).status is SpecimenStatus.REGISTERED
+    assert (
+        guard.get_specimen(
+            lab_actor, tenant_id=wave03_tenant, specimen_id=specimen.specimen_id
+        ).status
+        is SpecimenStatus.REGISTERED
+    )
 
     specimen = guard.transition_specimen(
         lab_actor,

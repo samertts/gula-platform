@@ -153,7 +153,9 @@ class _AssignmentRepo:
         return [item for item in self._items if item.person_id == person_id]
 
     async def find_by_organization_id(self, org_id: str) -> list[Assignment]:
-        return [item for item in self._items if str(item.clinical_organization_resource_id) == org_id]
+        return [
+            item for item in self._items if str(item.clinical_organization_resource_id) == org_id
+        ]
 
 
 class _PolicyRepo:
@@ -262,11 +264,21 @@ class SyntheticRuleBoundary:
     def evaluate(self, *, domain: str, operation: Wave04Operation, reference: str) -> RuleDecision:
         del operation, reference
         if domain != self.domain:
-            return RuleDecision(RuleOutcome.NOT_APPROVED, self.rule_id, self.version, "domain mismatch")
+            return RuleDecision(
+                RuleOutcome.NOT_APPROVED, self.rule_id, self.version, "domain mismatch"
+            )
         return RuleDecision(self.outcome, self.rule_id, self.version)
 
 
-DOMAINS = ("clinical", "dose", "privilege", "official_id", "regulator", "legal_schedule", "controlled")
+DOMAINS = (
+    "clinical",
+    "dose",
+    "privilege",
+    "official_id",
+    "regulator",
+    "legal_schedule",
+    "controlled",
+)
 PERMISSIONS = tuple(f"synthetic.pharmacy.{operation.value}" for operation in Wave04Operation)
 
 
@@ -348,7 +360,9 @@ class RecordingAuditPort:
 
     @staticmethod
     def _digest(previous: str, values: Mapping[str, Any]) -> str:
-        material = f"{previous}:{json.dumps(values, sort_keys=True, ensure_ascii=False, default=str)}"
+        material = (
+            f"{previous}:{json.dumps(values, sort_keys=True, ensure_ascii=False, default=str)}"
+        )
         return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
     def record(
@@ -400,7 +414,9 @@ class RecordingAuditPort:
                 "resource_id": entry.resource_id,
                 "details": dict(entry.details),
             }
-            if entry.previous_hash != previous or entry.chain_hash != self._digest(previous, values):
+            if entry.previous_hash != previous or entry.chain_hash != self._digest(
+                previous, values
+            ):
                 return False
             previous = entry.chain_hash
         return True
@@ -503,7 +519,9 @@ class _FakeQuery:
         self._session = session
 
     def filter(self, *predicates: Any) -> _FakeQuery:
-        rows = [row for row in self._rows if all(_matches(row, predicate) for predicate in predicates)]
+        rows = [
+            row for row in self._rows if all(_matches(row, predicate) for predicate in predicates)
+        ]
         return _FakeQuery(rows, self._session)
 
     def with_for_update(self, **_: Any) -> _FakeQuery:
@@ -663,7 +681,9 @@ class Wave04Harness:
     lifecycle: Wave04LifecycleService
     pharmacy: PharmacyService
 
-    def state(self, aggregate_id: str = "SYN-W04-RX-0001", tenant_id: str = TENANT) -> LifecycleState:
+    def state(
+        self, aggregate_id: str = "SYN-W04-RX-0001", tenant_id: str = TENANT
+    ) -> LifecycleState:
         return self.repository.get(tenant_id=tenant_id, aggregate_id=aggregate_id).state
 
     def record(self, aggregate_id: str = "SYN-W04-RX-0001") -> LifecycleRecord:

@@ -118,7 +118,10 @@ def _is_ascii_digits(value: str) -> bool:
 
 def _has_control_or_whitespace(value: str) -> bool:
     """Detect ASCII control characters, DEL and any Unicode whitespace."""
-    return any(character.isspace() or ord(character) < 0x20 or ord(character) == 0x7F for character in value)
+    return any(
+        character.isspace() or ord(character) < 0x20 or ord(character) == 0x7F
+        for character in value
+    )
 
 
 def compute_loinc_check_digit(body: str) -> int:

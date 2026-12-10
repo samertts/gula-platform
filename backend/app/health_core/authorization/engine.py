@@ -309,9 +309,7 @@ class AuthorizationEngine:
         """Return currently effective grants for a principal (test/audit surface)."""
         moment = now or datetime.now(UTC)
         return tuple(
-            grant
-            for grant in self._grants.get(principal_id, ())
-            if grant.is_active(now=moment)
+            grant for grant in self._grants.get(principal_id, ()) if grant.is_active(now=moment)
         )
 
     def active_revocations(self, *, now: datetime | None = None) -> tuple[Revocation, ...]:
@@ -319,7 +317,9 @@ class AuthorizationEngine:
         moment = now or datetime.now(UTC)
         return tuple(record for record in self._revocations if record.is_active(now=moment))
 
-    def _effective_permissions(self, principal: Principal, *, now: datetime) -> frozenset[Permission]:
+    def _effective_permissions(
+        self, principal: Principal, *, now: datetime
+    ) -> frozenset[Permission]:
         """Union exact role permissions with authoritative, unexpired grants."""
         permissions: set[Permission] = set()
         for role in principal.roles:
@@ -385,15 +385,10 @@ class AuthorizationEngine:
             return deny(PolicyId.DENY_ORG_SCOPE)
         if resource.action in _FACILITY_ACTIONS and resource.facility_id is None:
             return deny(PolicyId.DENY_MISSING_ATTRIBUTE)
-        if (
-            resource.facility_id is not None
-            and resource.facility_id not in principal.facility_ids
-        ):
+        if resource.facility_id is not None and resource.facility_id not in principal.facility_ids:
             return deny(PolicyId.DENY_FACILITY_SCOPE)
         # Rule 5: patient-scoped actions need an explicit matching patient scope.
-        if (
-            resource.action in _PATIENT_ACTIONS or resource.patient_ref is not None
-        ) and (
+        if (resource.action in _PATIENT_ACTIONS or resource.patient_ref is not None) and (
             resource.patient_ref is None or resource.patient_ref not in principal.patient_scopes
         ):
             return deny(PolicyId.DENY_PATIENT_SCOPE)

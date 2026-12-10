@@ -129,7 +129,9 @@ def test_synthetic_unresolved_external_fk_note():
         }
     ]
     notes = classify_fk_comparison_notes(orm_fks, [], internal_table_names=set())
-    assert any(n.get("kind") in (FK_CLASS_UNRESOLVED_EXTERNAL, "UNRESOLVED_EXTERNAL_FK") for n in notes)
+    assert any(
+        n.get("kind") in (FK_CLASS_UNRESOLVED_EXTERNAL, "UNRESOLVED_EXTERNAL_FK") for n in notes
+    )
 
 
 def test_synthetic_invalid_fk_definition_note():
@@ -167,7 +169,9 @@ def test_synthetic_orm_database_fk_mismatch_note():
         }
     ]
     notes = classify_fk_comparison_notes(orm_fks, db_fks, internal_table_names={"t_internal"})
-    assert any(n.get("kind") in (FK_CLASS_ORM_DB_MISMATCH, "ORM_DATABASE_FK_MISMATCH") for n in notes)
+    assert any(
+        n.get("kind") in (FK_CLASS_ORM_DB_MISMATCH, "ORM_DATABASE_FK_MISMATCH") for n in notes
+    )
 
 
 def test_synthetic_composite_fk_mismatch_detection_shape():

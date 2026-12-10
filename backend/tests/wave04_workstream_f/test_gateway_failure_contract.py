@@ -14,7 +14,10 @@ from .adapters.gateway_failure_probe import GatewayFailureProbe, SyntheticGatewa
 
 def test_repeated_synthetic_fault_opens_breaker_and_short_circuits() -> None:
     probe = GatewayFailureProbe(failure_threshold=2)
-    probe.register_route("/synthetic/lab", lambda _request: (_ for _ in ()).throw(SyntheticGatewayFault("downstream unavailable")))
+    probe.register_route(
+        "/synthetic/lab",
+        lambda _request: (_ for _ in ()).throw(SyntheticGatewayFault("downstream unavailable")),
+    )
 
     for _ in range(2):
         with pytest.raises(SyntheticGatewayFault, match="downstream"):
@@ -29,7 +32,10 @@ def test_repeated_synthetic_fault_opens_breaker_and_short_circuits() -> None:
 
 def test_half_open_success_closes_breaker() -> None:
     probe = GatewayFailureProbe(failure_threshold=1)
-    probe.register_route("/synthetic/lab", lambda _request: (_ for _ in ()).throw(SyntheticGatewayFault("downstream unavailable")))
+    probe.register_route(
+        "/synthetic/lab",
+        lambda _request: (_ for _ in ()).throw(SyntheticGatewayFault("downstream unavailable")),
+    )
 
     with pytest.raises(SyntheticGatewayFault):
         probe.guarded_call("/synthetic/lab", {})

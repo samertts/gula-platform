@@ -360,14 +360,15 @@ def test_unknown_state_and_illegal_transition_are_rejected(monkeypatch) -> None:
     harness = build_harness(monkeypatch)
     from dataclasses import replace
 
-    record = replace(harness.repository.get(tenant_id="SYN-W04-TENANT-0001", aggregate_id="SYN-W04-RX-0001"), state="unknown")
+    record = replace(
+        harness.repository.get(tenant_id="SYN-W04-TENANT-0001", aggregate_id="SYN-W04-RX-0001"),
+        state="unknown",
+    )
     harness.repository.put(record)
     with pytest.raises(InvalidTransition):
         _create(harness)
     harness.repository.restore(harness.repository.snapshot())
-    harness.repository.put(
-        replace(record, state=LifecycleState.DISPENSED, version=0)
-    )
+    harness.repository.put(replace(record, state=LifecycleState.DISPENSED, version=0))
     with pytest.raises(InvalidTransition, match="illegal transition"):
         _create(harness)
     assert_no_outbox(harness)
@@ -473,9 +474,12 @@ def test_unapproved_rule_domains_are_blocked(monkeypatch, domain: str, operation
 def test_rule_boundary_decision_schema_rejects_unknown_outcome() -> None:
     from app.pharmacy.wave04_lifecycle import RuleDecision
 
-    assert RuleDecision.from_mapping(
-        {"outcome": "APPROVED", "rule_id": "SYN-RULE", "version": "1"}
-    ).outcome is RuleOutcome.APPROVED
+    assert (
+        RuleDecision.from_mapping(
+            {"outcome": "APPROVED", "rule_id": "SYN-RULE", "version": "1"}
+        ).outcome
+        is RuleOutcome.APPROVED
+    )
     with pytest.raises(InvalidLifecycleCommand):
         RuleDecision.from_mapping({"outcome": "APPROVED", "malicious": True})
 
@@ -495,14 +499,19 @@ def test_tenant_isolation_denies_foreign_actor(monkeypatch) -> None:
                 )
             )
         )
-    assert harness.repository.get(tenant_id=FOREIGN_TENANT, aggregate_id="SYN-W04-RX-0001").version == 0
+    assert (
+        harness.repository.get(tenant_id=FOREIGN_TENANT, aggregate_id="SYN-W04-RX-0001").version
+        == 0
+    )
     assert_no_outbox(harness)
 
 
 def test_failed_write_rolls_back_all_side_effects(monkeypatch) -> None:
     harness = build_harness(monkeypatch)
     seed_prescription(harness)
-    stock = harness.session.of_type(__import__("app.pharmacy.models", fromlist=["StockLevel"]).StockLevel)[0]
+    stock = harness.session.of_type(
+        __import__("app.pharmacy.models", fromlist=["StockLevel"]).StockLevel
+    )[0]
     before = stock.available_quantity
     with pytest.raises(Exception, match="synthetic failure injected"):
         run(

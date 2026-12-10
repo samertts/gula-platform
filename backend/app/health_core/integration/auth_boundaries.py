@@ -133,10 +133,7 @@ def validate_boundaries(
             errors.append(f"{kind}: {operation.value}")
         if rule.bypass_paths:
             errors.append(f"BYPASS_PATH: {operation.value}: {rule.bypass_paths}")
-        if (
-            is_write_operation(operation)
-            and rule.required_role is Role.SYNTHETIC_VIEWER
-        ):
+        if is_write_operation(operation) and rule.required_role is Role.SYNTHETIC_VIEWER:
             errors.append(f"VIEWER_WRITE: {operation.value}")
 
     return BoundaryValidation(errors=tuple(errors), checked_operations=expected)
@@ -147,9 +144,7 @@ def assert_valid_boundaries(boundaries: Iterable[AuthBoundary]) -> None:
     validate_boundaries(boundaries).raise_if_invalid()
 
 
-def is_permitted(
-    boundaries: Iterable[AuthBoundary], operation: Operation, role: Role
-) -> bool:
+def is_permitted(boundaries: Iterable[AuthBoundary], operation: Operation, role: Role) -> bool:
     """Declarative permission check: exact role match, no hierarchy and no bypass."""
     rules = tuple(boundaries)
     if role is Role.ANONYMOUS or not validate_boundaries(rules).is_valid:
@@ -157,9 +152,7 @@ def is_permitted(
     for rule in rules:
         if rule.operation is operation:
             return (
-                rule.required_role is role
-                and not rule.anonymous_allowed
-                and not rule.bypass_paths
+                rule.required_role is role and not rule.anonymous_allowed and not rule.bypass_paths
             )
     return False
 

@@ -268,7 +268,9 @@ def test_curated_code_with_mismatched_digit_is_rejected_invalid() -> None:
 
 
 @pytest.mark.parametrize("code", ["99999-9", "00000-0", "12345-1", "12345-0", "4544-3"])
-def test_non_curated_well_formed_codes_remain_unverified_even_with_valid_checksum(code: str) -> None:
+def test_non_curated_well_formed_codes_remain_unverified_even_with_valid_checksum(
+    code: str,
+) -> None:
     result = LoincValidator().validate(code)
     assert result.status is ValidationStatus.UNVERIFIED
     assert result.accepted is False

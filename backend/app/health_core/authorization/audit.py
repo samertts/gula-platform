@@ -54,7 +54,9 @@ def _canonical_bytes(payload: dict[str, object]) -> bytes:
 
 def compute_record_hash(payload: dict[str, object], previous_hash: str) -> str:
     """Return the SHA-256 binding of a record payload to its predecessor."""
-    return hashlib.sha256(_canonical_bytes(payload) + b"|" + previous_hash.encode("utf-8")).hexdigest()
+    return hashlib.sha256(
+        _canonical_bytes(payload) + b"|" + previous_hash.encode("utf-8")
+    ).hexdigest()
 
 
 @dataclass(frozen=True, slots=True)

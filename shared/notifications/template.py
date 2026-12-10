@@ -74,7 +74,9 @@ class NotificationTemplate:
         # body values are formatted for the destination renderer.
         subject = _safe_format(channel_config.get("subject", ""), data, _escape_plain)
         body = _safe_format(
-            channel_config.get("body", ""), data, _escape_for_channel(channel),
+            channel_config.get("body", ""),
+            data,
+            _escape_for_channel(channel),
         )
         return {
             "subject": subject,

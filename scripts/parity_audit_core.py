@@ -1,4 +1,5 @@
 """Pure helpers for DB-DRIFT parity comparison (testable without DB/ORM import)."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -39,7 +40,9 @@ def _canonical_fk_shape(orm_fk: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def classify_orm_fk_dict(orm_fk: dict[str, Any], *, internal_table_names: set | None = None) -> dict[str, Any]:
+def classify_orm_fk_dict(
+    orm_fk: dict[str, Any], *, internal_table_names: set | None = None
+) -> dict[str, Any]:
     """Canonical classification for an auditor- or Inspector-shaped ORM FK dict.
 
     Semantics (canonical):
@@ -113,7 +116,9 @@ def normalize_pg_type_family_from_sqltype_name(python_type_name: str, type_repr:
     return "other"
 
 
-def compare_columns(orm_cols: list[dict[str, Any]], db_cols: list[dict[str, Any]]) -> dict[str, Any]:
+def compare_columns(
+    orm_cols: list[dict[str, Any]], db_cols: list[dict[str, Any]]
+) -> dict[str, Any]:
     """Compare column lists (each item has at least name, nullable; orm has type_normalized/type_repr; db has type/default)."""
     o = {c["name"]: c for c in orm_cols}
     d = {c["name"]: c for c in db_cols}
@@ -128,26 +133,45 @@ def compare_columns(orm_cols: list[dict[str, Any]], db_cols: list[dict[str, Any]
         dt = str(dc.get("type", "")).lower()
         if fam == "string":
             if "varchar" not in dt and "character varying" not in dt and "char(" not in dt:
-                type_mismatches.append({"column": k, "orm_family": fam, "orm_len": oc.get("type_normalized", {}).get("length"), "db_type": str(dc.get("type"))})
+                type_mismatches.append(
+                    {
+                        "column": k,
+                        "orm_family": fam,
+                        "orm_len": oc.get("type_normalized", {}).get("length"),
+                        "db_type": str(dc.get("type")),
+                    }
+                )
         elif fam == "text":
             if "text" not in dt:
-                type_mismatches.append({"column": k, "orm_family": fam, "db_type": str(dc.get("type"))})
+                type_mismatches.append(
+                    {"column": k, "orm_family": fam, "db_type": str(dc.get("type"))}
+                )
         elif fam == "integer":
             if "integer" not in dt and dt != "int" and "serial" not in dt:
-                type_mismatches.append({"column": k, "orm_family": fam, "db_type": str(dc.get("type"))})
+                type_mismatches.append(
+                    {"column": k, "orm_family": fam, "db_type": str(dc.get("type"))}
+                )
         elif fam == "boolean":
             if "bool" not in dt:
-                type_mismatches.append({"column": k, "orm_family": fam, "db_type": str(dc.get("type"))})
+                type_mismatches.append(
+                    {"column": k, "orm_family": fam, "db_type": str(dc.get("type"))}
+                )
         elif fam == "datetime":
             if "timestamp" not in dt and "datetime" not in dt:
-                type_mismatches.append({"column": k, "orm_family": fam, "db_type": str(dc.get("type"))})
+                type_mismatches.append(
+                    {"column": k, "orm_family": fam, "db_type": str(dc.get("type"))}
+                )
         elif fam == "numeric":
             if "numeric" not in dt and "decimal" not in dt:
-                type_mismatches.append({"column": k, "orm_family": fam, "db_type": str(dc.get("type"))})
+                type_mismatches.append(
+                    {"column": k, "orm_family": fam, "db_type": str(dc.get("type"))}
+                )
         elif fam == "json" and "json" not in dt and "jsonb" not in dt:
             type_mismatches.append({"column": k, "orm_family": fam, "db_type": str(dc.get("type"))})
         if oc.get("nullable") != dc.get("nullable"):
-            null_mismatches.append({"column": k, "orm_nullable": oc.get("nullable"), "db_nullable": dc.get("nullable")})
+            null_mismatches.append(
+                {"column": k, "orm_nullable": oc.get("nullable"), "db_nullable": dc.get("nullable")}
+            )
         oh = oc.get("server_default") or oc.get("default")
         dh = dc.get("default")
         # Preserve distinction: only flag if ORM declares default/server_default but DB shows none.
@@ -192,7 +216,12 @@ def compare_fk_lists(orm_fks: list[dict[str, Any]], db_fks: list[dict[str, Any]]
     }
 
 
-def classify_fk_comparison_notes(orm_fks: list[dict[str, Any]], db_fks: list[dict[str, Any]], *, internal_table_names: set | None = None) -> list[dict[str, Any]]:
+def classify_fk_comparison_notes(
+    orm_fks: list[dict[str, Any]],
+    db_fks: list[dict[str, Any]],
+    *,
+    internal_table_names: set | None = None,
+) -> list[dict[str, Any]]:
     """Canonical FK classification notes for a table pair (pure).
 
     Inspector-shaped ORM FKs are compared by their full ordered constrained and
@@ -234,35 +263,54 @@ def classify_fk_comparison_notes(orm_fks: list[dict[str, Any]], db_fks: list[dic
                     if db_lists[0] != orm_lists[0]:
                         continue
                     if db_lists[1] != orm_lists[1]:
-                        notes.append({"kind": FK_CLASS_ORM_DB_MISMATCH, "detail": {"orm": cf, "db": dbf}})
+                        notes.append(
+                            {"kind": FK_CLASS_ORM_DB_MISMATCH, "detail": {"orm": cf, "db": dbf}}
+                        )
                         mismatch = True
                     else:
                         found = True
                 elif list(dbf.get("constrained_columns") or []) == [cf.get("column")]:
                     if list(dbf.get("referred_columns") or []) != [cf.get("referred_column")]:
-                        notes.append({"kind": FK_CLASS_ORM_DB_MISMATCH, "detail": {"orm": cf, "db": dbf}})
+                        notes.append(
+                            {"kind": FK_CLASS_ORM_DB_MISMATCH, "detail": {"orm": cf, "db": dbf}}
+                        )
                         mismatch = True
                     else:
                         found = True
             if mismatch:
                 pass
-            elif not found and (not internal_table_names or cf.get("referred_table") in internal_table_names):
+            elif not found and (
+                not internal_table_names or cf.get("referred_table") in internal_table_names
+            ):
                 notes.append({"kind": FK_CLASS_MISSING_DB, "detail": cf})
             elif not found:
-                notes.append({"kind": FK_CLASS_UNKNOWN, "detail": {"reason": "no matching db fk found; target not in internal set context", "orm": cf}})
+                notes.append(
+                    {
+                        "kind": FK_CLASS_UNKNOWN,
+                        "detail": {
+                            "reason": "no matching db fk found; target not in internal set context",
+                            "orm": cf,
+                        },
+                    }
+                )
         else:
             notes.append({"kind": FK_CLASS_UNKNOWN, "detail": cf})
     return notes
 
 
-
-def compare_indexes(orm_indexes: list[dict[str, Any]], db_indexes: list[dict[str, Any]]) -> dict[str, Any]:
+def compare_indexes(
+    orm_indexes: list[dict[str, Any]], db_indexes: list[dict[str, Any]]
+) -> dict[str, Any]:
     def norm(f):
         return (f.get("name"), bool(f.get("unique")), tuple(f.get("columns") or []))
 
     oset = {norm(f) for f in orm_indexes}
     dset = {norm(f) for f in db_indexes}
-    return {"orm_only": sorted([list(x) for x in oset - dset], key=str), "db_only": sorted([list(x) for x in dset - oset], key=str), "match": oset == dset}
+    return {
+        "orm_only": sorted([list(x) for x in oset - dset], key=str),
+        "db_only": sorted([list(x) for x in dset - oset], key=str),
+        "match": oset == dset,
+    }
 
 
 def compare_uniques(orm_uniques: list[Any], db_uniques: list[Any]) -> dict[str, Any]:
@@ -274,7 +322,11 @@ def compare_uniques(orm_uniques: list[Any], db_uniques: list[Any]) -> dict[str, 
 
     oset = {norm(u) for u in (orm_uniques or [])}
     dset = {norm(u) for u in (db_uniques or [])}
-    return {"orm_only": sorted([list(x) for x in oset - dset], key=str), "db_only": sorted([list(x) for x in dset - oset], key=str), "match": oset == dset}
+    return {
+        "orm_only": sorted([list(x) for x in oset - dset], key=str),
+        "db_only": sorted([list(x) for x in dset - oset], key=str),
+        "match": oset == dset,
+    }
 
 
 def compare_checks(orm_checks: list[Any], db_checks: list[Any]) -> dict[str, Any]:
@@ -285,4 +337,8 @@ def compare_checks(orm_checks: list[Any], db_checks: list[Any]) -> dict[str, Any
 
     oset = {norm(u) for u in (orm_checks or [])}
     dset = {norm(u) for u in (db_checks or [])}
-    return {"orm_only": sorted([list(x) for x in oset - dset], key=str), "db_only": sorted([list(x) for x in dset - oset], key=str), "match": oset == dset}
+    return {
+        "orm_only": sorted([list(x) for x in oset - dset], key=str),
+        "db_only": sorted([list(x) for x in dset - oset], key=str),
+        "match": oset == dset,
+    }

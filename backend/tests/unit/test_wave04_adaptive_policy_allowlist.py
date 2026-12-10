@@ -9,11 +9,13 @@ from pydantic import ValidationError
 
 
 def test_risk_policy_accepts_known_fields_only():
-    parsed = validate_risk_policy_update({
-        "name": "policy-a",
-        "risk_threshold_high": 80,
-        "enabled": True,
-    })
+    parsed = validate_risk_policy_update(
+        {
+            "name": "policy-a",
+            "risk_threshold_high": 80,
+            "enabled": True,
+        }
+    )
     assert parsed.changes() == {
         "name": "policy-a",
         "risk_threshold_high": 80,
@@ -51,11 +53,13 @@ def test_risk_policy_rejects_relationship_and_internal_attributes(attribute):
 
 
 def test_session_policy_accepts_known_fields_only():
-    parsed = validate_session_policy_update({
-        "max_sessions": 3,
-        "require_mfa": True,
-        "allowed_ips": {"ranges": ["10.0.0.0/8"]},
-    })
+    parsed = validate_session_policy_update(
+        {
+            "max_sessions": 3,
+            "require_mfa": True,
+            "allowed_ips": {"ranges": ["10.0.0.0/8"]},
+        }
+    )
     assert parsed.changes() == {
         "max_sessions": 3,
         "require_mfa": True,

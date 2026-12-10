@@ -72,7 +72,9 @@ def summarize_durations(
     )
 
 
-def run_pipeline_load(event_count: int, *, clock: Clock = time.perf_counter) -> PerformanceMeasurement:
+def run_pipeline_load(
+    event_count: int, *, clock: Clock = time.perf_counter
+) -> PerformanceMeasurement:
     """Measure enqueue and replay of ``event_count`` synthetic events.
 
     Internal correctness checks raise if any event is dropped, duplicated, missing
