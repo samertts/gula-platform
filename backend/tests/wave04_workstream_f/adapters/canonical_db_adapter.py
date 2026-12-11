@@ -102,9 +102,7 @@ class SyntheticStore:
     def rollback(self, tenant_id: str) -> None:
         committed_ids = {id(obj) for obj in self.committed}
         self.objects[:] = [obj for obj in self.objects if id(obj) in committed_ids]
-        self.tenants = {
-            key: value for key, value in self.tenants.items() if key in committed_ids
-        }
+        self.tenants = {key: value for key, value in self.tenants.items() if key in committed_ids}
 
     def snapshot_payload(self, tenant_id: str) -> tuple[dict[str, str], ...]:
         return tuple(item.to_dict() for item in self.snapshot(tenant_id))
@@ -153,9 +151,15 @@ def _matches(row: Any, predicate: Any) -> bool:
         if operator == "is_true":
             return value is True
         if operator == "is_not":
-            return value is not _literal(predicate.right) if hasattr(predicate, "right") else value is not True
+            return (
+                value is not _literal(predicate.right)
+                if hasattr(predicate, "right")
+                else value is not True
+            )
         if operator == "is_":
-            return value is _literal(predicate.right) if hasattr(predicate, "right") else value is True
+            return (
+                value is _literal(predicate.right) if hasattr(predicate, "right") else value is True
+            )
         if operator == "not_":
             return not bool(value)
         raise TypeError(f"unsupported unary operator: {operator}")
@@ -212,9 +216,12 @@ def _sort_key(expression: Any) -> tuple[Any, bool]:
         operator_name = getattr(operator, "__name__", "")
         modifier = getattr(current, "modifier", None)
         modifier_name = getattr(modifier, "__name__", "")
-        if operator_name in {"asc_op", "desc_op", "nullslast_op", "nullsfirst_op"} or modifier_name in {
-            "asc_op", "desc_op", "nullslast_op", "nullsfirst_op"
-        }:
+        if operator_name in {
+            "asc_op",
+            "desc_op",
+            "nullslast_op",
+            "nullsfirst_op",
+        } or modifier_name in {"asc_op", "desc_op", "nullslast_op", "nullsfirst_op"}:
             if operator_name == "desc_op" or modifier_name == "desc_op":
                 descending = True
             current = current.element
@@ -428,8 +435,7 @@ class SyntheticSession:
             rows = [
                 obj
                 for obj in rows
-                if getattr(obj, "lab_id", None) is None
-                or obj.lab_id in self.lab_ids
+                if getattr(obj, "lab_id", None) is None or obj.lab_id in self.lab_ids
             ]
         return SyntheticQuery(rows, session=self)
 
@@ -446,7 +452,7 @@ class SyntheticSession:
             entries = [
                 obj
                 for obj in self.store.objects
-                if type(obj).__name__ == "AuditLog"
+                if type(obj).__name__ == "AuditLog" and getattr(obj, "chain_hash", None)
             ]
             latest = max(entries, key=lambda entry: getattr(entry, "id", 0), default=None)
             chain_hash = getattr(latest, "chain_hash", None)
@@ -458,7 +464,9 @@ class SyntheticSession:
                 if type(obj).__name__ == "IdentityAuditEntry"
             ]
             if "entry_hash" in sql and "ORDER BY" in sql.upper():
-                latest = max(entries, key=lambda entry: getattr(entry, "occurred_at", 0), default=None)
+                latest = max(
+                    entries, key=lambda entry: getattr(entry, "occurred_at", 0), default=None
+                )
                 return SyntheticResult(
                     values=[latest] if latest is not None else [],
                     scalar=getattr(latest, "entry_hash", None),
@@ -471,7 +479,11 @@ class SyntheticSession:
     def _execute_update(self, statement: Any) -> SyntheticResult:
         model_name = str(getattr(getattr(statement, "table", None), "name", ""))
         model = next(
-            (item for item in {type(obj) for obj in self.store.objects} if getattr(item, "__tablename__", "") == model_name),
+            (
+                item
+                for item in {type(obj) for obj in self.store.objects}
+                if getattr(item, "__tablename__", "") == model_name
+            ),
             None,
         )
         if model is None:
@@ -479,7 +491,11 @@ class SyntheticSession:
         conditions: dict[str, Any] = {}
         whereclause = getattr(statement, "whereclause", None)
         if whereclause is not None:
-            for clause in [whereclause] if not isinstance(whereclause, BooleanClauseList) else whereclause.clauses:
+            for clause in (
+                [whereclause]
+                if not isinstance(whereclause, BooleanClauseList)
+                else whereclause.clauses
+            ):
                 if isinstance(clause, BinaryExpression):
                     operator = getattr(clause.operator, "__name__", "")
                     if operator == "eq":
