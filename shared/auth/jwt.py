@@ -20,10 +20,16 @@ def _make_key(secret: str) -> jwk.OctKey:
 
 
 def _validate_claims(claims: dict[str, Any]) -> None:
-    """Validate JWT claims (exp, iat) using joserfc's registry."""
+    """Validate JWT claims (exp, iat) using joserfc's registry.
+
+    A small leeway absorbs clock skew between token creation and validation.
+    Without it, a backward NTP/VM clock adjustment of one second makes a
+    freshly issued token fail the ``iat`` future check.
+    """
     registry = JWTClaimsRegistry(
         exp={"essential": True},
         iat={"essential": True},
+        leeway=60,
     )
     registry.validate(claims)
 

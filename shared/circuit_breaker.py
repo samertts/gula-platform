@@ -41,6 +41,43 @@ class CircuitBreaker:
                 logger.info("Circuit '%s' → HALF_OPEN (recovery timeout elapsed)", self._name)
         return self._state
 
+    def is_open(self) -> bool:
+        """Whether the circuit currently rejects requests."""
+        return self.state == CircuitState.OPEN
+
+    def allow_request(self) -> bool:
+        """Admission check for callers that guard work outside ``call``.
+
+        Returns ``False`` while OPEN and after the HALF_OPEN probe budget is
+        exhausted; returns ``True`` otherwise.
+        """
+        current = self.state
+        if current == CircuitState.OPEN:
+            return False
+        if current == CircuitState.HALF_OPEN:
+            self._half_open_calls += 1
+            if self._half_open_calls > self._half_open_max_calls:
+                return False
+        return True
+
+    def record_success(self) -> None:
+        """Record a successful guarded operation."""
+        self._on_success()
+
+    def record_failure(self) -> None:
+        """Record a failed guarded operation."""
+        self._on_failure()
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialise the breaker state for health/observability endpoints."""
+        return {
+            "name": self._name,
+            "state": self.state.value.lower(),
+            "failure_count": self._failure_count,
+            "failure_threshold": self._failure_threshold,
+            "recovery_timeout_s": self._recovery_timeout,
+        }
+
     def call(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
         current = self.state
         if current == CircuitState.OPEN:
@@ -68,7 +105,9 @@ class CircuitBreaker:
         self._last_failure_time = time.time()
         if self._failure_count >= self._failure_threshold:
             self._state = CircuitState.OPEN
-            logger.warning("Circuit '%s' → OPEN (threshold=%d)", self._name, self._failure_threshold)
+            logger.warning(
+                "Circuit '%s' → OPEN (threshold=%d)", self._name, self._failure_threshold
+            )
 
     def reset(self) -> None:
         self._state = CircuitState.CLOSED
