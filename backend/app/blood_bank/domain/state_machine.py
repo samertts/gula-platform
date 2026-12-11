@@ -4,6 +4,7 @@ This module is pure domain logic: persistence and authorization remain in the
 application layer, while every state change is checked against one canonical
 transition map.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -87,6 +88,7 @@ _TRANSITIONS: dict[str, set[str]] = {
     "incompatible": set(),
     "ordered_transfusion": {"verification", "cancelled"},
     "verification": {"started", "returned", "reaction_suspected"},
+    "verified": {"in_progress", "cancelled", "reaction_suspected"},
     "started": {"in_progress", "reaction_suspected"},
     "in_progress": {"completed", "reaction_suspected"},
     "completed": set(),
