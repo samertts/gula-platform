@@ -107,14 +107,7 @@
           "category": "unique_constraint_diff",
           "evidence": {
             "orm_only": [],
-            "db_only": [
-              [
-                "pharmacy_allergy_rules_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ]
-            ]
+            "db_only": [["pharmacy_allergy_rules_sync_id_key", ["sync_id"]]]
           },
           "classification": "investigate_normalization_and_real_diff",
           "note": "Compared by normalized (name, sorted columns) tuples in auditor; naming or column order representations can cause noise, but real diffs possible."
@@ -207,14 +200,7 @@
         },
         "unique_constraint_diff": true,
         "unique_orm_only": [],
-        "unique_db_only": [
-          [
-            "pharmacy_allergy_rules_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ]
-        ],
+        "unique_db_only": [["pharmacy_allergy_rules_sync_id_key", ["sync_id"]]],
         "check_constraint_diff": false,
         "check_orm_only": [],
         "check_db_only": []
@@ -316,27 +302,10 @@
         {
           "category": "unique_constraint_diff",
           "evidence": {
-            "orm_only": [
-              [
-                null,
-                [
-                  "guideline_code"
-                ]
-              ]
-            ],
+            "orm_only": [[null, ["guideline_code"]]],
             "db_only": [
-              [
-                "pharmacy_clinical_guidelines_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ],
-              [
-                "uq_pharmacy_guideline_code",
-                [
-                  "guideline_code"
-                ]
-              ]
+              ["pharmacy_clinical_guidelines_sync_id_key", ["sync_id"]],
+              ["uq_pharmacy_guideline_code", ["guideline_code"]]
             ]
           },
           "classification": "investigate_normalization_and_real_diff",
@@ -420,27 +389,10 @@
           "db": 4
         },
         "unique_constraint_diff": true,
-        "unique_orm_only": [
-          [
-            null,
-            [
-              "guideline_code"
-            ]
-          ]
-        ],
+        "unique_orm_only": [[null, ["guideline_code"]]],
         "unique_db_only": [
-          [
-            "pharmacy_clinical_guidelines_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ],
-          [
-            "uq_pharmacy_guideline_code",
-            [
-              "guideline_code"
-            ]
-          ]
+          ["pharmacy_clinical_guidelines_sync_id_key", ["sync_id"]],
+          ["uq_pharmacy_guideline_code", ["guideline_code"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -539,12 +491,7 @@
           "evidence": {
             "orm_only": [],
             "db_only": [
-              [
-                "pharmacy_contraindication_rules_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ]
+              ["pharmacy_contraindication_rules_sync_id_key", ["sync_id"]]
             ]
           },
           "classification": "investigate_normalization_and_real_diff",
@@ -639,12 +586,7 @@
         "unique_constraint_diff": true,
         "unique_orm_only": [],
         "unique_db_only": [
-          [
-            "pharmacy_contraindication_rules_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ]
+          ["pharmacy_contraindication_rules_sync_id_key", ["sync_id"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -779,14 +721,7 @@
           "category": "unique_constraint_diff",
           "evidence": {
             "orm_only": [],
-            "db_only": [
-              [
-                "pharmacy_dispense_queue_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ]
-            ]
+            "db_only": [["pharmacy_dispense_queue_sync_id_key", ["sync_id"]]]
           },
           "classification": "investigate_normalization_and_real_diff",
           "note": "Compared by normalized (name, sorted columns) tuples in auditor; naming or column order representations can cause noise, but real diffs possible."
@@ -939,12 +874,7 @@
         "unique_constraint_diff": true,
         "unique_orm_only": [],
         "unique_db_only": [
-          [
-            "pharmacy_dispense_queue_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ]
+          ["pharmacy_dispense_queue_sync_id_key", ["sync_id"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -1152,19 +1082,8 @@
           "evidence": {
             "orm_only": [],
             "db_only": [
-              [
-                "pharmacy_dispense_records_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ],
-              [
-                "uq_pharmacy_dispense_number",
-                [
-                  "dispense_number",
-                  "lab_id"
-                ]
-              ]
+              ["pharmacy_dispense_records_sync_id_key", ["sync_id"]],
+              ["uq_pharmacy_dispense_number", ["dispense_number", "lab_id"]]
             ]
           },
           "classification": "investigate_normalization_and_real_diff",
@@ -1424,19 +1343,8 @@
         "unique_constraint_diff": true,
         "unique_orm_only": [],
         "unique_db_only": [
-          [
-            "pharmacy_dispense_records_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ],
-          [
-            "uq_pharmacy_dispense_number",
-            [
-              "dispense_number",
-              "lab_id"
-            ]
-          ]
+          ["pharmacy_dispense_records_sync_id_key", ["sync_id"]],
+          ["uq_pharmacy_dispense_number", ["dispense_number", "lab_id"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -1574,14 +1482,7 @@
           "category": "unique_constraint_diff",
           "evidence": {
             "orm_only": [],
-            "db_only": [
-              [
-                "pharmacy_dose_guidelines_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ]
-            ]
+            "db_only": [["pharmacy_dose_guidelines_sync_id_key", ["sync_id"]]]
           },
           "classification": "investigate_normalization_and_real_diff",
           "note": "Compared by normalized (name, sorted columns) tuples in auditor; naming or column order representations can cause noise, but real diffs possible."
@@ -1709,12 +1610,7 @@
         "unique_constraint_diff": true,
         "unique_orm_only": [],
         "unique_db_only": [
-          [
-            "pharmacy_dose_guidelines_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ]
+          ["pharmacy_dose_guidelines_sync_id_key", ["sync_id"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -1851,20 +1747,8 @@
           "evidence": {
             "orm_only": [],
             "db_only": [
-              [
-                "pharmacy_drug_batches_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ],
-              [
-                "uq_pharmacy_batch",
-                [
-                  "batch_number",
-                  "drug_id",
-                  "lab_id"
-                ]
-              ]
+              ["pharmacy_drug_batches_sync_id_key", ["sync_id"]],
+              ["uq_pharmacy_batch", ["batch_number", "drug_id", "lab_id"]]
             ]
           },
           "classification": "investigate_normalization_and_real_diff",
@@ -1976,20 +1860,8 @@
         "unique_constraint_diff": true,
         "unique_orm_only": [],
         "unique_db_only": [
-          [
-            "pharmacy_drug_batches_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ],
-          [
-            "uq_pharmacy_batch",
-            [
-              "batch_number",
-              "drug_id",
-              "lab_id"
-            ]
-          ]
+          ["pharmacy_drug_batches_sync_id_key", ["sync_id"]],
+          ["uq_pharmacy_batch", ["batch_number", "drug_id", "lab_id"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -2104,27 +1976,10 @@
         {
           "category": "unique_constraint_diff",
           "evidence": {
-            "orm_only": [
-              [
-                null,
-                [
-                  "code"
-                ]
-              ]
-            ],
+            "orm_only": [[null, ["code"]]],
             "db_only": [
-              [
-                "pharmacy_drug_catalog_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ],
-              [
-                "uq_pharmacy_drug_code",
-                [
-                  "drug_code"
-                ]
-              ]
+              ["pharmacy_drug_catalog_sync_id_key", ["sync_id"]],
+              ["uq_pharmacy_drug_code", ["drug_code"]]
             ]
           },
           "classification": "investigate_normalization_and_real_diff",
@@ -2241,27 +2096,10 @@
           "db": 5
         },
         "unique_constraint_diff": true,
-        "unique_orm_only": [
-          [
-            null,
-            [
-              "code"
-            ]
-          ]
-        ],
+        "unique_orm_only": [[null, ["code"]]],
         "unique_db_only": [
-          [
-            "pharmacy_drug_catalog_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ],
-          [
-            "uq_pharmacy_drug_code",
-            [
-              "drug_code"
-            ]
-          ]
+          ["pharmacy_drug_catalog_sync_id_key", ["sync_id"]],
+          ["uq_pharmacy_drug_code", ["drug_code"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -2359,19 +2197,8 @@
           "evidence": {
             "orm_only": [],
             "db_only": [
-              [
-                "pharmacy_drug_interaction_rules_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ],
-              [
-                "uq_pharmacy_interaction_pair",
-                [
-                  "drug_id_a",
-                  "drug_id_b"
-                ]
-              ]
+              ["pharmacy_drug_interaction_rules_sync_id_key", ["sync_id"]],
+              ["uq_pharmacy_interaction_pair", ["drug_id_a", "drug_id_b"]]
             ]
           },
           "classification": "investigate_normalization_and_real_diff",
@@ -2456,19 +2283,8 @@
         "unique_constraint_diff": true,
         "unique_orm_only": [],
         "unique_db_only": [
-          [
-            "pharmacy_drug_interaction_rules_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ],
-          [
-            "uq_pharmacy_interaction_pair",
-            [
-              "drug_id_a",
-              "drug_id_b"
-            ]
-          ]
+          ["pharmacy_drug_interaction_rules_sync_id_key", ["sync_id"]],
+          ["uq_pharmacy_interaction_pair", ["drug_id_a", "drug_id_b"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -2568,14 +2384,7 @@
           "category": "unique_constraint_diff",
           "evidence": {
             "orm_only": [],
-            "db_only": [
-              [
-                "pharmacy_drug_monitoring_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ]
-            ]
+            "db_only": [["pharmacy_drug_monitoring_sync_id_key", ["sync_id"]]]
           },
           "classification": "investigate_normalization_and_real_diff",
           "note": "Compared by normalized (name, sorted columns) tuples in auditor; naming or column order representations can cause noise, but real diffs possible."
@@ -2671,12 +2480,7 @@
         "unique_constraint_diff": true,
         "unique_orm_only": [],
         "unique_db_only": [
-          [
-            "pharmacy_drug_monitoring_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ]
+          ["pharmacy_drug_monitoring_sync_id_key", ["sync_id"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -2838,14 +2642,7 @@
           "category": "unique_constraint_diff",
           "evidence": {
             "orm_only": [],
-            "db_only": [
-              [
-                "pharmacy_drug_returns_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ]
-            ]
+            "db_only": [["pharmacy_drug_returns_sync_id_key", ["sync_id"]]]
           },
           "classification": "investigate_normalization_and_real_diff",
           "note": "Compared by normalized (name, sorted columns) tuples in auditor; naming or column order representations can cause noise, but real diffs possible."
@@ -3024,14 +2821,7 @@
         },
         "unique_constraint_diff": true,
         "unique_orm_only": [],
-        "unique_db_only": [
-          [
-            "pharmacy_drug_returns_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ]
-        ],
+        "unique_db_only": [["pharmacy_drug_returns_sync_id_key", ["sync_id"]]],
         "check_constraint_diff": false,
         "check_orm_only": [],
         "check_db_only": []
@@ -3045,10 +2835,7 @@
       "difference_categories": [
         {
           "category": "missing_orm_columns_in_db",
-          "evidence": [
-            "fhir_id",
-            "fhir_resource_type"
-          ],
+          "evidence": ["fhir_id", "fhir_resource_type"],
           "classification": "potential_real_drift_if_confirmed",
           "note": "ORM defines columns not found in DB snapshot by name — needs manual confirmation against migration/inspector."
         },
@@ -3104,10 +2891,7 @@
         }
       ],
       "auditor_diffs_raw": {
-        "missing_orm_columns_in_db": [
-          "fhir_id",
-          "fhir_resource_type"
-        ],
+        "missing_orm_columns_in_db": ["fhir_id", "fhir_resource_type"],
         "db_only_columns": [],
         "type_mismatches": [],
         "nullability_mismatches": [],
@@ -3167,10 +2951,7 @@
       "difference_categories": [
         {
           "category": "missing_orm_columns_in_db",
-          "evidence": [
-            "fhir_id",
-            "fhir_resource_type"
-          ],
+          "evidence": ["fhir_id", "fhir_resource_type"],
           "classification": "potential_real_drift_if_confirmed",
           "note": "ORM defines columns not found in DB snapshot by name — needs manual confirmation against migration/inspector."
         },
@@ -3239,10 +3020,7 @@
         }
       ],
       "auditor_diffs_raw": {
-        "missing_orm_columns_in_db": [
-          "fhir_id",
-          "fhir_resource_type"
-        ],
+        "missing_orm_columns_in_db": ["fhir_id", "fhir_resource_type"],
         "db_only_columns": [],
         "type_mismatches": [
           {
@@ -3381,28 +3159,10 @@
         {
           "category": "unique_constraint_diff",
           "evidence": {
-            "orm_only": [
-              [
-                null,
-                [
-                  "code"
-                ]
-              ]
-            ],
+            "orm_only": [[null, ["code"]]],
             "db_only": [
-              [
-                "pharmacy_drug_suppliers_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ],
-              [
-                "uq_pharmacy_supplier_code",
-                [
-                  "lab_id",
-                  "supplier_code"
-                ]
-              ]
+              ["pharmacy_drug_suppliers_sync_id_key", ["sync_id"]],
+              ["uq_pharmacy_supplier_code", ["lab_id", "supplier_code"]]
             ]
           },
           "classification": "investigate_normalization_and_real_diff",
@@ -3485,28 +3245,10 @@
           "db": 3
         },
         "unique_constraint_diff": true,
-        "unique_orm_only": [
-          [
-            null,
-            [
-              "code"
-            ]
-          ]
-        ],
+        "unique_orm_only": [[null, ["code"]]],
         "unique_db_only": [
-          [
-            "pharmacy_drug_suppliers_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ],
-          [
-            "uq_pharmacy_supplier_code",
-            [
-              "lab_id",
-              "supplier_code"
-            ]
-          ]
+          ["pharmacy_drug_suppliers_sync_id_key", ["sync_id"]],
+          ["uq_pharmacy_supplier_code", ["lab_id", "supplier_code"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -3639,12 +3381,7 @@
           "evidence": {
             "orm_only": [],
             "db_only": [
-              [
-                "pharmacy_inventory_forecasts_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ]
+              ["pharmacy_inventory_forecasts_sync_id_key", ["sync_id"]]
             ]
           },
           "classification": "investigate_normalization_and_real_diff",
@@ -3761,12 +3498,7 @@
         "unique_constraint_diff": true,
         "unique_orm_only": [],
         "unique_db_only": [
-          [
-            "pharmacy_inventory_forecasts_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ]
+          ["pharmacy_inventory_forecasts_sync_id_key", ["sync_id"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -3799,12 +3531,7 @@
         },
         {
           "category": "db_only_columns",
-          "evidence": [
-            "drug_id",
-            "quantity",
-            "sync_id",
-            "unit"
-          ],
+          "evidence": ["drug_id", "quantity", "sync_id", "unit"],
           "classification": "potential_real_drift_or_unmodeled_db_objects",
           "note": "Columns present in DB not represented in ORM snapshot — could be audit/system columns if migrations added them."
         },
@@ -3885,12 +3612,7 @@
           "evidence": {
             "orm_only": [],
             "db_only": [
-              [
-                "pharmacy_inventory_transfer_items_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ]
+              ["pharmacy_inventory_transfer_items_sync_id_key", ["sync_id"]]
             ]
           },
           "classification": "investigate_normalization_and_real_diff",
@@ -3911,12 +3633,7 @@
           "quantity_shipped",
           "updated_by"
         ],
-        "db_only_columns": [
-          "drug_id",
-          "quantity",
-          "sync_id",
-          "unit"
-        ],
+        "db_only_columns": ["drug_id", "quantity", "sync_id", "unit"],
         "type_mismatches": [
           {
             "column": "batch_id",
@@ -3990,12 +3707,7 @@
         "unique_constraint_diff": true,
         "unique_orm_only": [],
         "unique_db_only": [
-          [
-            "pharmacy_inventory_transfer_items_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ]
+          ["pharmacy_inventory_transfer_items_sync_id_key", ["sync_id"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -4120,19 +3832,8 @@
           "evidence": {
             "orm_only": [],
             "db_only": [
-              [
-                "pharmacy_inventory_transfers_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ],
-              [
-                "uq_pharmacy_transfer_number",
-                [
-                  "lab_id",
-                  "transfer_number"
-                ]
-              ]
+              ["pharmacy_inventory_transfers_sync_id_key", ["sync_id"]],
+              ["uq_pharmacy_transfer_number", ["lab_id", "transfer_number"]]
             ]
           },
           "classification": "investigate_normalization_and_real_diff",
@@ -4253,19 +3954,8 @@
         "unique_constraint_diff": true,
         "unique_orm_only": [],
         "unique_db_only": [
-          [
-            "pharmacy_inventory_transfers_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ],
-          [
-            "uq_pharmacy_transfer_number",
-            [
-              "lab_id",
-              "transfer_number"
-            ]
-          ]
+          ["pharmacy_inventory_transfers_sync_id_key", ["sync_id"]],
+          ["uq_pharmacy_transfer_number", ["lab_id", "transfer_number"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -4433,12 +4123,7 @@
           "evidence": {
             "orm_only": [],
             "db_only": [
-              [
-                "pharmacy_prescription_items_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ]
+              ["pharmacy_prescription_items_sync_id_key", ["sync_id"]]
             ]
           },
           "classification": "investigate_normalization_and_real_diff",
@@ -4590,12 +4275,7 @@
         "unique_constraint_diff": true,
         "unique_orm_only": [],
         "unique_db_only": [
-          [
-            "pharmacy_prescription_items_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ]
+          ["pharmacy_prescription_items_sync_id_key", ["sync_id"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -4757,28 +4437,10 @@
         {
           "category": "unique_constraint_diff",
           "evidence": {
-            "orm_only": [
-              [
-                null,
-                [
-                  "prescription_number"
-                ]
-              ]
-            ],
+            "orm_only": [[null, ["prescription_number"]]],
             "db_only": [
-              [
-                "pharmacy_prescriptions_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ],
-              [
-                "uq_pharmacy_rx_number",
-                [
-                  "lab_id",
-                  "prescription_number"
-                ]
-              ]
+              ["pharmacy_prescriptions_sync_id_key", ["sync_id"]],
+              ["uq_pharmacy_rx_number", ["lab_id", "prescription_number"]]
             ]
           },
           "classification": "investigate_normalization_and_real_diff",
@@ -4992,28 +4654,10 @@
           "db": 5
         },
         "unique_constraint_diff": true,
-        "unique_orm_only": [
-          [
-            null,
-            [
-              "prescription_number"
-            ]
-          ]
-        ],
+        "unique_orm_only": [[null, ["prescription_number"]]],
         "unique_db_only": [
-          [
-            "pharmacy_prescriptions_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ],
-          [
-            "uq_pharmacy_rx_number",
-            [
-              "lab_id",
-              "prescription_number"
-            ]
-          ]
+          ["pharmacy_prescriptions_sync_id_key", ["sync_id"]],
+          ["uq_pharmacy_rx_number", ["lab_id", "prescription_number"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -5147,14 +4791,7 @@
           "category": "unique_constraint_diff",
           "evidence": {
             "orm_only": [],
-            "db_only": [
-              [
-                "pharmacy_recalls_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ]
-            ]
+            "db_only": [["pharmacy_recalls_sync_id_key", ["sync_id"]]]
           },
           "classification": "investigate_normalization_and_real_diff",
           "note": "Compared by normalized (name, sorted columns) tuples in auditor; naming or column order representations can cause noise, but real diffs possible."
@@ -5277,14 +4914,7 @@
         },
         "unique_constraint_diff": true,
         "unique_orm_only": [],
-        "unique_db_only": [
-          [
-            "pharmacy_recalls_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ]
-        ],
+        "unique_db_only": [["pharmacy_recalls_sync_id_key", ["sync_id"]]],
         "check_constraint_diff": false,
         "check_orm_only": [],
         "check_db_only": []
@@ -5298,10 +4928,7 @@
       "difference_categories": [
         {
           "category": "missing_orm_columns_in_db",
-          "evidence": [
-            "fhir_id",
-            "fhir_resource_type"
-          ],
+          "evidence": ["fhir_id", "fhir_resource_type"],
           "classification": "potential_real_drift_if_confirmed",
           "note": "ORM defines columns not found in DB snapshot by name — needs manual confirmation against migration/inspector."
         },
@@ -5379,14 +5006,8 @@
           "category": "check_constraint_diff",
           "evidence": {
             "orm_only": [
-              [
-                "ck_pharmacy_sale_line_cost_non_negative",
-                "line_cost >= 0"
-              ],
-              [
-                "ck_pharmacy_sale_line_total_non_negative",
-                "line_total >= 0"
-              ],
+              ["ck_pharmacy_sale_line_cost_non_negative", "line_cost >= 0"],
+              ["ck_pharmacy_sale_line_total_non_negative", "line_total >= 0"],
               [
                 "ck_pharmacy_sale_line_unit_cost_non_negative",
                 "unit_cost >= 0"
@@ -5429,10 +5050,7 @@
         }
       ],
       "auditor_diffs_raw": {
-        "missing_orm_columns_in_db": [
-          "fhir_id",
-          "fhir_resource_type"
-        ],
+        "missing_orm_columns_in_db": ["fhir_id", "fhir_resource_type"],
         "db_only_columns": [],
         "type_mismatches": [],
         "nullability_mismatches": [],
@@ -5513,22 +5131,10 @@
         "unique_db_only": [],
         "check_constraint_diff": true,
         "check_orm_only": [
-          [
-            "ck_pharmacy_sale_line_cost_non_negative",
-            "line_cost >= 0"
-          ],
-          [
-            "ck_pharmacy_sale_line_total_non_negative",
-            "line_total >= 0"
-          ],
-          [
-            "ck_pharmacy_sale_line_unit_cost_non_negative",
-            "unit_cost >= 0"
-          ],
-          [
-            "ck_pharmacy_sale_line_unit_price_non_negative",
-            "unit_price >= 0"
-          ]
+          ["ck_pharmacy_sale_line_cost_non_negative", "line_cost >= 0"],
+          ["ck_pharmacy_sale_line_total_non_negative", "line_total >= 0"],
+          ["ck_pharmacy_sale_line_unit_cost_non_negative", "unit_cost >= 0"],
+          ["ck_pharmacy_sale_line_unit_price_non_negative", "unit_price >= 0"]
         ],
         "check_db_only": [
           [
@@ -5558,10 +5164,7 @@
       "difference_categories": [
         {
           "category": "missing_orm_columns_in_db",
-          "evidence": [
-            "fhir_id",
-            "fhir_resource_type"
-          ],
+          "evidence": ["fhir_id", "fhir_resource_type"],
           "classification": "potential_real_drift_if_confirmed",
           "note": "ORM defines columns not found in DB snapshot by name — needs manual confirmation against migration/inspector."
         },
@@ -5596,22 +5199,10 @@
           "category": "check_constraint_diff",
           "evidence": {
             "orm_only": [
-              [
-                "ck_pharmacy_sale_cost_non_negative",
-                "cost_amount >= 0"
-              ],
-              [
-                "ck_pharmacy_sale_discount_non_negative",
-                "discount >= 0"
-              ],
-              [
-                "ck_pharmacy_sale_subtotal_non_negative",
-                "subtotal >= 0"
-              ],
-              [
-                "ck_pharmacy_sale_total_non_negative",
-                "total_amount >= 0"
-              ]
+              ["ck_pharmacy_sale_cost_non_negative", "cost_amount >= 0"],
+              ["ck_pharmacy_sale_discount_non_negative", "discount >= 0"],
+              ["ck_pharmacy_sale_subtotal_non_negative", "subtotal >= 0"],
+              ["ck_pharmacy_sale_total_non_negative", "total_amount >= 0"]
             ],
             "db_only": [
               [
@@ -5646,10 +5237,7 @@
         }
       ],
       "auditor_diffs_raw": {
-        "missing_orm_columns_in_db": [
-          "fhir_id",
-          "fhir_resource_type"
-        ],
+        "missing_orm_columns_in_db": ["fhir_id", "fhir_resource_type"],
         "db_only_columns": [],
         "type_mismatches": [],
         "nullability_mismatches": [],
@@ -5693,40 +5281,16 @@
         "unique_db_only": [],
         "check_constraint_diff": true,
         "check_orm_only": [
-          [
-            "ck_pharmacy_sale_cost_non_negative",
-            "cost_amount >= 0"
-          ],
-          [
-            "ck_pharmacy_sale_discount_non_negative",
-            "discount >= 0"
-          ],
-          [
-            "ck_pharmacy_sale_subtotal_non_negative",
-            "subtotal >= 0"
-          ],
-          [
-            "ck_pharmacy_sale_total_non_negative",
-            "total_amount >= 0"
-          ]
+          ["ck_pharmacy_sale_cost_non_negative", "cost_amount >= 0"],
+          ["ck_pharmacy_sale_discount_non_negative", "discount >= 0"],
+          ["ck_pharmacy_sale_subtotal_non_negative", "subtotal >= 0"],
+          ["ck_pharmacy_sale_total_non_negative", "total_amount >= 0"]
         ],
         "check_db_only": [
-          [
-            "ck_pharmacy_sale_cost_non_negative",
-            "cost_amount >= 0::numeric"
-          ],
-          [
-            "ck_pharmacy_sale_discount_non_negative",
-            "discount >= 0::numeric"
-          ],
-          [
-            "ck_pharmacy_sale_subtotal_non_negative",
-            "subtotal >= 0::numeric"
-          ],
-          [
-            "ck_pharmacy_sale_total_non_negative",
-            "total_amount >= 0::numeric"
-          ]
+          ["ck_pharmacy_sale_cost_non_negative", "cost_amount >= 0::numeric"],
+          ["ck_pharmacy_sale_discount_non_negative", "discount >= 0::numeric"],
+          ["ck_pharmacy_sale_subtotal_non_negative", "subtotal >= 0::numeric"],
+          ["ck_pharmacy_sale_total_non_negative", "total_amount >= 0::numeric"]
         ]
       }
     },
@@ -5863,20 +5427,10 @@
           "evidence": {
             "orm_only": [],
             "db_only": [
-              [
-                "pharmacy_stock_levels_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ],
+              ["pharmacy_stock_levels_sync_id_key", ["sync_id"]],
               [
                 "uq_pharmacy_stock",
-                [
-                  "batch_id",
-                  "drug_id",
-                  "lab_id",
-                  "store_id"
-                ]
+                ["batch_id", "drug_id", "lab_id", "store_id"]
               ]
             ]
           },
@@ -6007,21 +5561,8 @@
         "unique_constraint_diff": true,
         "unique_orm_only": [],
         "unique_db_only": [
-          [
-            "pharmacy_stock_levels_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ],
-          [
-            "uq_pharmacy_stock",
-            [
-              "batch_id",
-              "drug_id",
-              "lab_id",
-              "store_id"
-            ]
-          ]
+          ["pharmacy_stock_levels_sync_id_key", ["sync_id"]],
+          ["uq_pharmacy_stock", ["batch_id", "drug_id", "lab_id", "store_id"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -6189,14 +5730,7 @@
           "category": "unique_constraint_diff",
           "evidence": {
             "orm_only": [],
-            "db_only": [
-              [
-                "pharmacy_stock_movements_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ]
-            ]
+            "db_only": [["pharmacy_stock_movements_sync_id_key", ["sync_id"]]]
           },
           "classification": "investigate_normalization_and_real_diff",
           "note": "Compared by normalized (name, sorted columns) tuples in auditor; naming or column order representations can cause noise, but real diffs possible."
@@ -6348,12 +5882,7 @@
         "unique_constraint_diff": true,
         "unique_orm_only": [],
         "unique_db_only": [
-          [
-            "pharmacy_stock_movements_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ]
+          ["pharmacy_stock_movements_sync_id_key", ["sync_id"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -6381,12 +5910,7 @@
         },
         {
           "category": "db_only_columns",
-          "evidence": [
-            "store_code",
-            "store_name",
-            "store_name_ar",
-            "sync_id"
-          ],
+          "evidence": ["store_code", "store_name", "store_name_ar", "sync_id"],
           "classification": "potential_real_drift_or_unmodeled_db_objects",
           "note": "Columns present in DB not represented in ORM snapshot — could be audit/system columns if migrations added them."
         },
@@ -6458,19 +5982,8 @@
           "evidence": {
             "orm_only": [],
             "db_only": [
-              [
-                "pharmacy_stores_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ],
-              [
-                "uq_pharmacy_store_code",
-                [
-                  "lab_id",
-                  "store_code"
-                ]
-              ]
+              ["pharmacy_stores_sync_id_key", ["sync_id"]],
+              ["uq_pharmacy_store_code", ["lab_id", "store_code"]]
             ]
           },
           "classification": "investigate_normalization_and_real_diff",
@@ -6565,19 +6078,8 @@
         "unique_constraint_diff": true,
         "unique_orm_only": [],
         "unique_db_only": [
-          [
-            "pharmacy_stores_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ],
-          [
-            "uq_pharmacy_store_code",
-            [
-              "lab_id",
-              "store_code"
-            ]
-          ]
+          ["pharmacy_stores_sync_id_key", ["sync_id"]],
+          ["uq_pharmacy_store_code", ["lab_id", "store_code"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -6674,28 +6176,10 @@
         {
           "category": "unique_constraint_diff",
           "evidence": {
-            "orm_only": [
-              [
-                null,
-                [
-                  "code"
-                ]
-              ]
-            ],
+            "orm_only": [[null, ["code"]]],
             "db_only": [
-              [
-                "pharmacy_warehouses_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ],
-              [
-                "uq_pharmacy_warehouse_code",
-                [
-                  "lab_id",
-                  "warehouse_code"
-                ]
-              ]
+              ["pharmacy_warehouses_sync_id_key", ["sync_id"]],
+              ["uq_pharmacy_warehouse_code", ["lab_id", "warehouse_code"]]
             ]
           },
           "classification": "investigate_normalization_and_real_diff",
@@ -6779,28 +6263,10 @@
           "db": 3
         },
         "unique_constraint_diff": true,
-        "unique_orm_only": [
-          [
-            null,
-            [
-              "code"
-            ]
-          ]
-        ],
+        "unique_orm_only": [[null, ["code"]]],
         "unique_db_only": [
-          [
-            "pharmacy_warehouses_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ],
-          [
-            "uq_pharmacy_warehouse_code",
-            [
-              "lab_id",
-              "warehouse_code"
-            ]
-          ]
+          ["pharmacy_warehouses_sync_id_key", ["sync_id"]],
+          ["uq_pharmacy_warehouse_code", ["lab_id", "warehouse_code"]]
         ],
         "check_constraint_diff": false,
         "check_orm_only": [],
@@ -6921,14 +6387,7 @@
           "category": "unique_constraint_diff",
           "evidence": {
             "orm_only": [],
-            "db_only": [
-              [
-                "pharmacy_waste_records_sync_id_key",
-                [
-                  "sync_id"
-                ]
-              ]
-            ]
+            "db_only": [["pharmacy_waste_records_sync_id_key", ["sync_id"]]]
           },
           "classification": "investigate_normalization_and_real_diff",
           "note": "Compared by normalized (name, sorted columns) tuples in auditor; naming or column order representations can cause noise, but real diffs possible."
@@ -7038,14 +6497,7 @@
         },
         "unique_constraint_diff": true,
         "unique_orm_only": [],
-        "unique_db_only": [
-          [
-            "pharmacy_waste_records_sync_id_key",
-            [
-              "sync_id"
-            ]
-          ]
-        ],
+        "unique_db_only": [["pharmacy_waste_records_sync_id_key", ["sync_id"]]],
         "check_constraint_diff": false,
         "check_orm_only": [],
         "check_db_only": []

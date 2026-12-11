@@ -228,46 +228,33 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [],
         "indexes": [
           {
             "name": "ix_pharmacy_allergy_allergen_drug",
             "unique": false,
-            "columns": [
-              "allergen_code",
-              "drug_code"
-            ]
+            "columns": ["allergen_code", "drug_code"]
           },
           {
             "name": "ix_pharmacy_allergy_rules_allergen_code",
             "unique": false,
-            "columns": [
-              "allergen_code"
-            ]
+            "columns": ["allergen_code"]
           },
           {
             "name": "ix_pharmacy_allergy_rules_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_allergy_rules_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_allergy_rules_drug_code",
             "unique": false,
-            "columns": [
-              "drug_code"
-            ]
+            "columns": ["drug_code"]
           }
         ]
       },
@@ -389,19 +376,13 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_allergy_rules_drug_id_fkey",
-            "constrained_columns": [
-              "drug_id"
-            ],
+            "constrained_columns": ["drug_id"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -409,30 +390,22 @@
           {
             "name": "ix_pharmacy_allergy_rules_allergen",
             "unique": false,
-            "columns": [
-              "allergen"
-            ]
+            "columns": ["allergen"]
           },
           {
             "name": "ix_pharmacy_allergy_rules_drug_id",
             "unique": false,
-            "columns": [
-              "drug_id"
-            ]
+            "columns": ["drug_id"]
           },
           {
             "name": "pharmacy_allergy_rules_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_allergy_rules_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -779,38 +752,28 @@
             "type_repr": "VARCHAR(20)"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [],
         "indexes": [
           {
             "name": "ix_pharmacy_clinical_guidelines_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_guideline_active",
             "unique": false,
-            "columns": [
-              "is_active"
-            ]
+            "columns": ["is_active"]
           },
           {
             "name": "ix_pharmacy_guideline_code",
             "unique": false,
-            "columns": [
-              "guideline_code"
-            ]
+            "columns": ["guideline_code"]
           },
           {
             "name": "ix_pharmacy_clinical_guidelines_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           }
         ]
       },
@@ -968,45 +931,33 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [],
         "indexes": [
           {
             "name": "ix_pharmacy_clinical_guidelines_code",
             "unique": false,
-            "columns": [
-              "guideline_code"
-            ]
+            "columns": ["guideline_code"]
           },
           {
             "name": "ix_pharmacy_clinical_guidelines_type",
             "unique": false,
-            "columns": [
-              "guideline_type"
-            ]
+            "columns": ["guideline_type"]
           },
           {
             "name": "pharmacy_clinical_guidelines_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           },
           {
             "name": "uq_pharmacy_guideline_code",
             "unique": true,
-            "columns": [
-              "guideline_code"
-            ]
+            "columns": ["guideline_code"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_clinical_guidelines_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -1015,9 +966,7 @@
             }
           },
           {
-            "column_names": [
-              "guideline_code"
-            ],
+            "column_names": ["guideline_code"],
             "name": "uq_pharmacy_guideline_code",
             "comment": null,
             "dialect_options": {
@@ -1319,46 +1268,33 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [],
         "indexes": [
           {
             "name": "ix_pharmacy_contraindication_drug_condition",
             "unique": false,
-            "columns": [
-              "drug_code",
-              "condition_code"
-            ]
+            "columns": ["drug_code", "condition_code"]
           },
           {
             "name": "ix_pharmacy_contraindication_rules_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_contraindication_rules_drug_code",
             "unique": false,
-            "columns": [
-              "drug_code"
-            ]
+            "columns": ["drug_code"]
           },
           {
             "name": "ix_pharmacy_contraindication_rules_condition_code",
             "unique": false,
-            "columns": [
-              "condition_code"
-            ]
+            "columns": ["condition_code"]
           },
           {
             "name": "ix_pharmacy_contraindication_rules_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           }
         ]
       },
@@ -1480,19 +1416,13 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_contraindication_rules_drug_id_fkey",
-            "constrained_columns": [
-              "drug_id"
-            ],
+            "constrained_columns": ["drug_id"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -1500,30 +1430,22 @@
           {
             "name": "ix_pharmacy_contraindication_drug_id",
             "unique": false,
-            "columns": [
-              "drug_id"
-            ]
+            "columns": ["drug_id"]
           },
           {
             "name": "ix_pharmacy_contraindication_type",
             "unique": false,
-            "columns": [
-              "contraindication_type"
-            ]
+            "columns": ["contraindication_type"]
           },
           {
             "name": "pharmacy_contraindication_rules_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_contraindication_rules_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -1861,9 +1783,7 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "assigned_to",
@@ -1886,44 +1806,32 @@
           {
             "name": "ix_pharmacy_dispense_queue_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_queue_prescription",
             "unique": false,
-            "columns": [
-              "prescription_id"
-            ]
+            "columns": ["prescription_id"]
           },
           {
             "name": "ix_pharmacy_queue_status",
             "unique": false,
-            "columns": [
-              "status"
-            ]
+            "columns": ["status"]
           },
           {
             "name": "ix_pharmacy_dispense_queue_prescription_id",
             "unique": false,
-            "columns": [
-              "prescription_id"
-            ]
+            "columns": ["prescription_id"]
           },
           {
             "name": "ix_pharmacy_queue_priority",
             "unique": false,
-            "columns": [
-              "priority"
-            ]
+            "columns": ["priority"]
           },
           {
             "name": "ix_pharmacy_dispense_queue_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           }
         ]
       },
@@ -2063,63 +1971,41 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_dispense_queue_assigned_to_fkey",
-            "constrained_columns": [
-              "assigned_to"
-            ],
+            "constrained_columns": ["assigned_to"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_dispense_queue_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_dispense_queue_patient_id_fkey",
-            "constrained_columns": [
-              "patient_id"
-            ],
+            "constrained_columns": ["patient_id"],
             "referred_table": "patients",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_dispense_queue_prescription_id_fkey",
-            "constrained_columns": [
-              "prescription_id"
-            ],
+            "constrained_columns": ["prescription_id"],
             "referred_table": "pharmacy_prescriptions",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_dispense_queue_prescription_item_id_fkey",
-            "constrained_columns": [
-              "prescription_item_id"
-            ],
+            "constrained_columns": ["prescription_item_id"],
             "referred_table": "pharmacy_prescription_items",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -2127,59 +2013,42 @@
           {
             "name": "ix_pharmacy_dispense_queue_assigned",
             "unique": false,
-            "columns": [
-              "assigned_to"
-            ]
+            "columns": ["assigned_to"]
           },
           {
             "name": "ix_pharmacy_dispense_queue_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_dispense_queue_patient_id",
             "unique": false,
-            "columns": [
-              "patient_id"
-            ]
+            "columns": ["patient_id"]
           },
           {
             "name": "ix_pharmacy_dispense_queue_prescription_id",
             "unique": false,
-            "columns": [
-              "prescription_id"
-            ]
+            "columns": ["prescription_id"]
           },
           {
             "name": "ix_pharmacy_dispense_queue_prescription_item_id",
             "unique": false,
-            "columns": [
-              "prescription_item_id"
-            ]
+            "columns": ["prescription_item_id"]
           },
           {
             "name": "ix_pharmacy_dispense_queue_status",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "status"
-            ]
+            "columns": ["lab_id", "status"]
           },
           {
             "name": "pharmacy_dispense_queue_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_dispense_queue_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -2666,9 +2535,7 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "prescription_item_id",
@@ -2723,66 +2590,47 @@
           {
             "name": "ix_pharmacy_dispense_patient",
             "unique": false,
-            "columns": [
-              "patient_id"
-            ]
+            "columns": ["patient_id"]
           },
           {
             "name": "ix_pharmacy_dispense_records_dispensed_by",
             "unique": false,
-            "columns": [
-              "dispensed_by"
-            ]
+            "columns": ["dispensed_by"]
           },
           {
             "name": "ix_pharmacy_dispense_records_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_dispense_prescription",
             "unique": false,
-            "columns": [
-              "prescription_id"
-            ]
+            "columns": ["prescription_id"]
           },
           {
             "name": "ix_pharmacy_dispense_records_patient_id",
             "unique": false,
-            "columns": [
-              "patient_id"
-            ]
+            "columns": ["patient_id"]
           },
           {
             "name": "ix_pharmacy_dispense_records_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_dispense_dispenser",
             "unique": false,
-            "columns": [
-              "dispensed_by"
-            ]
+            "columns": ["dispensed_by"]
           },
           {
             "name": "ix_pharmacy_dispense_not_deleted",
             "unique": false,
-            "columns": [
-              "is_deleted",
-              "patient_id"
-            ]
+            "columns": ["is_deleted", "patient_id"]
           },
           {
             "name": "ix_pharmacy_dispense_records_prescription_id",
             "unique": false,
-            "columns": [
-              "prescription_id"
-            ]
+            "columns": ["prescription_id"]
           }
         ]
       },
@@ -2982,107 +2830,69 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_dispense_records_batch_id_fkey",
-            "constrained_columns": [
-              "batch_id"
-            ],
+            "constrained_columns": ["batch_id"],
             "referred_table": "pharmacy_drug_batches",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_dispense_records_counselled_by_fkey",
-            "constrained_columns": [
-              "counselled_by"
-            ],
+            "constrained_columns": ["counselled_by"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_dispense_records_dispensed_by_fkey",
-            "constrained_columns": [
-              "dispensed_by"
-            ],
+            "constrained_columns": ["dispensed_by"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_dispense_records_drug_id_fkey",
-            "constrained_columns": [
-              "drug_id"
-            ],
+            "constrained_columns": ["drug_id"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_dispense_records_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_dispense_records_patient_id_fkey",
-            "constrained_columns": [
-              "patient_id"
-            ],
+            "constrained_columns": ["patient_id"],
             "referred_table": "patients",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_dispense_records_prescription_id_fkey",
-            "constrained_columns": [
-              "prescription_id"
-            ],
+            "constrained_columns": ["prescription_id"],
             "referred_table": "pharmacy_prescriptions",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_dispense_records_prescription_item_id_fkey",
-            "constrained_columns": [
-              "prescription_item_id"
-            ],
+            "constrained_columns": ["prescription_item_id"],
             "referred_table": "pharmacy_prescription_items",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_dispense_records_verified_by_fkey",
-            "constrained_columns": [
-              "verified_by"
-            ],
+            "constrained_columns": ["verified_by"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -3090,94 +2900,67 @@
           {
             "name": "ix_pharmacy_dispense_dispensed_at",
             "unique": false,
-            "columns": [
-              "dispensed_at"
-            ]
+            "columns": ["dispensed_at"]
           },
           {
             "name": "ix_pharmacy_dispense_drug_id",
             "unique": false,
-            "columns": [
-              "drug_id"
-            ]
+            "columns": ["drug_id"]
           },
           {
             "name": "ix_pharmacy_dispense_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_dispense_patient_id",
             "unique": false,
-            "columns": [
-              "patient_id"
-            ]
+            "columns": ["patient_id"]
           },
           {
             "name": "ix_pharmacy_dispense_prescription_id",
             "unique": false,
-            "columns": [
-              "prescription_id"
-            ]
+            "columns": ["prescription_id"]
           },
           {
             "name": "ix_pharmacy_dispense_records_batch_id",
             "unique": false,
-            "columns": [
-              "batch_id"
-            ]
+            "columns": ["batch_id"]
           },
           {
             "name": "ix_pharmacy_dispense_records_counselled_by",
             "unique": false,
-            "columns": [
-              "counselled_by"
-            ]
+            "columns": ["counselled_by"]
           },
           {
             "name": "ix_pharmacy_dispense_records_dispensed_by",
             "unique": false,
-            "columns": [
-              "dispensed_by"
-            ]
+            "columns": ["dispensed_by"]
           },
           {
             "name": "ix_pharmacy_dispense_records_prescription_item_id",
             "unique": false,
-            "columns": [
-              "prescription_item_id"
-            ]
+            "columns": ["prescription_item_id"]
           },
           {
             "name": "ix_pharmacy_dispense_records_verified_by",
             "unique": false,
-            "columns": [
-              "verified_by"
-            ]
+            "columns": ["verified_by"]
           },
           {
             "name": "pharmacy_dispense_records_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           },
           {
             "name": "uq_pharmacy_dispense_number",
             "unique": true,
-            "columns": [
-              "lab_id",
-              "dispense_number"
-            ]
+            "columns": ["lab_id", "dispense_number"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_dispense_records_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -3186,10 +2969,7 @@
             }
           },
           {
-            "column_names": [
-              "lab_id",
-              "dispense_number"
-            ],
+            "column_names": ["lab_id", "dispense_number"],
             "name": "uq_pharmacy_dispense_number",
             "comment": null,
             "dialect_options": {
@@ -3674,38 +3454,28 @@
             "type_repr": "FLOAT"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [],
         "indexes": [
           {
             "name": "ix_pharmacy_dose_guidelines_drug_code",
             "unique": false,
-            "columns": [
-              "drug_code"
-            ]
+            "columns": ["drug_code"]
           },
           {
             "name": "ix_pharmacy_dose_guidelines_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_dose_guidelines_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_dose_guideline_drug",
             "unique": false,
-            "columns": [
-              "drug_code"
-            ]
+            "columns": ["drug_code"]
           }
         ]
       },
@@ -3893,19 +3663,13 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_dose_guidelines_drug_id_fkey",
-            "constrained_columns": [
-              "drug_id"
-            ],
+            "constrained_columns": ["drug_id"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -3913,31 +3677,22 @@
           {
             "name": "ix_pharmacy_dose_guidelines_drug_id",
             "unique": false,
-            "columns": [
-              "drug_id"
-            ]
+            "columns": ["drug_id"]
           },
           {
             "name": "ix_pharmacy_dose_guidelines_indication",
             "unique": false,
-            "columns": [
-              "drug_id",
-              "indication"
-            ]
+            "columns": ["drug_id", "indication"]
           },
           {
             "name": "pharmacy_dose_guidelines_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_dose_guidelines_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -4378,9 +4133,7 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "drug_catalog_id",
@@ -4395,58 +4148,42 @@
           {
             "name": "ix_pharmacy_drug_batches_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_drug_batch_catalog",
             "unique": false,
-            "columns": [
-              "drug_catalog_id"
-            ]
+            "columns": ["drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_drug_batches_expiry_date",
             "unique": false,
-            "columns": [
-              "expiry_date"
-            ]
+            "columns": ["expiry_date"]
           },
           {
             "name": "ix_pharmacy_drug_batches_drug_catalog_id",
             "unique": false,
-            "columns": [
-              "drug_catalog_id"
-            ]
+            "columns": ["drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_drug_batch_number",
             "unique": false,
-            "columns": [
-              "batch_number"
-            ]
+            "columns": ["batch_number"]
           },
           {
             "name": "ix_pharmacy_drug_batch_expiry",
             "unique": false,
-            "columns": [
-              "expiry_date"
-            ]
+            "columns": ["expiry_date"]
           },
           {
             "name": "ix_pharmacy_drug_batches_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_drug_batch_quarantine",
             "unique": false,
-            "columns": [
-              "is_quarantined"
-            ]
+            "columns": ["is_quarantined"]
           }
         ]
       },
@@ -4622,52 +4359,34 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_drug_batches_drug_id_fkey",
-            "constrained_columns": [
-              "drug_id"
-            ],
+            "constrained_columns": ["drug_id"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_batches_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_batches_received_by_fkey",
-            "constrained_columns": [
-              "received_by"
-            ],
+            "constrained_columns": ["received_by"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_batches_supplier_id_fkey",
-            "constrained_columns": [
-              "supplier_id"
-            ],
+            "constrained_columns": ["supplier_id"],
             "referred_table": "pharmacy_drug_suppliers",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -4675,68 +4394,47 @@
           {
             "name": "ix_pharmacy_batch_expiry_active",
             "unique": false,
-            "columns": [
-              "expiry_date",
-              "status"
-            ]
+            "columns": ["expiry_date", "status"]
           },
           {
             "name": "ix_pharmacy_drug_batches_drug_id",
             "unique": false,
-            "columns": [
-              "drug_id"
-            ]
+            "columns": ["drug_id"]
           },
           {
             "name": "ix_pharmacy_drug_batches_expiry",
             "unique": false,
-            "columns": [
-              "expiry_date"
-            ]
+            "columns": ["expiry_date"]
           },
           {
             "name": "ix_pharmacy_drug_batches_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_drug_batches_received_by",
             "unique": false,
-            "columns": [
-              "received_by"
-            ]
+            "columns": ["received_by"]
           },
           {
             "name": "ix_pharmacy_drug_batches_supplier_id",
             "unique": false,
-            "columns": [
-              "supplier_id"
-            ]
+            "columns": ["supplier_id"]
           },
           {
             "name": "pharmacy_drug_batches_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           },
           {
             "name": "uq_pharmacy_batch",
             "unique": true,
-            "columns": [
-              "lab_id",
-              "batch_number",
-              "drug_id"
-            ]
+            "columns": ["lab_id", "batch_number", "drug_id"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_drug_batches_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -4745,11 +4443,7 @@
             }
           },
           {
-            "column_names": [
-              "lab_id",
-              "batch_number",
-              "drug_id"
-            ],
+            "column_names": ["lab_id", "batch_number", "drug_id"],
             "name": "uq_pharmacy_batch",
             "comment": null,
             "dialect_options": {
@@ -5320,66 +5014,48 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [],
         "indexes": [
           {
             "name": "ix_pharmacy_drug_catalog_code",
             "unique": false,
-            "columns": [
-              "code"
-            ]
+            "columns": ["code"]
           },
           {
             "name": "ix_pharmacy_drug_catalog_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_drug_catalog_name",
             "unique": false,
-            "columns": [
-              "name"
-            ]
+            "columns": ["name"]
           },
           {
             "name": "ix_pharmacy_drug_catalog_atc",
             "unique": false,
-            "columns": [
-              "atc_code"
-            ]
+            "columns": ["atc_code"]
           },
           {
             "name": "ix_pharmacy_drug_catalog_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_drug_catalog_category",
             "unique": false,
-            "columns": [
-              "category"
-            ]
+            "columns": ["category"]
           },
           {
             "name": "ix_pharmacy_drug_catalog_active",
             "unique": false,
-            "columns": [
-              "is_active"
-            ]
+            "columns": ["is_active"]
           },
           {
             "name": "ix_pharmacy_drug_catalog_barcode",
             "unique": false,
-            "columns": [
-              "barcode_gs1"
-            ]
+            "columns": ["barcode_gs1"]
           }
         ]
       },
@@ -5585,52 +5261,38 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [],
         "indexes": [
           {
             "name": "ix_pharmacy_drug_catalog_atc_code",
             "unique": false,
-            "columns": [
-              "atc_code"
-            ]
+            "columns": ["atc_code"]
           },
           {
             "name": "ix_pharmacy_drug_catalog_drug_code",
             "unique": false,
-            "columns": [
-              "drug_code"
-            ]
+            "columns": ["drug_code"]
           },
           {
             "name": "ix_pharmacy_drug_catalog_generic_name",
             "unique": false,
-            "columns": [
-              "generic_name"
-            ]
+            "columns": ["generic_name"]
           },
           {
             "name": "pharmacy_drug_catalog_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           },
           {
             "name": "uq_pharmacy_drug_code",
             "unique": true,
-            "columns": [
-              "drug_code"
-            ]
+            "columns": ["drug_code"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_drug_catalog_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -5639,9 +5301,7 @@
             }
           },
           {
-            "column_names": [
-              "drug_code"
-            ],
+            "column_names": ["drug_code"],
             "name": "uq_pharmacy_drug_code",
             "comment": null,
             "dialect_options": {
@@ -5991,46 +5651,33 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [],
         "indexes": [
           {
             "name": "ix_pharmacy_drug_interaction_rules_drug_a_code",
             "unique": false,
-            "columns": [
-              "drug_a_code"
-            ]
+            "columns": ["drug_a_code"]
           },
           {
             "name": "ix_pharmacy_drug_interaction_rules_drug_b_code",
             "unique": false,
-            "columns": [
-              "drug_b_code"
-            ]
+            "columns": ["drug_b_code"]
           },
           {
             "name": "ix_pharmacy_drug_interaction_rules_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_drug_interaction_rules_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_interaction_drugs",
             "unique": false,
-            "columns": [
-              "drug_a_code",
-              "drug_b_code"
-            ]
+            "columns": ["drug_a_code", "drug_b_code"]
           }
         ]
       },
@@ -6146,30 +5793,20 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_drug_interaction_rules_drug_id_a_fkey",
-            "constrained_columns": [
-              "drug_id_a"
-            ],
+            "constrained_columns": ["drug_id_a"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_interaction_rules_drug_id_b_fkey",
-            "constrained_columns": [
-              "drug_id_b"
-            ],
+            "constrained_columns": ["drug_id_b"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -6177,45 +5814,32 @@
           {
             "name": "ix_pharmacy_interaction_drug_a",
             "unique": false,
-            "columns": [
-              "drug_id_a"
-            ]
+            "columns": ["drug_id_a"]
           },
           {
             "name": "ix_pharmacy_interaction_drug_b",
             "unique": false,
-            "columns": [
-              "drug_id_b"
-            ]
+            "columns": ["drug_id_b"]
           },
           {
             "name": "ix_pharmacy_interaction_severity",
             "unique": false,
-            "columns": [
-              "severity"
-            ]
+            "columns": ["severity"]
           },
           {
             "name": "pharmacy_drug_interaction_rules_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           },
           {
             "name": "uq_pharmacy_interaction_pair",
             "unique": true,
-            "columns": [
-              "drug_id_a",
-              "drug_id_b"
-            ]
+            "columns": ["drug_id_a", "drug_id_b"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_drug_interaction_rules_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -6224,10 +5848,7 @@
             }
           },
           {
-            "column_names": [
-              "drug_id_a",
-              "drug_id_b"
-            ],
+            "column_names": ["drug_id_a", "drug_id_b"],
             "name": "uq_pharmacy_interaction_pair",
             "comment": null,
             "dialect_options": {
@@ -6527,31 +6148,23 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [],
         "indexes": [
           {
             "name": "ix_pharmacy_drug_monitoring_drug_code",
             "unique": true,
-            "columns": [
-              "drug_code"
-            ]
+            "columns": ["drug_code"]
           },
           {
             "name": "ix_pharmacy_drug_monitoring_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_drug_monitoring_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           }
         ]
       },
@@ -6733,63 +6346,41 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_drug_monitoring_drug_id_fkey",
-            "constrained_columns": [
-              "drug_id"
-            ],
+            "constrained_columns": ["drug_id"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_monitoring_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_monitoring_patient_id_fkey",
-            "constrained_columns": [
-              "patient_id"
-            ],
+            "constrained_columns": ["patient_id"],
             "referred_table": "patients",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_monitoring_performed_by_fkey",
-            "constrained_columns": [
-              "performed_by"
-            ],
+            "constrained_columns": ["performed_by"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_monitoring_prescription_id_fkey",
-            "constrained_columns": [
-              "prescription_id"
-            ],
+            "constrained_columns": ["prescription_id"],
             "referred_table": "pharmacy_prescriptions",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -6797,60 +6388,42 @@
           {
             "name": "ix_pharmacy_drug_monitoring_drug_id",
             "unique": false,
-            "columns": [
-              "drug_id"
-            ]
+            "columns": ["drug_id"]
           },
           {
             "name": "ix_pharmacy_drug_monitoring_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_drug_monitoring_patient_drug",
             "unique": false,
-            "columns": [
-              "patient_id",
-              "drug_id",
-              "monitoring_date"
-            ]
+            "columns": ["patient_id", "drug_id", "monitoring_date"]
           },
           {
             "name": "ix_pharmacy_drug_monitoring_patient_id",
             "unique": false,
-            "columns": [
-              "patient_id"
-            ]
+            "columns": ["patient_id"]
           },
           {
             "name": "ix_pharmacy_drug_monitoring_performed_by",
             "unique": false,
-            "columns": [
-              "performed_by"
-            ]
+            "columns": ["performed_by"]
           },
           {
             "name": "ix_pharmacy_drug_monitoring_prescription_id",
             "unique": false,
-            "columns": [
-              "prescription_id"
-            ]
+            "columns": ["prescription_id"]
           },
           {
             "name": "pharmacy_drug_monitoring_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_drug_monitoring_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -7201,9 +6774,7 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "prescription_id",
@@ -7242,37 +6813,27 @@
           {
             "name": "ix_pharmacy_return_drug",
             "unique": false,
-            "columns": [
-              "drug_catalog_id"
-            ]
+            "columns": ["drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_drug_returns_patient_id",
             "unique": false,
-            "columns": [
-              "patient_id"
-            ]
+            "columns": ["patient_id"]
           },
           {
             "name": "ix_pharmacy_drug_returns_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_return_patient",
             "unique": false,
-            "columns": [
-              "patient_id"
-            ]
+            "columns": ["patient_id"]
           },
           {
             "name": "ix_pharmacy_drug_returns_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           }
         ]
       },
@@ -7418,74 +6979,48 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_drug_returns_approved_by_fkey",
-            "constrained_columns": [
-              "approved_by"
-            ],
+            "constrained_columns": ["approved_by"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_returns_batch_id_fkey",
-            "constrained_columns": [
-              "batch_id"
-            ],
+            "constrained_columns": ["batch_id"],
             "referred_table": "pharmacy_drug_batches",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_returns_drug_id_fkey",
-            "constrained_columns": [
-              "drug_id"
-            ],
+            "constrained_columns": ["drug_id"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_returns_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_returns_patient_id_fkey",
-            "constrained_columns": [
-              "patient_id"
-            ],
+            "constrained_columns": ["patient_id"],
             "referred_table": "patients",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_returns_returned_by_fkey",
-            "constrained_columns": [
-              "returned_by"
-            ],
+            "constrained_columns": ["returned_by"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -7493,65 +7028,47 @@
           {
             "name": "ix_pharmacy_drug_returns_approved_by",
             "unique": false,
-            "columns": [
-              "approved_by"
-            ]
+            "columns": ["approved_by"]
           },
           {
             "name": "ix_pharmacy_drug_returns_batch_id",
             "unique": false,
-            "columns": [
-              "batch_id"
-            ]
+            "columns": ["batch_id"]
           },
           {
             "name": "ix_pharmacy_drug_returns_drug_id",
             "unique": false,
-            "columns": [
-              "drug_id"
-            ]
+            "columns": ["drug_id"]
           },
           {
             "name": "ix_pharmacy_drug_returns_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_drug_returns_patient_id",
             "unique": false,
-            "columns": [
-              "patient_id"
-            ]
+            "columns": ["patient_id"]
           },
           {
             "name": "ix_pharmacy_drug_returns_returned_at",
             "unique": false,
-            "columns": [
-              "returned_at"
-            ]
+            "columns": ["returned_at"]
           },
           {
             "name": "ix_pharmacy_drug_returns_returned_by",
             "unique": false,
-            "columns": [
-              "returned_by"
-            ]
+            "columns": ["returned_by"]
           },
           {
             "name": "pharmacy_drug_returns_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_drug_returns_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -7979,9 +7496,7 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "consumed_sale_id",
@@ -8004,81 +7519,57 @@
           {
             "name": "ix_pharmacy_drug_substitution_requests_rule_id",
             "unique": false,
-            "columns": [
-              "rule_id"
-            ]
+            "columns": ["rule_id"]
           },
           {
             "name": "ix_pharmacy_drug_substitution_requests_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_substitution_request_patient",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "patient_id"
-            ]
+            "columns": ["lab_id", "patient_id"]
           },
           {
             "name": "ix_pharmacy_drug_substitution_requests_patient_id",
             "unique": false,
-            "columns": [
-              "patient_id"
-            ]
+            "columns": ["patient_id"]
           },
           {
             "name": "ix_pharmacy_drug_substitution_requests_citizen_id",
             "unique": false,
-            "columns": [
-              "citizen_id"
-            ]
+            "columns": ["citizen_id"]
           },
           {
             "name": "ix_pharmacy_drug_substitution_requests_consumed_sale_id",
             "unique": false,
-            "columns": [
-              "consumed_sale_id"
-            ]
+            "columns": ["consumed_sale_id"]
           },
           {
             "name": "ix_pharmacy_drug_substitution_requests_alternative_drug_catalog_id",
             "unique": false,
-            "columns": [
-              "alternative_drug_catalog_id"
-            ]
+            "columns": ["alternative_drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_drug_substitution_requests_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_substitution_request_status",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "status"
-            ]
+            "columns": ["lab_id", "status"]
           },
           {
             "name": "ix_pharmacy_drug_substitution_requests_original_drug_catalog_id",
             "unique": false,
-            "columns": [
-              "original_drug_catalog_id"
-            ]
+            "columns": ["original_drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_drug_substitution_requests_prescription_id",
             "unique": false,
-            "columns": [
-              "prescription_id"
-            ]
+            "columns": ["prescription_id"]
           }
         ]
       },
@@ -8236,41 +7727,27 @@
             "default": "1"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_drug_substitution_requests_consumed_sale_id_fkey",
-            "constrained_columns": [
-              "consumed_sale_id"
-            ],
+            "constrained_columns": ["consumed_sale_id"],
             "referred_table": "pharmacy_sales",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_substitution_requests_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_substitution_requests_rule_id_fkey",
-            "constrained_columns": [
-              "rule_id"
-            ],
+            "constrained_columns": ["rule_id"],
             "referred_table": "pharmacy_drug_substitution_rules",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -8278,34 +7755,22 @@
           {
             "name": "ix_pharmacy_substitution_request_patient",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "patient_id"
-            ]
+            "columns": ["lab_id", "patient_id"]
           },
           {
             "name": "ix_pharmacy_substitution_request_rule",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "rule_id"
-            ]
+            "columns": ["lab_id", "rule_id"]
           },
           {
             "name": "ix_pharmacy_substitution_request_sale",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "consumed_sale_id"
-            ]
+            "columns": ["lab_id", "consumed_sale_id"]
           },
           {
             "name": "ix_pharmacy_substitution_request_status",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "status"
-            ]
+            "columns": ["lab_id", "status"]
           }
         ],
         "unique_constraints": [],
@@ -8323,10 +7788,7 @@
         ]
       },
       "diffs": {
-        "missing_orm_columns_in_db": [
-          "fhir_id",
-          "fhir_resource_type"
-        ],
+        "missing_orm_columns_in_db": ["fhir_id", "fhir_resource_type"],
         "db_only_columns": [],
         "type_mismatches": [],
         "nullability_mismatches": [],
@@ -8585,9 +8047,7 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "original_drug_catalog_id",
@@ -8610,38 +8070,27 @@
           {
             "name": "ix_pharmacy_drug_substitution_rules_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_drug_substitution_rules_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_drug_substitution_rules_alternative_drug_catalog_id",
             "unique": false,
-            "columns": [
-              "alternative_drug_catalog_id"
-            ]
+            "columns": ["alternative_drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_substitution_rule_active",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "is_active"
-            ]
+            "columns": ["lab_id", "is_active"]
           },
           {
             "name": "ix_pharmacy_drug_substitution_rules_original_drug_catalog_id",
             "unique": false,
-            "columns": [
-              "original_drug_catalog_id"
-            ]
+            "columns": ["original_drug_catalog_id"]
           }
         ]
       },
@@ -8751,41 +8200,27 @@
             "default": "1"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_drug_substitution_rul_alternative_drug_catalog_id_fkey",
-            "constrained_columns": [
-              "alternative_drug_catalog_id"
-            ],
+            "constrained_columns": ["alternative_drug_catalog_id"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_substitution_rules_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_drug_substitution_rules_original_drug_catalog_id_fkey",
-            "constrained_columns": [
-              "original_drug_catalog_id"
-            ],
+            "constrained_columns": ["original_drug_catalog_id"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -8793,26 +8228,17 @@
           {
             "name": "ix_pharmacy_substitution_rule_active",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "is_active"
-            ]
+            "columns": ["lab_id", "is_active"]
           },
           {
             "name": "ix_pharmacy_substitution_rule_alternative",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "alternative_drug_catalog_id"
-            ]
+            "columns": ["lab_id", "alternative_drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_substitution_rule_original",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "original_drug_catalog_id"
-            ]
+            "columns": ["lab_id", "original_drug_catalog_id"]
           },
           {
             "name": "uq_pharmacy_substitution_rule_pair",
@@ -8848,10 +8274,7 @@
         ]
       },
       "diffs": {
-        "missing_orm_columns_in_db": [
-          "fhir_id",
-          "fhir_resource_type"
-        ],
+        "missing_orm_columns_in_db": ["fhir_id", "fhir_resource_type"],
         "db_only_columns": [],
         "type_mismatches": [
           {
@@ -9154,38 +8577,28 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [],
         "indexes": [
           {
             "name": "ix_pharmacy_drug_suppliers_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_supplier_name",
             "unique": false,
-            "columns": [
-              "name"
-            ]
+            "columns": ["name"]
           },
           {
             "name": "ix_pharmacy_drug_suppliers_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_supplier_code",
             "unique": false,
-            "columns": [
-              "code"
-            ]
+            "columns": ["code"]
           }
         ]
       },
@@ -9325,19 +8738,13 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_drug_suppliers_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -9345,31 +8752,22 @@
           {
             "name": "ix_pharmacy_drug_suppliers_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "pharmacy_drug_suppliers_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           },
           {
             "name": "uq_pharmacy_supplier_code",
             "unique": true,
-            "columns": [
-              "lab_id",
-              "supplier_code"
-            ]
+            "columns": ["lab_id", "supplier_code"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_drug_suppliers_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -9378,10 +8776,7 @@
             }
           },
           {
-            "column_names": [
-              "lab_id",
-              "supplier_code"
-            ],
+            "column_names": ["lab_id", "supplier_code"],
             "name": "uq_pharmacy_supplier_code",
             "comment": null,
             "dialect_options": {
@@ -9691,9 +9086,7 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "drug_catalog_id",
@@ -9708,38 +9101,27 @@
           {
             "name": "ix_pharmacy_forecast_period",
             "unique": false,
-            "columns": [
-              "period_start",
-              "period_end"
-            ]
+            "columns": ["period_start", "period_end"]
           },
           {
             "name": "ix_pharmacy_inventory_forecasts_drug_catalog_id",
             "unique": false,
-            "columns": [
-              "drug_catalog_id"
-            ]
+            "columns": ["drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_inventory_forecasts_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_inventory_forecasts_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_forecast_drug",
             "unique": false,
-            "columns": [
-              "drug_catalog_id"
-            ]
+            "columns": ["drug_catalog_id"]
           }
         ]
       },
@@ -9897,30 +9279,20 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_inventory_forecasts_drug_id_fkey",
-            "constrained_columns": [
-              "drug_id"
-            ],
+            "constrained_columns": ["drug_id"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_inventory_forecasts_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -9928,39 +9300,27 @@
           {
             "name": "ix_pharmacy_forecasts_drug_id",
             "unique": false,
-            "columns": [
-              "drug_id"
-            ]
+            "columns": ["drug_id"]
           },
           {
             "name": "ix_pharmacy_forecasts_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_forecasts_period",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "drug_id",
-              "forecast_period_start"
-            ]
+            "columns": ["lab_id", "drug_id", "forecast_period_start"]
           },
           {
             "name": "pharmacy_inventory_forecasts_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_inventory_forecasts_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -10280,9 +9640,7 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "transfer_id",
@@ -10313,30 +9671,22 @@
           {
             "name": "ix_pharmacy_transfer_item_transfer",
             "unique": false,
-            "columns": [
-              "transfer_id"
-            ]
+            "columns": ["transfer_id"]
           },
           {
             "name": "ix_pharmacy_inventory_transfer_items_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_inventory_transfer_items_transfer_id",
             "unique": false,
-            "columns": [
-              "transfer_id"
-            ]
+            "columns": ["transfer_id"]
           },
           {
             "name": "ix_pharmacy_inventory_transfer_items_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           }
         ]
       },
@@ -10416,41 +9766,27 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_inventory_transfer_items_batch_id_fkey",
-            "constrained_columns": [
-              "batch_id"
-            ],
+            "constrained_columns": ["batch_id"],
             "referred_table": "pharmacy_drug_batches",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_inventory_transfer_items_drug_id_fkey",
-            "constrained_columns": [
-              "drug_id"
-            ],
+            "constrained_columns": ["drug_id"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_inventory_transfer_items_transfer_id_fkey",
-            "constrained_columns": [
-              "transfer_id"
-            ],
+            "constrained_columns": ["transfer_id"],
             "referred_table": "pharmacy_inventory_transfers",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -10458,37 +9794,27 @@
           {
             "name": "ix_pharmacy_inventory_transfer_items_batch_id",
             "unique": false,
-            "columns": [
-              "batch_id"
-            ]
+            "columns": ["batch_id"]
           },
           {
             "name": "ix_pharmacy_transfer_items_drug_id",
             "unique": false,
-            "columns": [
-              "drug_id"
-            ]
+            "columns": ["drug_id"]
           },
           {
             "name": "ix_pharmacy_transfer_items_transfer_id",
             "unique": false,
-            "columns": [
-              "transfer_id"
-            ]
+            "columns": ["transfer_id"]
           },
           {
             "name": "pharmacy_inventory_transfer_items_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_inventory_transfer_items_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -10513,12 +9839,7 @@
           "quantity_shipped",
           "updated_by"
         ],
-        "db_only_columns": [
-          "drug_id",
-          "quantity",
-          "sync_id",
-          "unit"
-        ],
+        "db_only_columns": ["drug_id", "quantity", "sync_id", "unit"],
         "type_mismatches": [
           {
             "column": "batch_id",
@@ -10839,9 +10160,7 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "to_store_id",
@@ -10880,37 +10199,27 @@
           {
             "name": "ix_pharmacy_transfer_status",
             "unique": false,
-            "columns": [
-              "status"
-            ]
+            "columns": ["status"]
           },
           {
             "name": "ix_pharmacy_inventory_transfers_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_transfer_from_wh",
             "unique": false,
-            "columns": [
-              "from_warehouse_id"
-            ]
+            "columns": ["from_warehouse_id"]
           },
           {
             "name": "ix_pharmacy_inventory_transfers_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_transfer_to_wh",
             "unique": false,
-            "columns": [
-              "to_warehouse_id"
-            ]
+            "columns": ["to_warehouse_id"]
           }
         ]
       },
@@ -11080,107 +10389,69 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_inventory_transfers_approved_by_fkey",
-            "constrained_columns": [
-              "approved_by"
-            ],
+            "constrained_columns": ["approved_by"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_inventory_transfers_dispatched_by_fkey",
-            "constrained_columns": [
-              "dispatched_by"
-            ],
+            "constrained_columns": ["dispatched_by"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_inventory_transfers_from_store_id_fkey",
-            "constrained_columns": [
-              "from_store_id"
-            ],
+            "constrained_columns": ["from_store_id"],
             "referred_table": "pharmacy_stores",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_inventory_transfers_from_warehouse_id_fkey",
-            "constrained_columns": [
-              "from_warehouse_id"
-            ],
+            "constrained_columns": ["from_warehouse_id"],
             "referred_table": "pharmacy_warehouses",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_inventory_transfers_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_inventory_transfers_received_by_fkey",
-            "constrained_columns": [
-              "received_by"
-            ],
+            "constrained_columns": ["received_by"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_inventory_transfers_requested_by_fkey",
-            "constrained_columns": [
-              "requested_by"
-            ],
+            "constrained_columns": ["requested_by"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_inventory_transfers_to_store_id_fkey",
-            "constrained_columns": [
-              "to_store_id"
-            ],
+            "constrained_columns": ["to_store_id"],
             "referred_table": "pharmacy_stores",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_inventory_transfers_to_warehouse_id_fkey",
-            "constrained_columns": [
-              "to_warehouse_id"
-            ],
+            "constrained_columns": ["to_warehouse_id"],
             "referred_table": "pharmacy_warehouses",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -11188,95 +10459,67 @@
           {
             "name": "ix_pharmacy_inv_transfers_from_store",
             "unique": false,
-            "columns": [
-              "from_store_id"
-            ]
+            "columns": ["from_store_id"]
           },
           {
             "name": "ix_pharmacy_inv_transfers_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_inv_transfers_status",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "status"
-            ]
+            "columns": ["lab_id", "status"]
           },
           {
             "name": "ix_pharmacy_inv_transfers_to_store",
             "unique": false,
-            "columns": [
-              "to_store_id"
-            ]
+            "columns": ["to_store_id"]
           },
           {
             "name": "ix_pharmacy_inventory_transfers_approved_by",
             "unique": false,
-            "columns": [
-              "approved_by"
-            ]
+            "columns": ["approved_by"]
           },
           {
             "name": "ix_pharmacy_inventory_transfers_dispatched_by",
             "unique": false,
-            "columns": [
-              "dispatched_by"
-            ]
+            "columns": ["dispatched_by"]
           },
           {
             "name": "ix_pharmacy_inventory_transfers_from_warehouse_id",
             "unique": false,
-            "columns": [
-              "from_warehouse_id"
-            ]
+            "columns": ["from_warehouse_id"]
           },
           {
             "name": "ix_pharmacy_inventory_transfers_received_by",
             "unique": false,
-            "columns": [
-              "received_by"
-            ]
+            "columns": ["received_by"]
           },
           {
             "name": "ix_pharmacy_inventory_transfers_requested_by",
             "unique": false,
-            "columns": [
-              "requested_by"
-            ]
+            "columns": ["requested_by"]
           },
           {
             "name": "ix_pharmacy_inventory_transfers_to_warehouse_id",
             "unique": false,
-            "columns": [
-              "to_warehouse_id"
-            ]
+            "columns": ["to_warehouse_id"]
           },
           {
             "name": "pharmacy_inventory_transfers_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           },
           {
             "name": "uq_pharmacy_transfer_number",
             "unique": true,
-            "columns": [
-              "lab_id",
-              "transfer_number"
-            ]
+            "columns": ["lab_id", "transfer_number"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_inventory_transfers_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -11285,10 +10528,7 @@
             }
           },
           {
-            "column_names": [
-              "lab_id",
-              "transfer_number"
-            ],
+            "column_names": ["lab_id", "transfer_number"],
             "name": "uq_pharmacy_transfer_number",
             "comment": null,
             "dialect_options": {
@@ -11803,9 +11043,7 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "drug_batch_id",
@@ -11836,51 +11074,37 @@
           {
             "name": "ix_pharmacy_rx_item_prescription",
             "unique": false,
-            "columns": [
-              "prescription_id"
-            ]
+            "columns": ["prescription_id"]
           },
           {
             "name": "ix_pharmacy_prescription_items_drug_catalog_id",
             "unique": false,
-            "columns": [
-              "drug_catalog_id"
-            ]
+            "columns": ["drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_prescription_items_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_rx_item_catalog",
             "unique": false,
-            "columns": [
-              "drug_catalog_id"
-            ]
+            "columns": ["drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_rx_item_medication",
             "unique": false,
-            "columns": [
-              "medication_code"
-            ]
+            "columns": ["medication_code"]
           },
           {
             "name": "ix_pharmacy_prescription_items_prescription_id",
             "unique": false,
-            "columns": [
-              "prescription_id"
-            ]
+            "columns": ["prescription_id"]
           },
           {
             "name": "ix_pharmacy_prescription_items_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           }
         ]
       },
@@ -12032,41 +11256,27 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_prescription_items_batch_id_fkey",
-            "constrained_columns": [
-              "batch_id"
-            ],
+            "constrained_columns": ["batch_id"],
             "referred_table": "pharmacy_drug_batches",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_prescription_items_drug_id_fkey",
-            "constrained_columns": [
-              "drug_id"
-            ],
+            "constrained_columns": ["drug_id"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_prescription_items_prescription_id_fkey",
-            "constrained_columns": [
-              "prescription_id"
-            ],
+            "constrained_columns": ["prescription_id"],
             "referred_table": "pharmacy_prescriptions",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -12074,45 +11284,32 @@
           {
             "name": "ix_pharmacy_prescription_items_batch_id",
             "unique": false,
-            "columns": [
-              "batch_id"
-            ]
+            "columns": ["batch_id"]
           },
           {
             "name": "ix_pharmacy_rx_items_drug_id",
             "unique": false,
-            "columns": [
-              "drug_id"
-            ]
+            "columns": ["drug_id"]
           },
           {
             "name": "ix_pharmacy_rx_items_prescription_id",
             "unique": false,
-            "columns": [
-              "prescription_id"
-            ]
+            "columns": ["prescription_id"]
           },
           {
             "name": "ix_pharmacy_rx_items_status",
             "unique": false,
-            "columns": [
-              "prescription_id",
-              "status"
-            ]
+            "columns": ["prescription_id", "status"]
           },
           {
             "name": "pharmacy_prescription_items_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_prescription_items_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -12586,9 +11783,7 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "prescriber_id",
@@ -12619,67 +11814,47 @@
           {
             "name": "ix_pharmacy_prescriptions_encounter_id",
             "unique": false,
-            "columns": [
-              "encounter_id"
-            ]
+            "columns": ["encounter_id"]
           },
           {
             "name": "ix_pharmacy_rx_number",
             "unique": false,
-            "columns": [
-              "prescription_number"
-            ]
+            "columns": ["prescription_number"]
           },
           {
             "name": "ix_pharmacy_rx_prescriber",
             "unique": false,
-            "columns": [
-              "prescriber_id"
-            ]
+            "columns": ["prescriber_id"]
           },
           {
             "name": "ix_pharmacy_rx_not_deleted",
             "unique": false,
-            "columns": [
-              "is_deleted",
-              "patient_id"
-            ]
+            "columns": ["is_deleted", "patient_id"]
           },
           {
             "name": "ix_pharmacy_prescriptions_patient_id",
             "unique": false,
-            "columns": [
-              "patient_id"
-            ]
+            "columns": ["patient_id"]
           },
           {
             "name": "ix_pharmacy_prescriptions_prescriber_id",
             "unique": false,
-            "columns": [
-              "prescriber_id"
-            ]
+            "columns": ["prescriber_id"]
           },
           {
             "name": "ix_pharmacy_prescriptions_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_prescriptions_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_rx_patient",
             "unique": false,
-            "columns": [
-              "patient_id",
-              "status"
-            ]
+            "columns": ["patient_id", "status"]
           }
         ]
       },
@@ -12855,30 +12030,20 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_prescriptions_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_prescriptions_patient_id_fkey",
-            "constrained_columns": [
-              "patient_id"
-            ],
+            "constrained_columns": ["patient_id"],
             "referred_table": "patients",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -12886,46 +12051,32 @@
           {
             "name": "ix_pharmacy_prescriptions_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_prescriptions_patient_id",
             "unique": false,
-            "columns": [
-              "patient_id"
-            ]
+            "columns": ["patient_id"]
           },
           {
             "name": "ix_pharmacy_prescriptions_status",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "status"
-            ]
+            "columns": ["lab_id", "status"]
           },
           {
             "name": "pharmacy_prescriptions_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           },
           {
             "name": "uq_pharmacy_rx_number",
             "unique": true,
-            "columns": [
-              "lab_id",
-              "prescription_number"
-            ]
+            "columns": ["lab_id", "prescription_number"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_prescriptions_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -12934,10 +12085,7 @@
             }
           },
           {
-            "column_names": [
-              "lab_id",
-              "prescription_number"
-            ],
+            "column_names": ["lab_id", "prescription_number"],
             "name": "uq_pharmacy_rx_number",
             "comment": null,
             "dialect_options": {
@@ -13299,9 +12447,7 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "drug_catalog_id",
@@ -13324,37 +12470,27 @@
           {
             "name": "ix_pharmacy_recall_status",
             "unique": false,
-            "columns": [
-              "status"
-            ]
+            "columns": ["status"]
           },
           {
             "name": "ix_pharmacy_recalls_drug_catalog_id",
             "unique": false,
-            "columns": [
-              "drug_catalog_id"
-            ]
+            "columns": ["drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_recalls_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_recalls_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_recall_drug",
             "unique": false,
-            "columns": [
-              "drug_catalog_id"
-            ]
+            "columns": ["drug_catalog_id"]
           }
         ]
       },
@@ -13530,52 +12666,34 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_recalls_batch_id_fkey",
-            "constrained_columns": [
-              "batch_id"
-            ],
+            "constrained_columns": ["batch_id"],
             "referred_table": "pharmacy_drug_batches",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_recalls_drug_id_fkey",
-            "constrained_columns": [
-              "drug_id"
-            ],
+            "constrained_columns": ["drug_id"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_recalls_initiated_by_fkey",
-            "constrained_columns": [
-              "initiated_by"
-            ],
+            "constrained_columns": ["initiated_by"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_recalls_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -13583,52 +12701,37 @@
           {
             "name": "ix_pharmacy_recalls_batch_id",
             "unique": false,
-            "columns": [
-              "batch_id"
-            ]
+            "columns": ["batch_id"]
           },
           {
             "name": "ix_pharmacy_recalls_drug_id",
             "unique": false,
-            "columns": [
-              "drug_id"
-            ]
+            "columns": ["drug_id"]
           },
           {
             "name": "ix_pharmacy_recalls_initiated_by",
             "unique": false,
-            "columns": [
-              "initiated_by"
-            ]
+            "columns": ["initiated_by"]
           },
           {
             "name": "ix_pharmacy_recalls_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_recalls_lab_status",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "status"
-            ]
+            "columns": ["lab_id", "status"]
           },
           {
             "name": "pharmacy_recalls_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_recalls_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -14093,9 +13196,7 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "prescription_id",
@@ -14134,59 +13235,42 @@
           {
             "name": "ix_pharmacy_sale_lines_sale_id",
             "unique": false,
-            "columns": [
-              "sale_id"
-            ]
+            "columns": ["sale_id"]
           },
           {
             "name": "ix_pharmacy_sale_lines_sale_drug",
             "unique": false,
-            "columns": [
-              "sale_id",
-              "drug_catalog_id"
-            ]
+            "columns": ["sale_id", "drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_sale_lines_drug_catalog_id",
             "unique": false,
-            "columns": [
-              "drug_catalog_id"
-            ]
+            "columns": ["drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_sale_lines_prescription_id",
             "unique": false,
-            "columns": [
-              "prescription_id"
-            ]
+            "columns": ["prescription_id"]
           },
           {
             "name": "ix_pharmacy_sale_lines_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_sale_lines_batch_id",
             "unique": false,
-            "columns": [
-              "batch_id"
-            ]
+            "columns": ["batch_id"]
           },
           {
             "name": "ix_pharmacy_sale_lines_medication_dispense_id",
             "unique": false,
-            "columns": [
-              "medication_dispense_id"
-            ]
+            "columns": ["medication_dispense_id"]
           },
           {
             "name": "ix_pharmacy_sale_lines_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           }
         ]
       },
@@ -14362,30 +13446,20 @@
             "default": "1"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_sale_lines_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_sale_lines_sale_id_fkey",
-            "constrained_columns": [
-              "sale_id"
-            ],
+            "constrained_columns": ["sale_id"],
             "referred_table": "pharmacy_sales",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -14393,26 +13467,17 @@
           {
             "name": "ix_pharmacy_sale_lines_sale_drug",
             "unique": false,
-            "columns": [
-              "sale_id",
-              "drug_catalog_id"
-            ]
+            "columns": ["sale_id", "drug_catalog_id"]
           },
           {
             "name": "uq_pharmacy_sale_line_number",
             "unique": true,
-            "columns": [
-              "sale_id",
-              "line_number"
-            ]
+            "columns": ["sale_id", "line_number"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sale_id",
-              "line_number"
-            ],
+            "column_names": ["sale_id", "line_number"],
             "name": "uq_pharmacy_sale_line_number",
             "comment": null,
             "dialect_options": {
@@ -14450,10 +13515,7 @@
         ]
       },
       "diffs": {
-        "missing_orm_columns_in_db": [
-          "fhir_id",
-          "fhir_resource_type"
-        ],
+        "missing_orm_columns_in_db": ["fhir_id", "fhir_resource_type"],
         "db_only_columns": [],
         "type_mismatches": [],
         "nullability_mismatches": [],
@@ -14842,90 +13904,63 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [],
         "indexes": [
           {
             "name": "ix_pharmacy_sales_lab_sold_at",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "sold_at"
-            ]
+            "columns": ["lab_id", "sold_at"]
           },
           {
             "name": "ix_pharmacy_sales_sold_at",
             "unique": false,
-            "columns": [
-              "sold_at"
-            ]
+            "columns": ["sold_at"]
           },
           {
             "name": "ix_pharmacy_sales_encounter_id",
             "unique": false,
-            "columns": [
-              "encounter_id"
-            ]
+            "columns": ["encounter_id"]
           },
           {
             "name": "ix_pharmacy_sales_lab_citizen",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "citizen_id"
-            ]
+            "columns": ["lab_id", "citizen_id"]
           },
           {
             "name": "ix_pharmacy_sales_citizen_id",
             "unique": false,
-            "columns": [
-              "citizen_id"
-            ]
+            "columns": ["citizen_id"]
           },
           {
             "name": "ix_pharmacy_sales_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_sales_lab_status",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "status"
-            ]
+            "columns": ["lab_id", "status"]
           },
           {
             "name": "ix_pharmacy_sales_patient_id",
             "unique": false,
-            "columns": [
-              "patient_id"
-            ]
+            "columns": ["patient_id"]
           },
           {
             "name": "ix_pharmacy_sales_billing_invoice_id",
             "unique": false,
-            "columns": [
-              "billing_invoice_id"
-            ]
+            "columns": ["billing_invoice_id"]
           },
           {
             "name": "ix_pharmacy_sales_billing_patient_id",
             "unique": false,
-            "columns": [
-              "billing_patient_id"
-            ]
+            "columns": ["billing_patient_id"]
           },
           {
             "name": "ix_pharmacy_sales_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           }
         ]
       },
@@ -15095,41 +14130,27 @@
             "default": "1"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_sales_billing_invoice_id_fkey",
-            "constrained_columns": [
-              "billing_invoice_id"
-            ],
+            "constrained_columns": ["billing_invoice_id"],
             "referred_table": "billing_invoices",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_sales_billing_patient_id_fkey",
-            "constrained_columns": [
-              "billing_patient_id"
-            ],
+            "constrained_columns": ["billing_patient_id"],
             "referred_table": "patients",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_sales_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -15137,50 +14158,32 @@
           {
             "name": "ix_pharmacy_sales_lab_citizen",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "citizen_id"
-            ]
+            "columns": ["lab_id", "citizen_id"]
           },
           {
             "name": "ix_pharmacy_sales_lab_sold_at",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "sold_at"
-            ]
+            "columns": ["lab_id", "sold_at"]
           },
           {
             "name": "ix_pharmacy_sales_lab_status",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "status"
-            ]
+            "columns": ["lab_id", "status"]
           },
           {
             "name": "uq_pharmacy_sale_lab_idempotency",
             "unique": true,
-            "columns": [
-              "lab_id",
-              "idempotency_key"
-            ]
+            "columns": ["lab_id", "idempotency_key"]
           },
           {
             "name": "uq_pharmacy_sale_lab_number",
             "unique": true,
-            "columns": [
-              "lab_id",
-              "sale_number"
-            ]
+            "columns": ["lab_id", "sale_number"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "lab_id",
-              "idempotency_key"
-            ],
+            "column_names": ["lab_id", "idempotency_key"],
             "name": "uq_pharmacy_sale_lab_idempotency",
             "comment": null,
             "dialect_options": {
@@ -15189,10 +14192,7 @@
             }
           },
           {
-            "column_names": [
-              "lab_id",
-              "sale_number"
-            ],
+            "column_names": ["lab_id", "sale_number"],
             "name": "uq_pharmacy_sale_lab_number",
             "comment": null,
             "dialect_options": {
@@ -15225,10 +14225,7 @@
         ]
       },
       "diffs": {
-        "missing_orm_columns_in_db": [
-          "fhir_id",
-          "fhir_resource_type"
-        ],
+        "missing_orm_columns_in_db": ["fhir_id", "fhir_resource_type"],
         "db_only_columns": [],
         "type_mismatches": [],
         "nullability_mismatches": [],
@@ -15548,9 +14545,7 @@
             "type_repr": "VARCHAR(26)"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "store_id",
@@ -15589,80 +14584,57 @@
           {
             "name": "ix_pharmacy_stock_drug",
             "unique": false,
-            "columns": [
-              "drug_catalog_id"
-            ]
+            "columns": ["drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_stock_levels_store_id",
             "unique": false,
-            "columns": [
-              "store_id"
-            ]
+            "columns": ["store_id"]
           },
           {
             "name": "ix_pharmacy_stock_levels_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_stock_batch",
             "unique": false,
-            "columns": [
-              "batch_id"
-            ]
+            "columns": ["batch_id"]
           },
           {
             "name": "ix_pharmacy_stock_levels_batch_id",
             "unique": false,
-            "columns": [
-              "batch_id"
-            ]
+            "columns": ["batch_id"]
           },
           {
             "name": "ix_pharmacy_stock_warehouse",
             "unique": false,
-            "columns": [
-              "warehouse_id"
-            ]
+            "columns": ["warehouse_id"]
           },
           {
             "name": "ix_pharmacy_stock_store",
             "unique": false,
-            "columns": [
-              "store_id"
-            ]
+            "columns": ["store_id"]
           },
           {
             "name": "ix_pharmacy_stock_levels_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_stock_reorder",
             "unique": false,
-            "columns": [
-              "reorder_point",
-              "available_quantity"
-            ]
+            "columns": ["reorder_point", "available_quantity"]
           },
           {
             "name": "ix_pharmacy_stock_levels_drug_catalog_id",
             "unique": false,
-            "columns": [
-              "drug_catalog_id"
-            ]
+            "columns": ["drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_stock_levels_warehouse_id",
             "unique": false,
-            "columns": [
-              "warehouse_id"
-            ]
+            "columns": ["warehouse_id"]
           }
         ]
       },
@@ -15820,74 +14792,48 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_stock_levels_batch_id_fkey",
-            "constrained_columns": [
-              "batch_id"
-            ],
+            "constrained_columns": ["batch_id"],
             "referred_table": "pharmacy_drug_batches",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_stock_levels_drug_id_fkey",
-            "constrained_columns": [
-              "drug_id"
-            ],
+            "constrained_columns": ["drug_id"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_stock_levels_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_stock_levels_last_counted_by_fkey",
-            "constrained_columns": [
-              "last_counted_by"
-            ],
+            "constrained_columns": ["last_counted_by"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_stock_levels_store_id_fkey",
-            "constrained_columns": [
-              "store_id"
-            ],
+            "constrained_columns": ["store_id"],
             "referred_table": "pharmacy_stores",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_stock_levels_warehouse_id_fkey",
-            "constrained_columns": [
-              "warehouse_id"
-            ],
+            "constrained_columns": ["warehouse_id"],
             "referred_table": "pharmacy_warehouses",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -15895,76 +14841,52 @@
           {
             "name": "ix_pharmacy_stock_levels_batch_id",
             "unique": false,
-            "columns": [
-              "batch_id"
-            ]
+            "columns": ["batch_id"]
           },
           {
             "name": "ix_pharmacy_stock_levels_drug_id",
             "unique": false,
-            "columns": [
-              "drug_id"
-            ]
+            "columns": ["drug_id"]
           },
           {
             "name": "ix_pharmacy_stock_levels_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_stock_levels_last_counted_by",
             "unique": false,
-            "columns": [
-              "last_counted_by"
-            ]
+            "columns": ["last_counted_by"]
           },
           {
             "name": "ix_pharmacy_stock_levels_low_stock",
             "unique": false,
-            "columns": [
-              "lab_id",
-              "quantity_available"
-            ]
+            "columns": ["lab_id", "quantity_available"]
           },
           {
             "name": "ix_pharmacy_stock_levels_store_id",
             "unique": false,
-            "columns": [
-              "store_id"
-            ]
+            "columns": ["store_id"]
           },
           {
             "name": "ix_pharmacy_stock_levels_warehouse_id",
             "unique": false,
-            "columns": [
-              "warehouse_id"
-            ]
+            "columns": ["warehouse_id"]
           },
           {
             "name": "pharmacy_stock_levels_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           },
           {
             "name": "uq_pharmacy_stock",
             "unique": true,
-            "columns": [
-              "lab_id",
-              "drug_id",
-              "batch_id",
-              "store_id"
-            ]
+            "columns": ["lab_id", "drug_id", "batch_id", "store_id"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_stock_levels_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -15973,12 +14895,7 @@
             }
           },
           {
-            "column_names": [
-              "lab_id",
-              "drug_id",
-              "batch_id",
-              "store_id"
-            ],
+            "column_names": ["lab_id", "drug_id", "batch_id", "store_id"],
             "name": "uq_pharmacy_stock",
             "comment": null,
             "dialect_options": {
@@ -16373,9 +15290,7 @@
             "type_repr": "VARCHAR(26)"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "batch_id",
@@ -16414,73 +15329,52 @@
           {
             "name": "ix_pharmacy_stock_movements_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_movement_batch",
             "unique": false,
-            "columns": [
-              "batch_id"
-            ]
+            "columns": ["batch_id"]
           },
           {
             "name": "ix_pharmacy_stock_movements_batch_id",
             "unique": false,
-            "columns": [
-              "batch_id"
-            ]
+            "columns": ["batch_id"]
           },
           {
             "name": "ix_pharmacy_movement_type",
             "unique": false,
-            "columns": [
-              "movement_type"
-            ]
+            "columns": ["movement_type"]
           },
           {
             "name": "ix_pharmacy_movement_date",
             "unique": false,
-            "columns": [
-              "movement_date"
-            ]
+            "columns": ["movement_date"]
           },
           {
             "name": "ix_pharmacy_movement_reference",
             "unique": false,
-            "columns": [
-              "reference_type",
-              "reference_id"
-            ]
+            "columns": ["reference_type", "reference_id"]
           },
           {
             "name": "ix_pharmacy_stock_movements_drug_catalog_id",
             "unique": false,
-            "columns": [
-              "drug_catalog_id"
-            ]
+            "columns": ["drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_stock_movements_warehouse_id",
             "unique": false,
-            "columns": [
-              "warehouse_id"
-            ]
+            "columns": ["warehouse_id"]
           },
           {
             "name": "ix_pharmacy_movement_drug",
             "unique": false,
-            "columns": [
-              "drug_catalog_id"
-            ]
+            "columns": ["drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_stock_movements_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           }
         ]
       },
@@ -16626,52 +15520,34 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_stock_movements_batch_id_fkey",
-            "constrained_columns": [
-              "batch_id"
-            ],
+            "constrained_columns": ["batch_id"],
             "referred_table": "pharmacy_drug_batches",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_stock_movements_drug_id_fkey",
-            "constrained_columns": [
-              "drug_id"
-            ],
+            "constrained_columns": ["drug_id"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_stock_movements_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_stock_movements_performed_by_fkey",
-            "constrained_columns": [
-              "performed_by"
-            ],
+            "constrained_columns": ["performed_by"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -16679,51 +15555,37 @@
           {
             "name": "ix_pharmacy_stock_movements_batch_id",
             "unique": false,
-            "columns": [
-              "batch_id"
-            ]
+            "columns": ["batch_id"]
           },
           {
             "name": "ix_pharmacy_stock_movements_drug_id",
             "unique": false,
-            "columns": [
-              "drug_id"
-            ]
+            "columns": ["drug_id"]
           },
           {
             "name": "ix_pharmacy_stock_movements_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_stock_movements_performed_at",
             "unique": false,
-            "columns": [
-              "performed_at"
-            ]
+            "columns": ["performed_at"]
           },
           {
             "name": "ix_pharmacy_stock_movements_performed_by",
             "unique": false,
-            "columns": [
-              "performed_by"
-            ]
+            "columns": ["performed_by"]
           },
           {
             "name": "pharmacy_stock_movements_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_stock_movements_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -17057,9 +15919,7 @@
             "type_repr": "VARCHAR(26)"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "warehouse_id",
@@ -17074,37 +15934,27 @@
           {
             "name": "ix_pharmacy_store_warehouse",
             "unique": false,
-            "columns": [
-              "warehouse_id"
-            ]
+            "columns": ["warehouse_id"]
           },
           {
             "name": "ix_pharmacy_store_code",
             "unique": false,
-            "columns": [
-              "code"
-            ]
+            "columns": ["code"]
           },
           {
             "name": "ix_pharmacy_stores_warehouse_id",
             "unique": false,
-            "columns": [
-              "warehouse_id"
-            ]
+            "columns": ["warehouse_id"]
           },
           {
             "name": "ix_pharmacy_stores_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_stores_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           }
         ]
       },
@@ -17214,30 +16064,20 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_stores_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_stores_warehouse_id_fkey",
-            "constrained_columns": [
-              "warehouse_id"
-            ],
+            "constrained_columns": ["warehouse_id"],
             "referred_table": "pharmacy_warehouses",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -17245,38 +16085,27 @@
           {
             "name": "ix_pharmacy_stores_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_stores_warehouse_id",
             "unique": false,
-            "columns": [
-              "warehouse_id"
-            ]
+            "columns": ["warehouse_id"]
           },
           {
             "name": "pharmacy_stores_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           },
           {
             "name": "uq_pharmacy_store_code",
             "unique": true,
-            "columns": [
-              "lab_id",
-              "store_code"
-            ]
+            "columns": ["lab_id", "store_code"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_stores_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -17285,10 +16114,7 @@
             }
           },
           {
-            "column_names": [
-              "lab_id",
-              "store_code"
-            ],
+            "column_names": ["lab_id", "store_code"],
             "name": "uq_pharmacy_store_code",
             "comment": null,
             "dialect_options": {
@@ -17613,31 +16439,23 @@
             "type_repr": "INTEGER"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [],
         "indexes": [
           {
             "name": "ix_pharmacy_warehouse_code",
             "unique": false,
-            "columns": [
-              "code"
-            ]
+            "columns": ["code"]
           },
           {
             "name": "ix_pharmacy_warehouses_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_warehouses_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           }
         ]
       },
@@ -17789,19 +16607,13 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_warehouses_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -17809,31 +16621,22 @@
           {
             "name": "ix_pharmacy_warehouses_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "pharmacy_warehouses_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           },
           {
             "name": "uq_pharmacy_warehouse_code",
             "unique": true,
-            "columns": [
-              "lab_id",
-              "warehouse_code"
-            ]
+            "columns": ["lab_id", "warehouse_code"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_warehouses_sync_id_key",
             "comment": null,
             "dialect_options": {
@@ -17842,10 +16645,7 @@
             }
           },
           {
-            "column_names": [
-              "lab_id",
-              "warehouse_code"
-            ],
+            "column_names": ["lab_id", "warehouse_code"],
             "name": "uq_pharmacy_warehouse_code",
             "comment": null,
             "dialect_options": {
@@ -18170,9 +16970,7 @@
             "type_repr": "VARCHAR(26)"
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "column": "batch_id",
@@ -18195,37 +16993,27 @@
           {
             "name": "ix_pharmacy_waste_date",
             "unique": false,
-            "columns": [
-              "disposal_date"
-            ]
+            "columns": ["disposal_date"]
           },
           {
             "name": "ix_pharmacy_waste_records_drug_catalog_id",
             "unique": false,
-            "columns": [
-              "drug_catalog_id"
-            ]
+            "columns": ["drug_catalog_id"]
           },
           {
             "name": "ix_pharmacy_waste_records_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_waste_records_fhir_id",
             "unique": false,
-            "columns": [
-              "fhir_id"
-            ]
+            "columns": ["fhir_id"]
           },
           {
             "name": "ix_pharmacy_waste_drug",
             "unique": false,
-            "columns": [
-              "drug_catalog_id"
-            ]
+            "columns": ["drug_catalog_id"]
           }
         ]
       },
@@ -18353,63 +17141,41 @@
             "default": null
           }
         ],
-        "primary_key": [
-          "id"
-        ],
+        "primary_key": ["id"],
         "foreign_keys": [
           {
             "name": "pharmacy_waste_records_batch_id_fkey",
-            "constrained_columns": [
-              "batch_id"
-            ],
+            "constrained_columns": ["batch_id"],
             "referred_table": "pharmacy_drug_batches",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_waste_records_drug_id_fkey",
-            "constrained_columns": [
-              "drug_id"
-            ],
+            "constrained_columns": ["drug_id"],
             "referred_table": "pharmacy_drug_catalog",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_waste_records_lab_id_fkey",
-            "constrained_columns": [
-              "lab_id"
-            ],
+            "constrained_columns": ["lab_id"],
             "referred_table": "labs",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_waste_records_wasted_by_fkey",
-            "constrained_columns": [
-              "wasted_by"
-            ],
+            "constrained_columns": ["wasted_by"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           },
           {
             "name": "pharmacy_waste_records_witnessed_by_fkey",
-            "constrained_columns": [
-              "witnessed_by"
-            ],
+            "constrained_columns": ["witnessed_by"],
             "referred_table": "lab_users",
-            "referred_columns": [
-              "id"
-            ],
+            "referred_columns": ["id"],
             "options": {}
           }
         ],
@@ -18417,58 +17183,42 @@
           {
             "name": "ix_pharmacy_waste_batch_id",
             "unique": false,
-            "columns": [
-              "batch_id"
-            ]
+            "columns": ["batch_id"]
           },
           {
             "name": "ix_pharmacy_waste_drug_id",
             "unique": false,
-            "columns": [
-              "drug_id"
-            ]
+            "columns": ["drug_id"]
           },
           {
             "name": "ix_pharmacy_waste_lab_id",
             "unique": false,
-            "columns": [
-              "lab_id"
-            ]
+            "columns": ["lab_id"]
           },
           {
             "name": "ix_pharmacy_waste_records_wasted_by",
             "unique": false,
-            "columns": [
-              "wasted_by"
-            ]
+            "columns": ["wasted_by"]
           },
           {
             "name": "ix_pharmacy_waste_records_witnessed_by",
             "unique": false,
-            "columns": [
-              "witnessed_by"
-            ]
+            "columns": ["witnessed_by"]
           },
           {
             "name": "ix_pharmacy_waste_wasted_at",
             "unique": false,
-            "columns": [
-              "wasted_at"
-            ]
+            "columns": ["wasted_at"]
           },
           {
             "name": "pharmacy_waste_records_sync_id_key",
             "unique": true,
-            "columns": [
-              "sync_id"
-            ]
+            "columns": ["sync_id"]
           }
         ],
         "unique_constraints": [
           {
-            "column_names": [
-              "sync_id"
-            ],
+            "column_names": ["sync_id"],
             "name": "pharmacy_waste_records_sync_id_key",
             "comment": null,
             "dialect_options": {
