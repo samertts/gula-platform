@@ -885,6 +885,14 @@ def rule15_dead_code(changed_py_files: list[str]) -> RuleResult:
         except (SyntaxError, OSError):
             continue
 
+        defined: set[str] = set()
+        used: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                defined.add(node.name)
+            elif isinstance(node, ast.Name) and not isinstance(node.ctx, (ast.Store, ast.Del)):
+                used.add(node.id)
+
         # Public functions/classes are a module's API and may be imported
         # elsewhere, so absence of a same-file reference is not evidence of
         # dead code. Only flag private helpers that are never referenced.
