@@ -16,5 +16,11 @@ paths = [
   '''^backend/tests/wave04_pharmacy/test_inventory_recall_control\.py$'''
 ]
 regexes = [
-  '''6TJUTgJxBREYK9_yDy6VMXBw1HPwwxv1kiynV0WaAdw='''
+  '''6TJUTgJxBREYK9_yDy6VMXBw1HPwwxv1kiynV0WaAdw=''',
+  # Synthetic identifiers used by Wave 03/04 evidence fixtures. They are
+  # literals such as idempotency_key="SYN-W04-IDEM-..." and the documented
+  # disposable-DB placeholder "dummy-drift-002-secret"; none is a credential.
+  '''SYN-W04-IDEM-''',
+  '''dummy-drift-002-secret''',
+  '''NID-9876543210987'''
 ]
