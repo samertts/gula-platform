@@ -11,13 +11,15 @@ offline service itself, which receives whatever ``_get_model_class`` resolves.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from app.database import Base
 from app.nhdw.offline import OfflineChange, OfflineService, SyncBatch
 from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text, create_engine
-from sqlalchemy.orm import declarative_base, sessionmaker
+from sqlalchemy.orm import Session, declarative_base, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 LAB_ID = 42
@@ -48,7 +50,7 @@ class _FakeAdmission(_FakeBase):
 
 
 @pytest.fixture()
-def db(monkeypatch):
+def db(monkeypatch: pytest.MonkeyPatch) -> Iterator[Session]:
     monkeypatch.setattr("app.nhdw.offline.log_action", lambda *a, **k: None)
     monkeypatch.setattr(
         "app.nhdw.offline._get_model_class",
@@ -70,7 +72,10 @@ def db(monkeypatch):
 
 
 def _change(
-    change_id: int = 1, *, data: dict | None = None, action: str = "upsert"
+    change_id: int = 1,
+    *,
+    data: dict[str, Any] | None = None,
+    action: str = "upsert",
 ) -> OfflineChange:
     return OfflineChange(
         id=change_id,
@@ -87,8 +92,8 @@ def _batch(*changes: OfflineChange) -> SyncBatch:
     return SyncBatch(changes=list(changes), device_id=DEVICE)
 
 
-def _admission_payload(**overrides):
-    payload = {
+def _admission_payload(**overrides: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {
         "patient_id": 1,
         "hospital_id": 2,
         "department_id": 3,
@@ -98,7 +103,7 @@ def _admission_payload(**overrides):
     return payload
 
 
-def test_allowlisted_upsert_applies_and_forces_server_tenant(db):
+def test_allowlisted_upsert_applies_and_forces_server_tenant(db: Session) -> None:
     result = OfflineService.apply_batch(
         db, lab_id=LAB_ID, user_id=USER_ID, batch=_batch(_change(data=_admission_payload()))
     )
@@ -121,7 +126,9 @@ def test_allowlisted_upsert_applies_and_forces_server_tenant(db):
         {"uuid": "attacker"},
     ],
 )
-def test_server_managed_fields_are_rejected_before_assignment(db, forbidden):
+def test_server_managed_fields_are_rejected_before_assignment(
+    db: Session, forbidden: dict[str, Any]
+) -> None:
     result = OfflineService.apply_batch(
         db,
         lab_id=LAB_ID,
@@ -142,7 +149,9 @@ def test_server_managed_fields_are_rejected_before_assignment(db, forbidden):
         {"__dict__": {}},
     ],
 )
-def test_relationship_and_internal_attributes_are_rejected(db, forbidden):
+def test_relationship_and_internal_attributes_are_rejected(
+    db: Session, forbidden: dict[str, Any]
+) -> None:
     result = OfflineService.apply_batch(
         db,
         lab_id=LAB_ID,
@@ -153,7 +162,7 @@ def test_relationship_and_internal_attributes_are_rejected(db, forbidden):
     assert result["rejected"] == 1
 
 
-def test_unknown_and_cross_entity_fields_are_rejected(db):
+def test_unknown_and_cross_entity_fields_are_rejected(db: Session) -> None:
     for forbidden in ({"not_a_column": "x"}, {"transfer_date": "2026-01-01"}):
         result = OfflineService.apply_batch(
             db,
@@ -166,7 +175,7 @@ def test_unknown_and_cross_entity_fields_are_rejected(db):
     assert db.query(_FakeAdmission).count() == 0
 
 
-def test_unknown_entity_type_is_rejected(db):
+def test_unknown_entity_type_is_rejected(db: Session) -> None:
     change = _change(data=_admission_payload())
     change.entity_type = "nhdw_not_a_table"
     result = OfflineService.apply_batch(db, lab_id=LAB_ID, user_id=USER_ID, batch=_batch(change))
@@ -174,7 +183,7 @@ def test_unknown_entity_type_is_rejected(db):
     assert result["rejected"] == 1
 
 
-def test_update_and_delete_only_touch_allowlisted_columns(db):
+def test_update_and_delete_only_touch_allowlisted_columns(db: Session) -> None:
     db.add(
         _FakeAdmission(
             id="SYNTHETIC0000000000000001",
@@ -211,7 +220,7 @@ def test_update_and_delete_only_touch_allowlisted_columns(db):
     assert row.is_deleted is True
 
 
-def test_mixed_batch_applies_valid_and_reports_rejected(db):
+def test_mixed_batch_applies_valid_and_reports_rejected(db: Session) -> None:
     result = OfflineService.apply_batch(
         db,
         lab_id=LAB_ID,
@@ -227,7 +236,7 @@ def test_mixed_batch_applies_valid_and_reports_rejected(db):
     assert row.lab_id == LAB_ID
 
 
-def test_every_allowlisted_field_is_a_real_orm_column():
+def test_every_allowlisted_field_is_a_real_orm_column() -> None:
     """Allowlists must not drift from the mapped NHDW models.
 
     A key accepted by the validator but absent from the mapper would raise a

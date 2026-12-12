@@ -19,7 +19,7 @@ _enforcer = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(_enforcer)
 
 
-def test_enum_members_mirroring_their_name_are_not_secrets():
+def test_enum_members_mirroring_their_name_are_not_secrets() -> None:
     text = (
         "from enum import StrEnum\n"
         "class CredentialType(StrEnum):\n"
@@ -30,15 +30,15 @@ def test_enum_members_mirroring_their_name_are_not_secrets():
     assert _enforcer._enum_identifier_lines(text) == {3, 4, 5}
 
 
-def test_real_secret_assigned_to_enum_like_name_is_still_flagged():
+def test_real_secret_assigned_to_enum_like_name_is_still_flagged() -> None:
     text = 'class CredentialType(StrEnum):\n    password = "hunter2-do-not-ship"\n'
     assert _enforcer._enum_identifier_lines(text) == set()
 
 
-def test_non_enum_assignment_is_not_exempted():
+def test_non_enum_assignment_is_not_exempted() -> None:
     text = 'password = "password"\n'
     assert _enforcer._enum_identifier_lines(text) == set()
 
 
-def test_syntax_error_is_tolerated():
+def test_syntax_error_is_tolerated() -> None:
     assert _enforcer._enum_identifier_lines("class Broken(:\n") == set()

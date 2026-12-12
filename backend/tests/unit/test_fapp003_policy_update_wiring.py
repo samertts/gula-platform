@@ -7,6 +7,7 @@ keys instead of reflecting them onto the ORM entity with ``setattr``.
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 from app.identity.adaptive_auth import routes
@@ -20,7 +21,7 @@ from app.identity.adaptive_auth.wave04_policy_schemas import (
 from fastapi import HTTPException
 
 
-def test_every_writable_policy_field_is_a_real_orm_column():
+def test_every_writable_policy_field_is_a_real_orm_column() -> None:
     """The allowlists must not drift from the mapped columns.
 
     A field that is accepted by the schema but is not a column would silently
@@ -93,19 +94,20 @@ def _session_policy() -> SimpleNamespace:
 
 
 @pytest.mark.asyncio
-async def test_risk_policy_rejects_server_managed_and_relationship_keys():
+async def test_risk_policy_rejects_server_managed_and_relationship_keys() -> None:
     entity = _risk_policy()
     session = _FakeSession(entity)
-    for body in (
+    bodies: tuple[dict[str, object], ...] = (
         {"is_active": False},
         {"uuid": "attacker"},
         {"updated_at": "2026-01-01T00:00:00Z"},
         {"sessions": []},
         {"__dict__": {}},
         {"_sa_instance_state": "x"},
-    ):
+    )
+    for body in bodies:
         with pytest.raises(HTTPException) as excinfo:
-            await update_risk_policy("policy-a", body, db=session)  # type: ignore[arg-type]
+            await update_risk_policy("policy-a", body, db=cast(Any, session))
         assert excinfo.value.status_code == 422
     assert entity.is_active is True
     assert entity.uuid == "risk-uuid"
@@ -113,13 +115,13 @@ async def test_risk_policy_rejects_server_managed_and_relationship_keys():
 
 
 @pytest.mark.asyncio
-async def test_risk_policy_applies_only_allowlisted_fields():
+async def test_risk_policy_applies_only_allowlisted_fields() -> None:
     entity = _risk_policy()
     session = _FakeSession(entity)
     await update_risk_policy(
         "policy-a",
         {"name": "tightened", "risk_threshold_high": 80, "enabled": False},
-        db=session,  # type: ignore[arg-type]
+        db=cast(Any, session),
     )
     assert entity.name == "tightened"
     assert entity.risk_threshold_high == 80
@@ -129,7 +131,9 @@ async def test_risk_policy_applies_only_allowlisted_fields():
 
 
 @pytest.mark.asyncio
-async def test_route_rejects_unknown_session_policy_key_before_service(monkeypatch):
+async def test_route_rejects_unknown_session_policy_key_before_service(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     called: list[dict[str, object]] = []
 
     class _StubService:
@@ -142,16 +146,16 @@ async def test_route_rejects_unknown_session_policy_key_before_service(monkeypat
     monkeypatch.setattr(routes, "SessionGovernanceService", _StubService)
     with pytest.raises(HTTPException) as excinfo:
         await update_session_policy(
-            "session-a",
-            {"is_active": False},
-            db=_FakeSession(None),  # type: ignore[arg-type]
+            "session-a", {"is_active": False}, db=cast(Any, _FakeSession(None))
         )
     assert excinfo.value.status_code == 422
     assert called == []
 
 
 @pytest.mark.asyncio
-async def test_route_passes_only_validated_session_policy_fields(monkeypatch):
+async def test_route_passes_only_validated_session_policy_fields(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     called: list[dict[str, object]] = []
 
     class _StubService:
@@ -166,15 +170,15 @@ async def test_route_passes_only_validated_session_policy_fields(monkeypatch):
     await update_session_policy(
         "session-a",
         {"max_sessions": 4, "require_mfa": True},
-        db=_FakeSession(None),  # type: ignore[arg-type]
+        db=cast(Any, _FakeSession(None)),
     )
     assert called == [{"policy_id": "session-a", "max_sessions": 4, "require_mfa": True}]
 
 
 @pytest.mark.asyncio
-async def test_service_boundary_rejects_injection_independently_of_route():
+async def test_service_boundary_rejects_injection_independently_of_route() -> None:
     entity = _session_policy()
-    service = SessionGovernanceService(_FakeSession(entity))  # type: ignore[arg-type]
+    service = SessionGovernanceService(cast(Any, _FakeSession(entity)))
     with pytest.raises(ValueError):
         await service.update_session_policy("session-a", is_active=False)
     with pytest.raises(ValueError):
