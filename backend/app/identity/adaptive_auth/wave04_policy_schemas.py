@@ -1,8 +1,9 @@
-"""Standalone allowlist schemas for adaptive-auth policy mutations (F-APP-003).
+"""Enforced allowlist schemas for adaptive-auth policy mutations (F-APP-003).
 
-This module is deliberately not imported by the dirty route/service files.
-It is the audited primitive that their owners must wire in; see
-``docs/security/WAVE04_APP_SECURITY_PATCH_PROPOSALS_2026_11_29.md``.
+``routes.py`` validates every policy-update body with these models before any
+ORM assignment, and ``SessionGovernanceService.update_session_policy`` applies
+the same validator so the service boundary cannot be bypassed. Unknown,
+relationship and server-managed attributes are rejected with a 422.
 """
 
 from __future__ import annotations

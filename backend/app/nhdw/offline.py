@@ -1,3 +1,11 @@
+"""NHDW offline-first synchronization.
+
+Device batches are untrusted input. ``OfflineService.apply_batch`` validates
+every change against the audited per-entity allowlists in
+``wave04_batch_schemas`` and derives tenant and audit fields from server
+context, never from the device payload (F-APP-004).
+"""
+
 from __future__ import annotations
 
 import json
@@ -11,6 +19,7 @@ from app._compat import UTC
 
 from ..database import Base
 from ..services.audit_service import log_action
+from .wave04_batch_schemas import validate_batch_change
 
 
 def _get_model_class(table_name: str):
@@ -29,6 +38,7 @@ def _get_model_class(table_name: str):
         WaitingListEntry,
         WardRound,
     )
+
     mapping = {
         "nhdw_admissions": Admission,
         "nhdw_discharges": Discharge,
@@ -45,6 +55,13 @@ def _get_model_class(table_name: str):
         "nhdw_shift_reports": ShiftReport,
     }
     return mapping.get(table_name)
+
+
+def _mark_sync_status(db: Session, change: OfflineChange, sync_status: str) -> None:
+    """Record the outcome on the persisted row when the change came from the DB."""
+    stored = db.query(OfflineChange).filter(OfflineChange.id == change.id).first()
+    if stored is not None:
+        stored.sync_status = sync_status
 
 
 class SyncStatus:
@@ -112,7 +129,9 @@ class SyncBatch:
                 entity_id=cd["entity_id"],
                 action=cd["action"],
                 data=cd.get("data"),
-                timestamp=datetime.fromisoformat(cd["timestamp"]) if cd.get("timestamp") else datetime.now(UTC),
+                timestamp=datetime.fromisoformat(cd["timestamp"])
+                if cd.get("timestamp")
+                else datetime.now(UTC),
                 device_id=d["device_id"],
                 sync_status=SyncStatus.PENDING,
             )
@@ -120,13 +139,14 @@ class SyncBatch:
         return cls(
             changes=changes,
             device_id=d["device_id"],
-            last_sync_timestamp=datetime.fromisoformat(d["last_sync_timestamp"]) if d.get("last_sync_timestamp") else None,
+            last_sync_timestamp=datetime.fromisoformat(d["last_sync_timestamp"])
+            if d.get("last_sync_timestamp")
+            else None,
             batch_id=d.get("batch_id"),
         )
 
 
 class OfflineService:
-
     @staticmethod
     def record_change(
         db: Session,
@@ -167,53 +187,82 @@ class OfflineService:
     def apply_batch(db: Session, lab_id: int, user_id: int, batch: SyncBatch) -> dict[str, Any]:
         applied = 0
         conflicts = 0
+        rejected = 0
+        now = datetime.now(UTC)
         for change in batch.changes:
             model = _get_model_class(change.entity_type)
             if model is None:
+                rejected += 1
+                _mark_sync_status(db, change, SyncStatus.FAILED)
                 continue
-            existing = db.query(model).filter(
-                model.id == change.entity_id,
-                model.lab_id == lab_id,
-            ).first()
-            if existing and change.action == "upsert":
-                remote_updated = change.data.get("updated_at", "")
-                local_updated = existing.updated_at.isoformat() if existing.updated_at else ""
-                if remote_updated and local_updated and remote_updated > local_updated:
-                    for k, v in change.data.items():
-                        if k not in ("id", "lab_id", "created_at", "created_by", "version"):
-                            setattr(existing, k, v)
-                    existing.updated_by = user_id
-                    db.flush()
-                    applied += 1
-                elif remote_updated and local_updated and remote_updated <= local_updated:
-                    conflicts += 1
-                else:
-                    for k, v in change.data.items():
-                        if k not in ("id", "lab_id", "created_at", "created_by", "version"):
-                            setattr(existing, k, v)
-                    existing.updated_by = user_id
-                    db.flush()
-                    applied += 1
-            elif not existing and change.action == "upsert":
-                data = {k: v for k, v in change.data.items() if k not in ("id",)}
-                data.setdefault("lab_id", lab_id)
-                data.setdefault("created_by", user_id)
-                instance = model(**data, id=change.entity_id)
+            try:
+                validated = validate_batch_change(
+                    {
+                        "id": change.id,
+                        "entity_type": change.entity_type,
+                        "entity_id": change.entity_id,
+                        "action": change.action,
+                        "data": change.data,
+                        "timestamp": change.timestamp.isoformat() if change.timestamp else None,
+                        "device_id": batch.device_id,
+                    },
+                    lab_id=lab_id,
+                    user_id=user_id,
+                    now=now,
+                )
+            except ValueError:
+                # Reject the whole change before any ORM assignment. Unknown
+                # fields, server-managed keys and relationship attributes are
+                # never applied, and the failure is recorded for the device.
+                rejected += 1
+                _mark_sync_status(db, change, SyncStatus.FAILED)
+                continue
+
+            existing = (
+                db.query(model)
+                .filter(
+                    model.id == validated.entity_id,
+                    model.lab_id == lab_id,
+                )
+                .first()
+            )
+            if existing and validated.action == "upsert":
+                # Conflict arbitration cannot use client-supplied timestamps;
+                # they are rejected by the validator. Server arrival order is
+                # authoritative, matching the previous no-timestamp path.
+                for key, value in validated.client_fields.items():
+                    setattr(existing, key, value)
+                existing.updated_by = user_id
+                db.flush()
+                applied += 1
+            elif not existing and validated.action == "upsert":
+                data = dict(validated.client_fields)
+                data["lab_id"] = lab_id
+                data["created_by"] = user_id
+                instance = model(**data, id=validated.entity_id)
                 db.add(instance)
                 db.flush()
                 applied += 1
-            elif existing and change.action == "delete":
+            elif existing and validated.action == "delete":
                 existing.soft_delete()
                 db.flush()
                 applied += 1
-            change_in_db = db.query(OfflineChange).filter(OfflineChange.id == change.id).first()
-            if change_in_db:
-                change_in_db.sync_status = SyncStatus.CONFLICT if conflicts > 0 else SyncStatus.SYNCED
+            _mark_sync_status(db, change, SyncStatus.SYNCED)
         db.flush()
-        log_action(db, "nhdw.sync.apply_batch", 0, lab_id, user_id, {
-            "applied": applied, "conflicts": conflicts, "device_id": batch.device_id,
-        })
-        return {"applied": applied, "conflicts": conflicts}
+        log_action(
+            db,
+            "nhdw.sync.apply_batch",
+            0,
+            lab_id,
+            user_id,
+            {
+                "applied": applied,
+                "conflicts": conflicts,
+                "rejected": rejected,
+                "device_id": batch.device_id,
+            },
+        )
+        return {"applied": applied, "conflicts": conflicts, "rejected": rejected}
 
     @staticmethod
     def resolve_conflict(
@@ -226,12 +275,19 @@ class OfflineService:
         local_ts = local_data.get("updated_at", "")
         remote_ts = remote_data.get("updated_at", "")
         winner = remote_data if remote_ts >= local_ts else local_data
-        log_action(db, "nhdw.sync.resolve_conflict", 0, lab_id, user_id, {
-            "strategy": "last_write_wins",
-            "local_timestamp": local_ts,
-            "remote_timestamp": remote_ts,
-            "winner": "remote" if remote_ts >= local_ts else "local",
-        })
+        log_action(
+            db,
+            "nhdw.sync.resolve_conflict",
+            0,
+            lab_id,
+            user_id,
+            {
+                "strategy": "last_write_wins",
+                "local_timestamp": local_ts,
+                "remote_timestamp": remote_ts,
+                "winner": "remote" if remote_ts >= local_ts else "local",
+            },
+        )
         return winner
 
     @staticmethod
@@ -243,11 +299,18 @@ class OfflineService:
         since: datetime | None = None,
     ) -> SyncBatch:
         tables = entity_types or [
-            "nhdw_admissions", "nhdw_discharges", "nhdw_transfers",
-            "nhdw_queue_entries", "nhdw_waiting_list_entries",
-            "nhdw_clinical_tasks", "nhdw_ward_rounds", "nhdw_care_plans",
-            "nhdw_hospital_alerts", "nhdw_hospital_messages",
-            "nhdw_telemedicine_sessions", "nhdw_resource_schedules",
+            "nhdw_admissions",
+            "nhdw_discharges",
+            "nhdw_transfers",
+            "nhdw_queue_entries",
+            "nhdw_waiting_list_entries",
+            "nhdw_clinical_tasks",
+            "nhdw_ward_rounds",
+            "nhdw_care_plans",
+            "nhdw_hospital_alerts",
+            "nhdw_hospital_messages",
+            "nhdw_telemedicine_sessions",
+            "nhdw_resource_schedules",
             "nhdw_shift_reports",
         ]
         sync_from = since or datetime(2000, 1, 1, tzinfo=UTC)
@@ -256,10 +319,14 @@ class OfflineService:
             model = _get_model_class(table_name)
             if model is None:
                 continue
-            records = db.query(model).filter(
-                model.lab_id == lab_id,
-                model.updated_at >= sync_from,
-            ).all()
+            records = (
+                db.query(model)
+                .filter(
+                    model.lab_id == lab_id,
+                    model.updated_at >= sync_from,
+                )
+                .all()
+            )
             for rec in records:
                 data = {}
                 for col in rec.__table__.columns:

@@ -1,8 +1,9 @@
-"""Standalone per-entity allowlist validation for NHDW offline batches (F-APP-004).
+"""Enforced per-entity allowlist validation for NHDW offline batches (F-APP-004).
 
-This module is deliberately not imported by the dirty ``nhdw/offline.py``.
-It is the audited primitive that the file owner must wire in; see
-``docs/security/WAVE04_APP_SECURITY_PATCH_PROPOSALS_2026_11_29.md``.
+``OfflineService.apply_batch`` validates every change with
+``validate_batch_change`` before any ORM assignment. Unknown fields,
+server-managed columns and relationship/internal attributes are rejected and
+the change is marked failed instead of being applied.
 """
 
 from __future__ import annotations

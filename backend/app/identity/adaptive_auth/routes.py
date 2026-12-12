@@ -1,14 +1,33 @@
+"""Adaptive-authentication HTTP routes.
+
+Policy updates pass through the audited allowlist validators in
+``wave04_policy_schemas`` before any ORM assignment (F-APP-003).
+"""
+
 from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 
 from .models import ImpossibleTravelEvent, RiskPolicy, SessionPolicy
 from .services import AdaptiveAuthService, SessionGovernanceService
+from .wave04_policy_schemas import (
+    validate_risk_policy_update,
+    validate_session_policy_update,
+)
+
+
+def _invalid_update() -> HTTPException:
+    """Generic, non-disclosing rejection for a malformed policy update."""
+    return HTTPException(
+        status_code=getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", 422),
+        detail="Policy update has invalid or non-writable fields",
+    )
+
 
 router = APIRouter(prefix="/niam/adaptive-auth", tags=["NIAM Adaptive Auth"])
 
@@ -76,12 +95,7 @@ async def list_risk_policies(
 ):
     from sqlalchemy import select
 
-    stmt = (
-        select(RiskPolicy)
-        .where(RiskPolicy.is_active.is_(True))
-        .offset(skip)
-        .limit(limit)
-    )
+    stmt = select(RiskPolicy).where(RiskPolicy.is_active.is_(True)).offset(skip).limit(limit)
     result = await db.execute(stmt)
     policies = list(result.scalars().all())
     return [p.to_dict() for p in policies]
@@ -136,9 +150,12 @@ async def update_risk_policy(
     entity = result.scalar_one_or_none()
     if not entity:
         return {"error": "not_found"}
-    for key, value in body.items():
-        if hasattr(entity, key) and value is not None:
-            setattr(entity, key, value)
+    try:
+        parsed = validate_risk_policy_update(body)
+    except ValueError as exc:
+        raise _invalid_update() from exc
+    for key, value in parsed.changes().items():
+        setattr(entity, key, value)
     await db.flush()
     return entity.to_dict()
 
@@ -151,12 +168,7 @@ async def list_session_policies(
 ):
     from sqlalchemy import select
 
-    stmt = (
-        select(SessionPolicy)
-        .where(SessionPolicy.is_active.is_(True))
-        .offset(skip)
-        .limit(limit)
-    )
+    stmt = select(SessionPolicy).where(SessionPolicy.is_active.is_(True)).offset(skip).limit(limit)
     result = await db.execute(stmt)
     policies = list(result.scalars().all())
     return [p.to_dict() for p in policies]
@@ -206,8 +218,12 @@ async def update_session_policy(
     body: dict[str, Any],
     db: AsyncSession = Depends(get_db),
 ):
+    try:
+        parsed = validate_session_policy_update(body)
+    except ValueError as exc:
+        raise _invalid_update() from exc
     service = SessionGovernanceService(db)
-    entity = await service.update_session_policy(policy_id, **body)
+    entity = await service.update_session_policy(policy_id, **parsed.changes())
     if not entity:
         return {"error": "not_found"}
     return entity.to_dict()

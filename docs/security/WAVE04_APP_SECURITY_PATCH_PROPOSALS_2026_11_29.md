@@ -1,24 +1,44 @@
 # Wave 04 Workstream A — Patch Proposals for Protected Files (2026-11-29)
 
-## Status
+## Resolution (2026-12-12)
 
-**Posture:** `HOLD=TRUE`. These are reviewable patch proposals only. They were **not applied**.
-The target files are pre-existing dirty/protected files and were read only:
+Both findings are now **resolved and enforced**:
+
+- `F-APP-003` — `update_risk_policy`, `update_session_policy` and
+  `SessionGovernanceService.update_session_policy` validate every update with
+  `wave04_policy_schemas` before any ORM assignment; unknown, relationship,
+  server-managed and null values are rejected with HTTP 422.
+- `F-APP-004` — `OfflineService.apply_batch` validates every device change with
+  `validate_batch_change`, rejects unknown entities/fields, derives `lab_id`,
+  `created_by`, `updated_by` and timestamps from server context, and records
+  rejected changes as `FAILED`.
+
+Direct regression tests: `backend/tests/unit/test_fapp003_policy_update_wiring.py`
+and `backend/tests/unit/test_fapp004_offline_batch_wiring.py`. Both also assert
+that every allowlisted field is a real mapped ORM attribute, so the audited
+allowlists cannot silently drift from the models. The text below is retained as
+the original proposal record; the "not applied" posture no longer applies.
+
+---
+
+## Status (original proposal record, 2026-11-29)
+
+**Posture at the time of writing:** `HOLD=TRUE`. These were reviewable patch
+proposals only. They were **not applied** at that time.
+The target files were pre-existing dirty/protected files and were read only:
 
 - `backend/app/identity/adaptive_auth/routes.py`
 - `backend/app/identity/adaptive_auth/services.py`
 - `backend/app/nhdw/offline.py`
 
-The owner must apply and test these changes. Until then, `F-APP-003` and
-`F-APP-004` remain wiring-`BLOCKED`, and no gate is awarded.
-
-The corresponding standalone validators are already implemented and tested:
+The standalone validators that implement the allowlists are:
 
 - `backend/app/identity/adaptive_auth/wave04_policy_schemas.py`
 - `backend/app/nhdw/wave04_batch_schemas.py`
 
-They are not imported by the protected files, so production behavior is
-unchanged by this Workstream A patch set for these two findings.
+At the time of writing they were not imported by the protected files, so
+production behavior was unchanged by the Workstream A patch set. See the
+Resolution section above for the current, enforced state.
 
 ---
 
