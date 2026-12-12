@@ -69,9 +69,8 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 logger = logging.getLogger("constitution_enforcer")
@@ -779,12 +778,46 @@ def rule11_architecture_score() -> RuleResult:
 
     try:
         baseline["architecture_score"] = score
-        baseline["timestamp"] = datetime.now(timezone.utc).isoformat()
+        baseline["timestamp"] = datetime.now(UTC).isoformat()
         SCORE_BASELINE_FILE.write_text(json.dumps(baseline, indent=2), encoding="utf-8")
     except OSError:
         pass
 
     return make_rule(11, "No merge if architecture score decreases", status, details)
+
+
+def _enum_identifier_lines(text: str) -> set[int]:
+    """Line numbers of enum members whose value mirrors their own name.
+
+    ``password = "password"`` inside a ``StrEnum`` declares an identifier, not
+    a credential. Secret scanning must not flag those declarations while still
+    flagging a real secret assigned to the same-looking name (``password =
+    "hunter2"`` has a value that differs from the identifier).
+    """
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return set()
+    lines: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ClassDef):
+            continue
+        bases = {base.id for base in node.bases if isinstance(base, ast.Name)} | {
+            base.attr for base in node.bases if isinstance(base, ast.Attribute)
+        }
+        if not any(name.endswith("Enum") or name.endswith("Flag") for name in bases):
+            continue
+        for stmt in node.body:
+            if (
+                isinstance(stmt, ast.Assign)
+                and len(stmt.targets) == 1
+                and isinstance(stmt.targets[0], ast.Name)
+                and isinstance(stmt.value, ast.Constant)
+                and isinstance(stmt.value.value, str)
+                and stmt.targets[0].id.lower() == stmt.value.value.lower()
+            ):
+                lines.add(stmt.lineno)
+    return lines
 
 
 def rule13_hardcoded_secrets(changed_py_files: list[str]) -> RuleResult:
@@ -810,8 +843,11 @@ def rule13_hardcoded_secrets(changed_py_files: list[str]) -> RuleResult:
             text = full_path.read_text(encoding="utf-8")
         except OSError:
             continue
+        enum_identifier_lines = _enum_identifier_lines(text)
         for lineno, line in enumerate(text.splitlines(), 1):
             stripped = line.strip()
+            if lineno in enum_identifier_lines:
+                continue
             if stripped.startswith("#") or stripped.startswith('"""') or stripped.startswith("'''"):
                 continue
             for pat in secret_patterns:
@@ -1428,10 +1464,9 @@ def _rule_label(rule: RuleResult) -> str:
     status = rule["status"]
     if status == PASS:
         return f"[{_green('PASS')}]"
-    elif status == WARNING:
+    if status == WARNING:
         return f"[{_yellow('WARN')}]"
-    else:
-        return f"[{_red('FAIL')}]"
+    return f"[{_red('FAIL')}]"
 
 
 def _safe_rule_summary(results: list[RuleResult]) -> list[dict[str, object]]:
@@ -1449,7 +1484,7 @@ def _safe_rule_summary(results: list[RuleResult]) -> list[dict[str, object]]:
 def print_report(results: list[RuleResult], score: float, json_output: bool) -> None:
     if json_output:
         report = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "compliance_score": round(score, 1),
             "passed": score >= 100.0,
             "rule_count": len(results),
@@ -1464,7 +1499,7 @@ def print_report(results: list[RuleResult], score: float, json_output: bool) -> 
     print(_bold("  GULA — Engineering Constitution Compliance Report"))
     print(_bold("═" * 72))
     print()
-    print(f"  Timestamp: {datetime.now(timezone.utc).isoformat()}")
+    print(f"  Timestamp: {datetime.now(UTC).isoformat()}")
     print(f"  Repository: {REPO_ROOT}")
     print()
 
