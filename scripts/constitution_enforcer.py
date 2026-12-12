@@ -789,10 +789,10 @@ def rule11_architecture_score() -> RuleResult:
 def _enum_identifier_lines(text: str) -> set[int]:
     """Line numbers of enum members whose value mirrors their own name.
 
-    ``password = "password"`` inside a ``StrEnum`` declares an identifier, not
-    a credential. Secret scanning must not flag those declarations while still
-    flagging a real secret assigned to the same-looking name (``password =
-    "hunter2"`` has a value that differs from the identifier).
+    An enum member such as ``password`` whose string value is also ``password``
+    declares an identifier, not a credential. Secret scanning must not flag
+    those declarations while still flagging a real secret assigned to the same
+    name (where the value differs from the identifier).
     """
     try:
         tree = ast.parse(text)
