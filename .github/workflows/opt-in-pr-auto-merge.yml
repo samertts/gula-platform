@@ -24,14 +24,24 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  pull-requests: read
 
 jobs:
   evaluate:
     name: Evaluate PR auto-merge eligibility
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
+    outputs:
+      eligible: ${{ steps.policy.outputs.eligible }}
+      checks_ok: ${{ steps.checks.outputs.checks_ok }}
+      pr_number: ${{ steps.resolve.outputs.number }}
     steps:
       - name: Resolve candidate pull request
         id: resolve
@@ -62,6 +72,7 @@ jobs:
           pr_json="$(gh api "repos/${REPOSITORY}/pulls/${pr_number}")"
           base_ref="$(jq -r '.base.ref' <<< "$pr_json")"
           head_repo="$(jq -r '.head.repo.full_name // empty' <<< "$pr_json")"
+          head_sha="$(jq -r '.head.sha // empty' <<< "$pr_json")"
           state="$(jq -r '.state' <<< "$pr_json")"
           is_draft="$(jq -r '.draft' <<< "$pr_json")"
           has_label="$(jq -r --arg label "automerge-approved" '[.labels[].name] | any(. == $label)' <<< "$pr_json")"
@@ -70,13 +81,14 @@ jobs:
             echo "number=$pr_number"
             echo "base_ref=$base_ref"
             echo "head_repo=$head_repo"
+            echo "head_sha=$head_sha"
             echo "state=$state"
             echo "is_draft=$is_draft"
             echo "has_label=$has_label"
             echo "found=true"
           } >> "$GITHUB_OUTPUT"
 
-          echo "Candidate PR #$pr_number: base=$base_ref state=$state draft=$is_draft label=$has_label head_repo=$head_repo"
+          echo "Candidate PR #$pr_number: base=$base_ref state=$state draft=$is_draft label=$has_label head_repo=$head_repo head_sha=$head_sha"
 
       - name: Validate policy and produce dry-run report
         if: steps.resolve.outputs.found == 'true'
@@ -84,6 +96,7 @@ jobs:
         env:
           BASE_REF: ${{ steps.resolve.outputs.base_ref }}
           HEAD_REPO: ${{ steps.resolve.outputs.head_repo }}
+          EXPECTED_REPO: ${{ github.repository }}
           STATE: ${{ steps.resolve.outputs.state }}
           IS_DRAFT: ${{ steps.resolve.outputs.is_draft }}
           HAS_LABEL: ${{ steps.resolve.outputs.has_label }}
@@ -95,7 +108,7 @@ jobs:
 
           failures=()
           [[ "$BASE_REF" == "main" ]] || failures+=("base branch is not main")
-          [[ "$HEAD_REPO" == "${{ github.repository }}" ]] || failures+=("head repository is not the trusted repository")
+          [[ "$HEAD_REPO" == "$EXPECTED_REPO" ]] || failures+=("head repository is not the trusted repository")
           [[ "$STATE" == "open" ]] || failures+=("pull request is not open")
           [[ "$IS_DRAFT" == "false" ]] || failures+=("pull request is still a draft")
           [[ "$HAS_LABEL" == "true" ]] || failures+=("missing explicit automerge-approved label")
@@ -109,26 +122,73 @@ jobs:
           echo "eligible=true" >> "$GITHUB_OUTPUT"
           echo "Policy checks passed. Requested mode: ${REQUESTED_MODE:-automatic-arm}"
 
-      - name: Enable GitHub auto-merge
-        if: >-
-          steps.resolve.outputs.found == 'true' &&
-          steps.policy.outputs.eligible == 'true' &&
-          (github.event_name == 'workflow_run' || github.event.inputs.mode == 'arm')
+      - name: Verify completed checks for candidate SHA
+        if: steps.resolve.outputs.found == 'true'
+        id: checks
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ steps.resolve.outputs.number }}
+          PR_HEAD_SHA: ${{ steps.resolve.outputs.head_sha }}
+          EVENT_SHA: ${{ github.event.workflow_run.head_sha }}
+          EVENT_NAME: ${{ github.event_name }}
         shell: bash
         run: |
           set -euo pipefail
-          gh pr merge "$PR_NUMBER" --repo "$REPOSITORY" --auto --squash
-          echo "GitHub auto-merge was requested. Branch protection and required reviews remain authoritative."
+
+          if [[ -z "$PR_HEAD_SHA" ]]; then
+            echo "FAIL: pull request has no head SHA"
+            echo "checks_ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$EVENT_NAME" == "workflow_run" && "$PR_HEAD_SHA" != "$EVENT_SHA" ]]; then
+            echo "FAIL: PR head $PR_HEAD_SHA does not match completed CI run $EVENT_SHA"
+            echo "checks_ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          check_runs="$(
+            gh api "repos/${REPOSITORY}/commits/${PR_HEAD_SHA}/check-runs" \
+              --paginate --jq '[.check_runs[] | {name, status, conclusion}]' | jq -s 'add // []'
+          )"
+          statuses="$(
+            gh api "repos/${REPOSITORY}/commits/${PR_HEAD_SHA}/status" \
+              --paginate --jq '[.statuses[] | {context, state}]' | jq -s 'add // []'
+          )"
+
+          failures=()
+          ci_success="$(jq -r 'any(.[]; .name == "CI Pipeline" and .conclusion == "success")' <<< "$check_runs")"
+          [[ "$ci_success" == "true" ]] || failures+=("no successful CI Pipeline check run for ${PR_HEAD_SHA}")
+
+          bad_checks="$(jq -r '.[] | select((.status // "") != "completed" or (.conclusion // "") != "success") | "\(.name // "unnamed"):\(.status // "unknown"):\(.conclusion // "none")"' <<< "$check_runs")"
+          if [[ -n "$bad_checks" ]]; then
+            while IFS= read -r line; do
+              failures+=("check $line")
+            done <<< "$bad_checks"
+          fi
+
+          bad_statuses="$(jq -r '.[] | select((.state // "") != "success") | "\(.context // "unnamed"):\(.state // "unknown")"' <<< "$statuses")"
+          if [[ -n "$bad_statuses" ]]; then
+            while IFS= read -r line; do
+              failures+=("status $line")
+            done <<< "$bad_statuses"
+          fi
+
+          if (( ${#failures[@]} > 0 )); then
+            echo "checks_ok=false" >> "$GITHUB_OUTPUT"
+            printf 'FAIL: checks are not eligible for auto-merge: %s\n' "${failures[*]}"
+            exit 0
+          fi
+
+          echo "checks_ok=true" >> "$GITHUB_OUTPUT"
+          echo "Verified $(jq 'length' <<< "$check_runs") check run(s) and $(jq 'length' <<< "$statuses") status(es) for ${PR_HEAD_SHA}"
 
       - name: Write audit summary
         if: always()
         env:
           PR_NUMBER: ${{ steps.resolve.outputs.number }}
           ELIGIBLE: ${{ steps.policy.outputs.eligible }}
+          CHECKS_OK: ${{ steps.checks.outputs.checks_ok }}
           MODE: ${{ github.event.inputs.mode || 'automatic-arm-after-CI' }}
         shell: bash
         run: |
@@ -139,6 +199,31 @@ jobs:
             echo "| Pull request | ${PR_NUMBER:-not-found} |"
             echo "| Mode | $MODE |"
             echo "| Eligible | ${ELIGIBLE:-false} |"
+            echo "| Checks verified | ${CHECKS_OK:-false} |"
             echo "| Bypass used | false |"
             echo "| Production merge/deploy performed | false |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  arm:
+    name: Arm GitHub auto-merge
+    needs: [evaluate]
+    if: >-
+      needs.evaluate.outputs.eligible == 'true' &&
+      needs.evaluate.outputs.checks_ok == 'true' &&
+      (github.event_name == 'workflow_run' || github.event.inputs.mode == 'arm')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Enable GitHub auto-merge
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.evaluate.outputs.pr_number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh pr merge "$PR_NUMBER" --repo "$REPOSITORY" --auto --squash
+          echo "GitHub auto-merge was requested. Branch protection and required reviews remain authoritative."

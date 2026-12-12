@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import html
 import logging
+import re
 import uuid
 from datetime import datetime
 from typing import Any
+
+from jinja2 import select_autoescape
+from jinja2.sandbox import SandboxedEnvironment
 
 from app._compat import UTC
 from app.national.notification_platform.application.interfaces import (
@@ -67,6 +72,112 @@ def _ulid() -> str:
     return str(uuid.uuid4()).replace("-", "").upper()[:26]
 
 
+# Template source is trusted configuration stored by platform administrators;
+# template data is untrusted input. The escaping policy is explicit for every
+# channel: HTML-capable bodies escape interpolated data, while plain-text
+# bodies preserve literal clinical characters such as "&" and "<pending>".
+_BODY_AUTOESCAPE_POLICY: dict[NotificationChannel, bool] = {
+    NotificationChannel.EMAIL: True,
+    NotificationChannel.SMS: False,
+    NotificationChannel.PUSH: False,
+    NotificationChannel.WEBSOCKET: False,
+    NotificationChannel.IN_APP: True,
+    NotificationChannel.WHATSAPP: False,
+    NotificationChannel.TELEGRAM: False,
+    NotificationChannel.GOVERNMENT_GATEWAY: False,
+    NotificationChannel.WEBHOOK: False,
+    NotificationChannel.FAX: False,
+}
+
+
+def _jinja_autoescape_for_body(channel: NotificationChannel) -> bool:
+    """Return the explicit escaping policy for a channel body.
+
+    Unknown channels are rejected instead of silently rendering unescaped HTML.
+    """
+    return _BODY_AUTOESCAPE_POLICY[channel]
+
+
+def _plain_str(value: Any) -> str:
+    """Return an exact built-in ``str``, never a ``Markup``/``str`` subclass.
+
+    ``str(value)`` preserves a ``str`` subclass returned by ``__str__``.  An
+    untrusted object with both ``__html__`` and a ``Markup``-returning
+    ``__str__`` can therefore keep a safe-markup wrapper after a helper assumes
+    it has been stripped.  Using ``str.__str__`` removes that wrapper.
+    """
+    text = str(value)
+    return text if type(text) is str else str.__str__(text)
+
+
+def _neutralize_safe_filter(value: Any) -> str:
+    """Render |safe as a no-op so untrusted data cannot opt out of escaping."""
+    return _plain_str(value)
+
+
+# Chevron escapes <, > and & for ``{{value}}`` on every channel, but the
+# MUSTACHE ``{{{value}}}`` and ``{{&value}}`` forms are intentionally raw.
+# HTML-capable channels therefore escape the data themselves (including quotes,
+# so data cannot break out of an HTML attribute) and route every variable tag
+# through chevron's raw form to avoid double escaping. Plain-text channels keep
+# chevron's pre-existing semantics: changing them would alter clinical/legal
+# notification rendering behavior without an approved product decision.
+_MUSTACHE_VARIABLE_TAG = re.compile(r"(?<!\{)\{\{\s*(?![#/!^>&={])([^{}]*?)\s*\}\}(?!\})")
+
+
+def _escape_mustache_data(value: Any) -> Any:
+    """HTML-escape every data leaf used by an HTML-capable MUSTACHE body."""
+    if isinstance(value, str):
+        return html.escape(value, quote=True)
+    if isinstance(value, dict):
+        return {key: _escape_mustache_data(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_escape_mustache_data(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_escape_mustache_data(item) for item in value)
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    return html.escape(_plain_str(value), quote=True)
+
+
+def _force_mustache_escaped_source(template: str) -> str:
+    """Convert MUSTACHE variable tags to chevron's raw form for escaped data.
+
+    Sections, comments, partials, delimiter changes and already-raw tags are
+    left untouched; only plain variable interpolations are rewritten.
+    """
+
+    def replace(match: re.Match[str]) -> str:
+        key = match.group(1).strip()
+        if not key:
+            return match.group(0)
+        return f"{{{{& {key} }}}}"
+
+    return _MUSTACHE_VARIABLE_TAG.sub(replace, template)
+
+
+def _unmark_untrusted_data(value: Any) -> Any:
+    """Strip safe-markup wrappers from untrusted data before HTML rendering."""
+    if hasattr(value, "__html__"):
+        return _plain_str(value)
+    if isinstance(value, dict):
+        return {key: _unmark_untrusted_data(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_unmark_untrusted_data(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_unmark_untrusted_data(item) for item in value)
+    return value
+
+
+def _jinja_environment(*, autoescape: bool) -> SandboxedEnvironment:
+    """Build a sandboxed Jinja environment with an explicit escaping policy."""
+    env = SandboxedEnvironment(autoescape=select_autoescape(default_for_string=autoescape))
+    if autoescape:
+        # A trusted template must not be able to mark untrusted data as safe.
+        env.filters["safe"] = _neutralize_safe_filter
+    return env
+
+
 _CHANNEL_REGISTRY: dict[NotificationChannel, type[NotificationChannelAdapter]] = {
     NotificationChannel.EMAIL: EmailAdapter,
     NotificationChannel.SMS: SMSAdapter,
@@ -82,7 +193,6 @@ _CHANNEL_REGISTRY: dict[NotificationChannel, type[NotificationChannelAdapter]] =
 
 
 class NotificationPlatformService:
-
     def __init__(
         self,
         notification_repo: NotificationRepository,
@@ -129,7 +239,9 @@ class NotificationPlatformService:
         rendered_subject, rendered_body = subject, body
         if template_id:
             rendered_subject, rendered_body = await self.render_template(
-                template_id, channel, template_data or {},
+                template_id,
+                channel,
+                template_data or {},
             )
 
         notification_id = _ulid()
@@ -221,7 +333,6 @@ class NotificationPlatformService:
         )
         return await self._template_repo.save(template)
 
-
     async def render_template(
         self,
         template_id: str,
@@ -232,25 +343,51 @@ class NotificationPlatformService:
         if template is None:
             raise TemplateNotFoundError(template_id)
 
+        render_data = data
         try:
+            html_body = _jinja_autoescape_for_body(channel)
             if template.template_engine == TemplateEngine.JINJA2:
-                from jinja2 import Template
-
-                subject_t = Template(template.subject_template) if template.subject_template else None
-                body_t = Template(template.body_template) if template.body_template else None
+                # Template source is trusted configuration; template data is not.
+                # The sandbox blocks attribute/call escape probes from data. Subjects
+                # stay plain text on every channel so legitimate values such as
+                # "A & B" are not corrupted. HTML-capable bodies escape data.
+                subject_env = _jinja_environment(autoescape=False)
+                body_env = _jinja_environment(autoescape=True) if html_body else subject_env
+                if html_body:
+                    render_data = _unmark_untrusted_data(data)
+                subject_t = (
+                    subject_env.from_string(template.subject_template)
+                    if template.subject_template
+                    else None
+                )
+                body_t = (
+                    body_env.from_string(template.body_template) if template.body_template else None
+                )
             elif template.template_engine == TemplateEngine.MUSTACHE:
                 import chevron
 
-                subject_str = chevron.render(template.subject_template, data) if template.subject_template else ""
-                body_str = chevron.render(template.body_template, data) if template.body_template else ""
+                if html_body:
+                    mustache_data = _escape_mustache_data(data)
+                    subject_source = _force_mustache_escaped_source(template.subject_template)
+                    body_source = _force_mustache_escaped_source(template.body_template)
+                else:
+                    mustache_data = data
+                    subject_source = template.subject_template
+                    body_source = template.body_template
+                subject_str = (
+                    chevron.render(subject_source, mustache_data) if subject_source else ""
+                )
+                body_str = chevron.render(body_source, mustache_data) if body_source else ""
                 return subject_str, body_str
             else:
                 subject_t = None
                 body_t = None
 
-            rendered_subject = subject_t.render(**data) if subject_t else template.subject_template
+            rendered_subject = (
+                subject_t.render(**render_data) if subject_t else template.subject_template
+            )
 
-            rendered_body = body_t.render(**data) if body_t else template.body_template
+            rendered_body = body_t.render(**render_data) if body_t else template.body_template
 
             return rendered_subject, rendered_body
         except Exception as exc:
@@ -399,7 +536,9 @@ class NotificationPlatformService:
             provider_status="sent" if result.success else "failed",
             provider_message_id=result.provider_message_id,
             provider_response=result.provider_response,
-            status=DeliveryReportStatus.SENT_TO_PROVIDER if result.success else DeliveryReportStatus.FAILED_TEMPORARY,
+            status=DeliveryReportStatus.SENT_TO_PROVIDER
+            if result.success
+            else DeliveryReportStatus.FAILED_TEMPORARY,
             attempted_at=_now(),
             error_message=result.error,
         )
@@ -413,7 +552,9 @@ class NotificationPlatformService:
             raise NotificationNotFoundError(notification_id)
 
         if notification.status != NotificationStatus.QUEUED:
-            logger.warning("Skipping dispatch of %s — status is %s", notification_id, notification.status)
+            logger.warning(
+                "Skipping dispatch of %s — status is %s", notification_id, notification.status
+            )
             return
 
         await self._dispatch(notification)
@@ -575,15 +716,20 @@ async def handle_national_notification_deliver(payload: dict) -> dict:
             batch = await batch_repo.get(batch_id)
             if batch:
                 all_notifications = [
-                    await notification_repo.get(nid) or None
-                    for nid in batch.notifications
+                    await notification_repo.get(nid) or None for nid in batch.notifications
                 ]
-                sent = sum(1 for n in all_notifications if n and n.status == NotificationStatus.SENT)
-                failed = sum(1 for n in all_notifications if n and n.status == NotificationStatus.FAILED)
+                sent = sum(
+                    1 for n in all_notifications if n and n.status == NotificationStatus.SENT
+                )
+                failed = sum(
+                    1 for n in all_notifications if n and n.status == NotificationStatus.FAILED
+                )
                 batch.success_count = sent
                 batch.failure_count = failed
                 if sent + failed == batch.total_count:
-                    batch.status = NotificationStatus.DELIVERED if failed == 0 else NotificationStatus.FAILED
+                    batch.status = (
+                        NotificationStatus.DELIVERED if failed == 0 else NotificationStatus.FAILED
+                    )
                     batch.completed_at = _now()
                 await batch_repo.save(batch)
 

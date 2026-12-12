@@ -12,7 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app._compat import UTC
 from app.identity.models.account import Account, AccountStatus
 from app.identity.models.audit import AuditAction
-from app.identity.models.authorization import CatalogStatus, Permission
+from app.identity.models.authorization import (
+    CatalogStatus,
+    DataClassification,
+    Permission,
+    PermissionAlias,
+)
 from app.identity.models.citizen_relationship import CitizenRelationship
 from app.identity.models.membership import Membership, MembershipStatus
 from app.identity.models.policy import IdentityPolicy
@@ -40,6 +45,16 @@ class AuthorizationReason(StrEnum):
     role_unresolved = "ROLE_UNRESOLVED"
     permission_unknown = "PERMISSION_UNKNOWN"
     permission_missing = "PERMISSION_MISSING"
+    permission_ambiguous = "PERMISSION_AMBIGUOUS"
+    permission_inactive = "PERMISSION_INACTIVE"
+    permission_unclassified = "PERMISSION_UNCLASSIFIED"
+    permission_action_mismatch = "PERMISSION_ACTION_MISMATCH"
+    permission_key_conflict = "PERMISSION_KEY_CONFLICT"
+    phi_permission_conflict = "PHI_PERMISSION_CONFLICT"
+    alias_unresolved = "ALIAS_UNRESOLVED"
+    alias_inactive = "ALIAS_INACTIVE"
+    alias_ambiguous = "ALIAS_AMBIGUOUS"
+    alias_incompatible = "ALIAS_INCOMPATIBLE"
     resource_unresolved = "RESOURCE_UNRESOLVED"
     cross_tenant_denied = "CROSS_TENANT_DENIED"
     workspace_boundary_denied = "WORKSPACE_BOUNDARY_DENIED"
@@ -91,6 +106,9 @@ class AuthorizationRequest:
     required_assurance: str | None = None
     break_glass: bool = False
     break_glass_authorized: bool = False
+    # C2: optional calling namespace for alias resolution (e.g. "clinical_gateway").
+    # It is not a permission and never grants authority by itself.
+    namespace: str | None = None
 
     @property
     def effective_permission(self) -> str:
@@ -215,7 +233,11 @@ class AuthorizationDecisionService:
 
         if not request.subject_account_id or account.id != request.subject_account_id:
             return AuthorizationDecision.deny(AuthorizationReason.actor_mismatch)
-        if account.status != AccountStatus.active.value or not account.is_active or account.is_locked:
+        if (
+            account.status != AccountStatus.active.value
+            or not account.is_active
+            or account.is_locked
+        ):
             return AuthorizationDecision.deny(AuthorizationReason.account_inactive)
         if session.account_id != account.id or not session.is_active or session.expires_at <= now:
             return AuthorizationDecision.deny(AuthorizationReason.session_invalid)
@@ -223,7 +245,9 @@ class AuthorizationDecisionService:
         if request.break_glass:
             if not request.break_glass_authorized:
                 return AuthorizationDecision.deny(AuthorizationReason.break_glass_workflow_required)
-            if not request.environment.get("break_glass_reason") or not request.environment.get("break_glass_expires_at"):
+            if not request.environment.get("break_glass_reason") or not request.environment.get(
+                "break_glass_expires_at"
+            ):
                 return AuthorizationDecision.deny(AuthorizationReason.break_glass_workflow_required)
             if not session.mfa_used:
                 return AuthorizationDecision.deny(
@@ -239,14 +263,21 @@ class AuthorizationDecisionService:
         if required_purpose is not None and request.purpose != required_purpose:
             return AuthorizationDecision.deny(AuthorizationReason.purpose_required)
 
-        if request.resource_status in {"ARCHIVED", "REVOKED", "DELETED"} and request.action not in {"read", "audit"}:
+        if request.resource_status in {"ARCHIVED", "REVOKED", "DELETED"} and request.action not in {
+            "read",
+            "audit",
+        }:
             return AuthorizationDecision.deny(AuthorizationReason.resource_state_denied)
 
         management_authority = await self._has_management_authority(actor, request)
         if self._requires_management_authority(request) and not management_authority:
             return AuthorizationDecision.deny(AuthorizationReason.organization_authority_required)
         membership = await self._resolve_membership(actor, request)
-        if membership is None and not management_authority and request.resource_type not in self.NON_ORGANIZATIONAL_READS:
+        if (
+            membership is None
+            and not management_authority
+            and request.resource_type not in self.NON_ORGANIZATIONAL_READS
+        ):
             return AuthorizationDecision.deny(AuthorizationReason.membership_unresolved)
 
         if membership is not None:
@@ -264,11 +295,15 @@ class AuthorizationDecisionService:
         elif request.resource_context.get("relationship_required"):
             return AuthorizationDecision.deny(AuthorizationReason.relationship_required)
 
-        if request.resource_context.get("professional_verification_required") and not await self._professional_verification_exists(
+        if request.resource_context.get(
+            "professional_verification_required"
+        ) and not await self._professional_verification_exists(
             account.id,
             account.identity_id,
         ):
-            return AuthorizationDecision.deny(AuthorizationReason.professional_verification_required)
+            return AuthorizationDecision.deny(
+                AuthorizationReason.professional_verification_required
+            )
 
         if self._requires_step_up(request) and not session.mfa_used:
             return AuthorizationDecision.deny(
@@ -287,11 +322,23 @@ class AuthorizationDecisionService:
                 unit_id=request.unit_id,
                 workspace_id=request.workspace_id,
             )
-        if request.resource_type not in self.NON_ORGANIZATIONAL_READS and not management_authority:
-            if not await self._permission_exists(permission_key):
-                return AuthorizationDecision.deny(AuthorizationReason.permission_unknown)
-            if permission_key not in permissions:
-                return AuthorizationDecision.deny(AuthorizationReason.permission_missing)
+        if request.resource_type not in self.NON_ORGANIZATIONAL_READS:
+            # P0-D15/C1-C2: bind the decision to a canonical registry permission.
+            # A caller-supplied permission_key is never authoritative; it must
+            # resolve to exactly the same canonical permission or the request is
+            # rejected. Unknown, inactive, ambiguous, mixed and unclassified
+            # rows fail closed. Management authority does not bypass binding when
+            # a caller supplies a key.
+            if management_authority and request.permission_key is None:
+                permission_key = request.effective_permission
+            else:
+                resolved, reason = await self._resolve_permission(request)
+                if reason is not None:
+                    return AuthorizationDecision.deny(reason)
+                assert resolved is not None
+                permission_key = resolved.permission_key
+                if not management_authority and permission_key not in permissions:
+                    return AuthorizationDecision.deny(AuthorizationReason.permission_missing)
 
         policy = await self._matching_policy(actor, request, membership)
         if policy is not None and policy.effect.lower() == "deny":
@@ -308,7 +355,12 @@ class AuthorizationDecisionService:
 
     @staticmethod
     def _requires_management_authority(request: AuthorizationRequest) -> bool:
-        return request.resource_type in {"role", "membership", "membership_application", "membership_invitation"} and request.action in {
+        return request.resource_type in {
+            "role",
+            "membership",
+            "membership_application",
+            "membership_invitation",
+        } and request.action in {
             "assign",
             "revoke",
             "invite",
@@ -329,14 +381,19 @@ class AuthorizationDecisionService:
     async def _can_manage_organization(self, account_id: str, organization_id: str) -> bool:
         from app.identity.services.membership_service import MembershipService
 
-        return await MembershipService(self.session)._can_manage_organization(account_id, organization_id)
+        return await MembershipService(self.session)._can_manage_organization(
+            account_id, organization_id
+        )
 
     async def _resolve_membership(
         self,
         actor: AuthorizationActor,
         request: AuthorizationRequest,
     ) -> Membership | None:
-        if request.resource_type in self.NON_ORGANIZATIONAL_READS and request.organization_id is None:
+        if (
+            request.resource_type in self.NON_ORGANIZATIONAL_READS
+            and request.organization_id is None
+        ):
             return None
         if not request.organization_id:
             return None
@@ -349,7 +406,11 @@ class AuthorizationDecisionService:
         if request.membership_id:
             conditions.append(Membership.id == request.membership_id)
         result = await self.session.execute(select(Membership).where(*conditions))
-        memberships = [item for item in result.scalars().all() if not item.expires_at or item.expires_at > datetime.now(UTC)]
+        memberships = [
+            item
+            for item in result.scalars().all()
+            if not item.expires_at or item.expires_at > datetime.now(UTC)
+        ]
         matching = [item for item in memberships if self._check_scope(request, item) is None]
         if not matching:
             return None
@@ -367,7 +428,9 @@ class AuthorizationDecisionService:
         )
 
     @staticmethod
-    def _check_scope(request: AuthorizationRequest, membership: Membership) -> AuthorizationReason | None:
+    def _check_scope(
+        request: AuthorizationRequest, membership: Membership
+    ) -> AuthorizationReason | None:
         resource_scope = request.resource_context
         if membership.organization_id != request.organization_id:
             return AuthorizationReason.cross_tenant_denied
@@ -390,7 +453,11 @@ class AuthorizationDecisionService:
         for key in ("organization_id", "facility_id", "department_id", "unit_id", "workspace_id"):
             request_value = getattr(request, key)
             resource_value = request.resource_context.get(key)
-            if request_value is not None and resource_value is not None and request_value != resource_value:
+            if (
+                request_value is not None
+                and resource_value is not None
+                and request_value != resource_value
+            ):
                 if key == "organization_id":
                     return AuthorizationReason.cross_tenant_denied
                 if key == "workspace_id":
@@ -398,14 +465,74 @@ class AuthorizationDecisionService:
                 return AuthorizationReason.scope_mismatch
         return None
 
-    async def _permission_exists(self, permission_key: str) -> bool:
-        permission = await self.session.scalar(
-            select(Permission.id).where(
-                Permission.permission_key == permission_key,
-                Permission.status == CatalogStatus.active.value,
-            ),
-        )
-        return permission is not None
+    async def _resolve_permission(
+        self,
+        request: AuthorizationRequest,
+    ) -> tuple[Permission | None, AuthorizationReason | None]:
+        """Resolve the claim to exactly one canonical, active, classified permission.
+
+        Resolution is deterministic and fail-closed:
+        1. If a calling namespace is supplied, resolve through the governed alias
+           table. Multiple active aliases for the same incoming token are
+           ambiguous and denied.
+        2. Otherwise require an exact registry match on ``(resource, action)``.
+        3. Never fall back to a broader permission and never trust the caller's
+           ``permission_key``. A supplied key must equal the canonical key.
+        """
+        row: Permission | None = None
+
+        if request.namespace:
+            alias_result = await self.session.execute(
+                select(PermissionAlias).where(
+                    PermissionAlias.namespace == request.namespace,
+                    PermissionAlias.incoming_resource_type == request.resource_type,
+                    PermissionAlias.incoming_action == request.action,
+                )
+            )
+            aliases = list(alias_result.scalars().all())
+            active_aliases = [item for item in aliases if item.status == CatalogStatus.active.value]
+            if len(active_aliases) > 1:
+                return None, AuthorizationReason.alias_ambiguous
+            if aliases and not active_aliases:
+                return None, AuthorizationReason.alias_inactive
+            if active_aliases:
+                alias = active_aliases[0]
+                permission_result = await self.session.execute(
+                    select(Permission).where(Permission.id == alias.canonical_permission_id)
+                )
+                row = permission_result.scalars().first()
+                if row is None:
+                    return None, AuthorizationReason.alias_unresolved
+                if row.permission_key != alias.canonical_permission_key:
+                    return None, AuthorizationReason.alias_incompatible
+
+        if row is None:
+            exact_result = await self.session.execute(
+                select(Permission).where(
+                    Permission.resource == request.resource_type,
+                    Permission.action == request.action,
+                )
+            )
+            matches = list(exact_result.scalars().all())
+            if len(matches) > 1:
+                return None, AuthorizationReason.permission_ambiguous
+            if matches:
+                row = matches[0]
+
+        if row is None:
+            return None, AuthorizationReason.permission_unknown
+        if row.status != CatalogStatus.active.value:
+            return None, AuthorizationReason.permission_inactive
+        if row.data_classification in {
+            DataClassification.unclassified.value,
+            DataClassification.mixed.value,
+        }:
+            return None, AuthorizationReason.permission_unclassified
+        if request.permission_key is not None and request.permission_key != row.permission_key:
+            if row.data_classification == DataClassification.phi.value:
+                return None, AuthorizationReason.phi_permission_conflict
+            return None, AuthorizationReason.permission_key_conflict
+        return row, None
 
     async def _relationship_allows(
         self,
@@ -507,7 +634,9 @@ class AuthorizationDecisionService:
     ) -> bool:
         actions = policy.actions if isinstance(policy.actions, list) else []
         resources = policy.resources if isinstance(policy.resources, list) else []
-        action_match = request.action in actions or "*" in actions or request.effective_permission in actions
+        action_match = (
+            request.action in actions or "*" in actions or request.effective_permission in actions
+        )
         resource_match = request.resource_type in resources or "*" in resources
         if not action_match or not resource_match:
             return False
@@ -525,7 +654,11 @@ class AuthorizationDecisionService:
         return not policy.end_at or policy.end_at > datetime.now(UTC)
 
     def _should_audit(self, request: AuthorizationRequest, decision: AuthorizationDecision) -> bool:
-        return decision.decision is AuthorizationDecisionValue.deny or request.sensitivity in {"high", "critical"} or request.action in self.SENSITIVE_ACTIONS
+        return (
+            decision.decision is AuthorizationDecisionValue.deny
+            or request.sensitivity in {"high", "critical"}
+            or request.action in self.SENSITIVE_ACTIONS
+        )
 
     async def _audit_decision(
         self,
@@ -535,7 +668,10 @@ class AuthorizationDecisionService:
     ) -> AuthorizationDecision:
         if decision.allowed:
             action = AuditAction.authz_allow_sensitive.value
-        elif decision.reason_code is AuthorizationReason.policy_evaluation_failed or decision.reason_code is AuthorizationReason.internal_failure:
+        elif (
+            decision.reason_code is AuthorizationReason.policy_evaluation_failed
+            or decision.reason_code is AuthorizationReason.internal_failure
+        ):
             action = AuditAction.authz_policy_failure.value
         elif decision.reason_code is AuthorizationReason.cross_tenant_denied:
             action = AuditAction.authz_cross_tenant_attempt.value

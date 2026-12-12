@@ -7,6 +7,7 @@ canonical identity. Provides find-or-create, merge, and link operations.
 import contextlib
 from datetime import datetime
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app._compat import UTC
@@ -101,15 +102,26 @@ def merge_canonicals(
     The source canonical's links are reassigned to the target.
     The source record is NOT deleted — it remains orphaned for audit trail.
     """
+    from app.domain.exceptions import ConflictError, NotFoundError
+
     if target_id == source_id:
-        from app.domain.exceptions import ConflictError, NotFoundError
         raise ConflictError("cannot merge a canonical into itself")
 
-    target = db.query(CanonicalPatient).filter(CanonicalPatient.id == target_id).first()
+    target = (
+        db.query(CanonicalPatient)
+        .filter(CanonicalPatient.id == target_id)
+        .with_for_update()
+        .first()
+    )
     if target is None:
         raise NotFoundError("target canonical not found")
 
-    source = db.query(CanonicalPatient).filter(CanonicalPatient.id == source_id).first()
+    source = (
+        db.query(CanonicalPatient)
+        .filter(CanonicalPatient.id == source_id)
+        .with_for_update()
+        .first()
+    )
     if source is None:
         raise NotFoundError("source canonical not found")
 
@@ -120,26 +132,37 @@ def merge_canonicals(
         {"canonical_id": target_id},
     )
 
-    source.lab_id = None
-    source.national_id_hash = None
-    source.health_id = None
-    source.full_name = f"{source.full_name} (merged into {target_id})"
-    source.is_verified = False
-    source.version = source.version + 1
-
-    target.version = target.version + 1
-    target.updated_at = datetime.now(UTC)
+    merged_name = f"{source.full_name} (merged into {target_id})"
+    now = datetime.now(UTC)
+    # Explicit UPDATE statements keep the version bumps atomic under the row
+    # locks taken above instead of relying on read-modify-write ORM flushes.
+    db.execute(
+        update(CanonicalPatient)
+        .where(CanonicalPatient.id == source_id)
+        .values(
+            lab_id=None,
+            national_id_hash=None,
+            health_id=None,
+            full_name=merged_name,
+            is_verified=False,
+            version=CanonicalPatient.version + 1,
+        )
+    )
+    db.execute(
+        update(CanonicalPatient)
+        .where(CanonicalPatient.id == target_id)
+        .values(
+            version=CanonicalPatient.version + 1,
+            updated_at=now,
+        )
+    )
 
     return target
 
 
 def get_canonical_by_patient(db: Session, patient_id: int) -> CanonicalPatient | None:
     """Return the canonical record linked to the given patient ID."""
-    link = (
-        db.query(PatientLink)
-        .filter(PatientLink.patient_id == patient_id)
-        .first()
-    )
+    link = db.query(PatientLink).filter(PatientLink.patient_id == patient_id).first()
     if link is None:
         return None
     return db.query(CanonicalPatient).filter(CanonicalPatient.id == link.canonical_id).first()
@@ -147,11 +170,7 @@ def get_canonical_by_patient(db: Session, patient_id: int) -> CanonicalPatient |
 
 def get_canonical_by_citizen(db: Session, citizen_id: int) -> CanonicalPatient | None:
     """Return the canonical record linked to the given citizen ID."""
-    link = (
-        db.query(CitizenLink)
-        .filter(CitizenLink.citizen_id == citizen_id)
-        .first()
-    )
+    link = db.query(CitizenLink).filter(CitizenLink.citizen_id == citizen_id).first()
     if link is None:
         return None
     return db.query(CanonicalPatient).filter(CanonicalPatient.id == link.canonical_id).first()
@@ -165,15 +184,12 @@ def link_patient(
     confidence: float | None = None,
 ) -> PatientLink:
     """Create a PatientLink between a LIMS patient and a canonical record."""
-    existing = (
-        db.query(PatientLink)
-        .filter(
-            PatientLink.patient_id == patient_id,
-            PatientLink.canonical_id == canonical_id,
-        )
-        .first()
-    )
+    from app.domain.exceptions import ConflictError
+
+    existing = db.query(PatientLink).filter(PatientLink.patient_id == patient_id).first()
     if existing is not None:
+        if existing.canonical_id != canonical_id:
+            raise ConflictError("patient is already linked to a different canonical")
         existing.linkage_method = method
         if confidence is not None:
             existing.confidence = confidence
@@ -197,15 +213,12 @@ def link_citizen(
     confidence: float | None = None,
 ) -> CitizenLink:
     """Create a CitizenLink between a national citizen and a canonical record."""
-    existing = (
-        db.query(CitizenLink)
-        .filter(
-            CitizenLink.citizen_id == citizen_id,
-            CitizenLink.canonical_id == canonical_id,
-        )
-        .first()
-    )
+    from app.domain.exceptions import ConflictError
+
+    existing = db.query(CitizenLink).filter(CitizenLink.citizen_id == citizen_id).first()
     if existing is not None:
+        if existing.canonical_id != canonical_id:
+            raise ConflictError("citizen is already linked to a different canonical")
         existing.linkage_method = method
         if confidence is not None:
             existing.confidence = confidence

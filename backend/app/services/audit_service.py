@@ -104,8 +104,16 @@ def _compute_chain_hash(prev_hash: str, entry: AuditLog) -> str:
 
 
 def _get_last_chain_hash(db: Session) -> str:
+    """Return the newest non-NULL chain hash (the anchor for the next entry).
+
+    The row currently being appended may already be flushed with a NULL hash,
+    so it must be excluded or the chain would restart from genesis.
+    """
     result = db.execute(
-        text("SELECT chain_hash FROM audit_logs ORDER BY id DESC LIMIT 1"),
+        text(
+            "SELECT chain_hash FROM audit_logs "
+            "WHERE chain_hash IS NOT NULL ORDER BY id DESC LIMIT 1"
+        ),
     ).fetchone()
     if result and result[0]:
         return result[0]
@@ -232,7 +240,6 @@ def log_action(
     # Write anchor checkpoint every N entries
     if entry.id % _ANCHOR_INTERVAL == 0:
         _write_anchor(entry.id, entry.chain_hash)
-
 
 
 def verify_audit_chain(db: Session, limit: int = 1000) -> dict:

@@ -58,11 +58,16 @@ async def _require_audit_permission(
     organization_id: str,
     permission_key: str,
 ) -> None:
+    canonical_action = {
+        "audit.read": "read",
+        "audit.export": "export",
+        "audit.verify_integrity": "verify_integrity",
+    }[permission_key]
     decision = await AuthorizationDecisionService(db).authorize(
         AuthorizationActor(account=actor.account, session=actor.session),
         AuthorizationRequest(
             subject_account_id=actor.account.id,
-            action="read" if permission_key == "audit.read" else "verify",
+            action=canonical_action,
             resource_type="audit",
             permission_key=permission_key,
             organization_id=organization_id,
@@ -71,7 +76,9 @@ async def _require_audit_permission(
         ),
     )
     if not decision.allowed:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Audit authorization denied")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Audit authorization denied"
+        )
 
 
 @router.get("")
@@ -90,7 +97,9 @@ async def search_audit_events(
     actor: NiamActor = Depends(get_current_niam_actor),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_audit_permission(actor, db, organization_id=organization_id, permission_key="audit.read")
+    await _require_audit_permission(
+        actor, db, organization_id=organization_id, permission_key="audit.read"
+    )
     entries = await CanonicalAuditService(db).search(
         organization_id=organization_id,
         limit=limit,
@@ -117,7 +126,9 @@ async def export_audit_events(
     actor: NiamActor = Depends(get_current_niam_actor),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_audit_permission(actor, db, organization_id=organization_id, permission_key="audit.export")
+    await _require_audit_permission(
+        actor, db, organization_id=organization_id, permission_key="audit.export"
+    )
     entries = await CanonicalAuditService(db).search(
         organization_id=organization_id,
         limit=limit,
@@ -143,7 +154,11 @@ async def export_audit_events(
             metadata={"limit": limit, "offset": offset, "event_type": event_type},
         ),
     )
-    return {"events": [_serialize(entry) for entry in entries], "expires_at": None, "permanent_url": False}
+    return {
+        "events": [_serialize(entry) for entry in entries],
+        "expires_at": None,
+        "permanent_url": False,
+    }
 
 
 @router.get("/integrity")
@@ -154,7 +169,9 @@ async def verify_audit_integrity(
     actor: NiamActor = Depends(get_current_niam_actor),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_audit_permission(actor, db, organization_id=organization_id, permission_key="audit.verify_integrity")
+    await _require_audit_permission(
+        actor, db, organization_id=organization_id, permission_key="audit.verify_integrity"
+    )
     return await CanonicalAuditService(db).verify(
         organization_id=organization_id,
         occurred_from=occurred_from,

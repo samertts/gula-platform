@@ -21,7 +21,7 @@ classifiers = [
 gula = "cli.main:main"
 
 [tool.ruff]
-target-version = "py314"
+target-version = "py312"
 line-length = 100
 fix = false
 show-fixes = true
