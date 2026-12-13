@@ -647,25 +647,28 @@ def rule10_quality_gates(changed_py_files: list[str]) -> RuleResult:
         details.append(f"Architecture Guardian not found at {ARCHITECTURE_GUARDIAN} (advisory)")
 
     syntax_ok = True
-    try:
-        result = subprocess.run(
-            [sys.executable, "-m", "py_compile"]
-            + [str(REPO_ROOT / f) for f in changed_py_files if (REPO_ROOT / f).exists()],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        if result.returncode != 0:
-            syntax_ok = False
+    py_targets = [str(REPO_ROOT / f) for f in changed_py_files if (REPO_ROOT / f).exists()]
+    if not py_targets:
+        details.append("py_compile: no Python files changed — skipped")
+    else:
+        try:
+            result = subprocess.run(
+                [sys.executable, "-m", "py_compile", *py_targets],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            if result.returncode != 0:
+                syntax_ok = False
+                all_ok = False
+                details.append("py_compile errors:")
+                for line in result.stderr.splitlines():
+                    details.append(f"  {line.strip()[:120]}")
+            else:
+                details.append("py_compile: all syntax OK")
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            details.append(f"py_compile check failed: {exc}")
             all_ok = False
-            details.append("py_compile errors:")
-            for line in result.stderr.splitlines():
-                details.append(f"  {line.strip()[:120]}")
-        else:
-            details.append("py_compile: all syntax OK")
-    except (subprocess.TimeoutExpired, OSError) as exc:
-        details.append(f"py_compile check failed: {exc}")
-        all_ok = False
 
     # Match the repository's own CI lint contract: only syntax/undefined-name
     # errors block a merge. Legacy re-exports (F401) and dead locals (F841) are
