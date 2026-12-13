@@ -30,7 +30,11 @@ RESULT_JSON="${RESULT_JSON:-/app/data/last_restore_test.json}"
 DB_USER="${DB_USER:-postgres}"
 DB_NAME="${DB_NAME:-labdb}"
 TEST_CONTAINER="gula-restore-test-${TIMESTAMP}"
-TEST_PORT="54320"  # different from production 5432
+TEST_PORT="${TEST_PORT:-54320}"  # different from production 5432
+# Must match the PostgreSQL major version that produced the dump. A newer
+# pg_dump emits statements an older server rejects, which turns a valid backup
+# into a failed restore test.
+TEST_PG_IMAGE="${TEST_PG_IMAGE:-postgres:17-alpine}"
 
 mkdir -p "${LOG_DIR}"
 
@@ -85,7 +89,7 @@ docker run -d \
     --health-cmd "pg_isready -U ${DB_USER}" \
     --health-interval 2s \
     --health-retries 15 \
-    postgres:14-alpine > /dev/null
+    "${TEST_PG_IMAGE}" > /dev/null
 
 log "Waiting for test database to be ready..."
 for i in $(seq 1 30); do
@@ -107,6 +111,7 @@ if gunzip -c "${BACKUP_FILE}" | \
     PGPASSWORD="restore_test_only" psql \
         -h "127.0.0.1" -p "${TEST_PORT}" \
         -U "${DB_USER}" -d "${DB_NAME}" \
+        -v ON_ERROR_STOP=1 \
         -q 2>>"${REPORT}"; then
     T_END=$(date +%s)
     RESTORE_SECONDS=$((T_END - T_START))
