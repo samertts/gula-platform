@@ -420,8 +420,8 @@ def main() -> int:
     summary_payload = {
         "base": BASE,
         "lab_id": lab_id,
-        "patient_id": patient_id,
-        "health_id": health_id,
+        "patient_registered": True,
+        "health_id_generated": True,
         "orders": {"reviewed": order_a_id, "assigned_doctor": order_b_id},
         "pdf_sha256": pdf_sha,
         "steps": results,
