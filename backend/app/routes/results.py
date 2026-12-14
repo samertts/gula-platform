@@ -105,7 +105,9 @@ def update_result_route(
     try:
         expected_version = int(if_match.strip().strip('"'))
     except ValueError:
-        raise HTTPException(status_code=400, detail="If-Match must contain a numeric result version") from None
+        raise HTTPException(
+            status_code=400, detail="If-Match must contain a numeric result version"
+        ) from None
 
     result = _update_result(
         db=db,
@@ -241,7 +243,9 @@ def validate_order_route(
         try:
             expected_version = int(if_match.strip().strip('"'))
         except ValueError:
-            raise HTTPException(status_code=400, detail="If-Match must contain a numeric order version") from None
+            raise HTTPException(
+                status_code=400, detail="If-Match must contain a numeric order version"
+            ) from None
 
     result = _validate_order(
         db=db,
@@ -345,7 +349,10 @@ def get_patient_history_by_id_route(
 
 @router.get("/history/{phone}")
 def get_patient_history_route(
-    phone: str, request: Request, name: str | None = None, db: Session = Depends(get_db),
+    phone: str,
+    request: Request,
+    name: str | None = None,
+    db: Session = Depends(get_db),
 ):
     """Legacy public history lookup, disabled by default for patient privacy.
 

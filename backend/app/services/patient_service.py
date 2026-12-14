@@ -15,7 +15,6 @@ from ..services.clinical_legacy_read_scope import ClinicalLegacyReadScope
 from ..services.identity import hash_family_id, hash_national_id, match_score
 from ..services.mpi import resolver as mpi_resolver
 
-
 _GENDER_ALIASES = {
     "m": "M",
     "male": "M",
@@ -135,9 +134,7 @@ def list_patients(
             # Reception staff search by name or by the printed health ID, so
             # both must match here.
             like = f"%{search}%"
-            query = query.filter(
-                or_(Patient.full_name.ilike(like), Patient.health_id.ilike(like))
-            )
+            query = query.filter(or_(Patient.full_name.ilike(like), Patient.health_id.ilike(like)))
 
     total = query.count()
     patients = query.order_by(Patient.created_at.desc()).offset(skip).limit(limit).all()
@@ -180,7 +177,12 @@ def create_patient(
     # Duplicate detection (unless force_create is True)
     if not force_create:
         duplicate_result = _check_duplicates(
-            db, lab_id, full_name, phone, birth_date or "", nid_hash,
+            db,
+            lab_id,
+            full_name,
+            phone,
+            birth_date or "",
+            nid_hash,
         )
         if duplicate_result:
             return duplicate_result
@@ -224,7 +226,12 @@ def create_patient(
 
     # MPI resolution
     citizen_ulid, mpi_match_method = _resolve_mpi(
-        db, patient, national_id, family_id, user_id, lab_id,
+        db,
+        patient,
+        national_id,
+        family_id,
+        user_id,
+        lab_id,
     )
 
     log_action(

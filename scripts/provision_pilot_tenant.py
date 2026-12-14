@@ -38,10 +38,10 @@ sys.path.insert(0, _REPO_ROOT)
 
 # Import every model package so SQLAlchemy can resolve string-based
 # relationships (for example CitizenLink -> Citizen) before any query runs.
-import app.identity.models  # noqa: E402,F401
-import app.models  # noqa: E402,F401
+import app.identity.models  # noqa: E402
+import app.models  # noqa: E402
 import app.services.mpi.models  # noqa: E402,F401
-from sqlalchemy.orm import configure_mappers  # noqa: E402
+from sqlalchemy.orm import Session, configure_mappers  # noqa: E402
 
 configure_mappers()
 
@@ -51,6 +51,7 @@ from app.models.lab_user import LabUser  # noqa: E402
 from app.models.subscription import LabSubscription  # noqa: E402
 from app.security.auth import hash_password  # noqa: E402
 from app.services.audit_service import log_action  # noqa: E402
+
 from shared.rbac import EXTENDED_VALID_ROLES  # noqa: E402
 
 MIN_PASSWORD_LENGTH = 12
@@ -64,19 +65,19 @@ def _require_password(label: str, value: str | None) -> str:
     return value
 
 
-def _upsert_lab(db, name: str, city: str) -> Lab:
+def _upsert_lab(db: Session, name: str, city: str) -> Lab:
     lab = db.query(Lab).filter(Lab.name == name).first()
     if lab is None:
         lab = Lab(name=name, city=city, is_active=True)
         db.add(lab)
         db.flush()
-        print(f"created lab id={lab.id} name={lab.name!r}")
+        print(f"created lab id={lab.id} name={lab.name!r}")  # noqa: T201
     else:
-        print(f"reusing lab id={lab.id} name={lab.name!r}")
+        print(f"reusing lab id={lab.id} name={lab.name!r}")  # noqa: T201
     return lab
 
 
-def _ensure_subscription(db, lab: Lab, tier: str) -> LabSubscription:
+def _ensure_subscription(db: Session, lab: Lab, tier: str) -> LabSubscription:
     sub = db.query(LabSubscription).filter(LabSubscription.lab_id == lab.id).first()
     if sub is None:
         sub = LabSubscription(
@@ -88,7 +89,7 @@ def _ensure_subscription(db, lab: Lab, tier: str) -> LabSubscription:
         )
         db.add(sub)
         db.flush()
-        print(f"created subscription id={sub.id} tier={tier}")
+        print(f"created subscription id={sub.id} tier={tier}")  # noqa: T201
     else:
         changed = False
         if sub.tier != tier:
@@ -98,12 +99,12 @@ def _ensure_subscription(db, lab: Lab, tier: str) -> LabSubscription:
             sub.is_active = True
             changed = True
         suffix = " (updated)" if changed else ""
-        print(f"reusing subscription id={sub.id} tier={sub.tier}{suffix}")
+        print(f"reusing subscription id={sub.id} tier={sub.tier}{suffix}")  # noqa: T201
     return sub
 
 
 def _upsert_user(
-    db,
+    db: Session,
     *,
     lab: Lab,
     role: str,
@@ -129,7 +130,7 @@ def _upsert_user(
         )
         db.add(user)
         db.flush()
-        print(f"created {role} id={user.id} email={email}")
+        print(f"created {role} id={user.id} email={email}")  # noqa: T201
     else:
         if user.lab_id != lab.id:
             raise SystemExit(f"email {email} already belongs to another lab; refusing to move it")
@@ -137,7 +138,7 @@ def _upsert_user(
         user.password_hash = password_hash
         user.role = role
         user.is_active = True
-        print(f"updated {role} id={user.id} email={email}")
+        print(f"updated {role} id={user.id} email={email}")  # noqa: T201
     return user
 
 
@@ -162,9 +163,7 @@ def main() -> int:
         _require_password("Reviewer", args.reviewer_password) if args.reviewer_email else None
     )
     technician_password = (
-        _require_password("Technician", args.technician_password)
-        if args.technician_email
-        else None
+        _require_password("Technician", args.technician_password) if args.technician_email else None
     )
 
     db = SessionLocal()
@@ -223,13 +222,13 @@ def main() -> int:
             },
         )
         db.commit()
-        print("pilot tenant provisioning complete")
-        print(f"lab_id={lab.id} subscription_id={sub.id} tier={sub.tier}")
-        print(f"release_tenant_id={lab.id}")
+        print("pilot tenant provisioning complete")  # noqa: T201
+        print(f"lab_id={lab.id} subscription_id={sub.id} tier={sub.tier}")  # noqa: T201
+        print(f"release_tenant_id={lab.id}")  # noqa: T201
         return 0
     except Exception as exc:
         db.rollback()
-        print(f"provisioning failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"provisioning failed: {type(exc).__name__}: {exc}", file=sys.stderr)  # noqa: T201
         return 1
     finally:
         db.close()

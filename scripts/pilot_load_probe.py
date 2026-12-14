@@ -36,7 +36,7 @@ PUBLIC_TOKEN = os.environ.get("GULA_LOAD_RESULT_TOKEN", "")
 
 CONCURRENCY = int(os.getenv("GULA_LOAD_CONCURRENCY", "8"))
 REQUESTS = int(os.getenv("GULA_LOAD_REQUESTS", "40"))
-# Route-level limits are per minute (30–120/min per user). Pausing between
+# Route-level limits are per minute (30-120/min per user). Pausing between
 # scenarios keeps the probe measuring latency instead of the limiter.
 PAUSE_SECONDS = float(os.getenv("GULA_LOAD_PAUSE_SECONDS", "61"))
 TIMEOUT = 30.0
@@ -60,7 +60,13 @@ def one_request(path: str, token: str | None) -> tuple[float, int]:
     return (time.perf_counter() - started) * 1000.0, status
 
 
-def probe(name: str, path: str, token: str | None, requests: int = REQUESTS, concurrency: int = CONCURRENCY) -> dict:
+def probe(
+    name: str,
+    path: str,
+    token: str | None,
+    requests: int = REQUESTS,
+    concurrency: int = CONCURRENCY,
+) -> dict:
     latencies: list[float] = []
     statuses: dict[int, int] = {}
     lock = threading.Lock()
@@ -90,7 +96,7 @@ def probe(name: str, path: str, token: str | None, requests: int = REQUESTS, con
     def percentile(p: float) -> float:
         if not latencies:
             return 0.0
-        index = min(len(latencies) - 1, max(0, int(round(p / 100.0 * (len(latencies) - 1)))))
+        index = min(len(latencies) - 1, max(0, round(p / 100.0 * (len(latencies) - 1))))
         return round(latencies[index], 2)
 
     result = {
@@ -108,7 +114,7 @@ def probe(name: str, path: str, token: str | None, requests: int = REQUESTS, con
         "p99_ms": percentile(99),
         "max_ms": round(max(latencies), 2) if latencies else None,
     }
-    print(json.dumps(result))
+    print(json.dumps(result))  # noqa: T201
     return result
 
 

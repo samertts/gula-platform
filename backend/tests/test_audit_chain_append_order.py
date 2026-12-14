@@ -17,7 +17,6 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-
 from app.services import audit_service
 
 
@@ -30,7 +29,7 @@ def postgres_session() -> MagicMock:
 
     statements: list[str] = []
 
-    def _execute(statement, params=None):  # noqa: ANN001, ANN202 - test stub
+    def _execute(statement, params=None):
         sql = str(statement)
         statements.append(sql)
         result = MagicMock()
@@ -43,7 +42,7 @@ def postgres_session() -> MagicMock:
     db.execute.side_effect = _execute
     db.attr_statements = statements  # type: ignore[attr-defined]
 
-    def _add(entry):  # noqa: ANN001, ANN202 - test stub
+    def _add(entry):
         # Emulate the serial id a real flush would assign on SQLite.
         if getattr(entry, "id", None) is None:
             entry.id = 7

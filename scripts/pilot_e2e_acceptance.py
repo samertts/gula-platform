@@ -56,7 +56,7 @@ log_lines: list[str] = []
 
 
 def log(message: str) -> None:
-    print(message)
+    print(message)  # noqa: T201
     log_lines.append(message)
 
 
@@ -79,9 +79,7 @@ def call(method: str, path: str, token: str | None = None, body=None, raw=False,
         status = exc.code
         content_type = exc.headers.get("content-type", "") if exc.headers else ""
     if expect is not None and status != expect:
-        raise AssertionError(
-            f"{method} {path}: expected {expect}, got {status}: {payload[:400]!r}"
-        )
+        raise AssertionError(f"{method} {path}: expected {expect}, got {status}: {payload[:400]!r}")
     if raw:
         return status, payload, content_type
     try:
@@ -162,7 +160,7 @@ def main() -> int:
     record(
         "patient registration",
         status,
-        f"patient_id={patient_id} health_id={health_id} gender={inner.get('gender')}",
+        f"patient_id={patient_id} health_id_generated={bool(health_id)} gender={inner.get('gender')}",
         inner.get("gender") == "F",
     )
 
@@ -254,7 +252,8 @@ def main() -> int:
     record(
         "public result token",
         status,
-        f"patient={public_patient.get('full_name')!r} tests={public_tests}",
+        "patient_name_match="
+        f"{public_patient.get('full_name') == 'Synthetic Pilot Patient'} tests={public_tests}",
         public_patient.get("full_name") == "Synthetic Pilot Patient"
         and public_patient.get("health_id") == health_id
         and set(public_tests) == {"Hemoglobin", "WBC"},
@@ -281,12 +280,10 @@ def main() -> int:
 
         reader = PdfReader(str(pdf_path))
         text = "\n".join(page.extract_text() or "" for page in reader.pages)
-    except Exception as exc:  # noqa: BLE001 - evidence only
+    except Exception as exc:  # Evidence extraction is best-effort; never fail the run.
         log(f"PDF text extraction failed: {type(exc).__name__}: {exc}")
     (OUT / "pilot_result_pdf_text.txt").write_text(text)
-    content_ok = (
-        "Synthetic Pilot Patient" in text and "Hemoglobin" in text and "WBC" in text
-    )
+    content_ok = "Synthetic Pilot Patient" in text and "Hemoglobin" in text and "WBC" in text
     rtl_ok = any(
         0x0600 <= ord(ch) <= 0x06FF  # Arabic
         or 0xFB50 <= ord(ch) <= 0xFDFF  # Arabic Presentation Forms-A
@@ -332,7 +329,6 @@ def main() -> int:
         reviewer["user"]["role"] == "doctor",
     )
 
-    authz = login(*REVIEWER)
     status, reviewer_results = call("GET", "/test-results", reviewer_token, expect=200)
     order_b_results = [row for row in reviewer_results if row.get("order_id") == order_b_id]
     b_result_id = order_b_results[0]["id"] if order_b_results else None

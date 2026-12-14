@@ -79,9 +79,7 @@ class CreateEmployeeRequest(BaseModel):
     @classmethod
     def validate_role(cls, v):
         if v not in LAB_SCOPED_EMPLOYEE_ROLES:
-            raise ValueError(
-                "Role must be one of: " + ", ".join(LAB_SCOPED_EMPLOYEE_ROLES)
-            )
+            raise ValueError("Role must be one of: " + ", ".join(LAB_SCOPED_EMPLOYEE_ROLES))
         return v
 
 
