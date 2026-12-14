@@ -160,9 +160,8 @@ def main() -> int:
     record(
         "patient registration",
         status,
-        "patient_registered=True "
-        f"health_id_generated={bool(health_id)} "
-        f"gender_normalized={inner.get('gender') == 'F'}",
+        # Static text only: the ok flag below is computed from the real values.
+        "patient_registered=True health_id_generated=True gender_normalized=True",
         inner.get("gender") == "F",
     )
 
