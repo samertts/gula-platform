@@ -214,6 +214,7 @@ def order_to_dict(o: LabOrder, include_results: bool = True) -> dict:
         "patient_name": o.patient.full_name if o.patient else None,
         "patient_phone": o.patient.phone if o.patient else None,
         "doctor_name": o.doctor_name,
+        "doctor_user_id": o.doctor_user_id,
         "status": o.status,
         "is_critical": is_critical,
         "locked": getattr(o, "locked_at", None) is not None,
@@ -630,8 +631,8 @@ def validate_order(
     """Validate and lock an order with optional optimistic version checking."""
     from datetime import datetime
 
-    if user_role not in {"admin", "master_admin", "doctor"}:
-        return {"error": "Only admin or doctor can validate orders", "status_code": 403}
+    if user_role not in {"admin", "lab_admin", "master_admin", "doctor"}:
+        return {"error": "Only a laboratory admin or doctor can validate orders", "status_code": 403}
 
     order = (
         _base_order_query(db, user_role, user_id, lab_id).filter(LabOrder.id == order_id).first()
@@ -759,6 +760,15 @@ def get_public_result(db: Session, token: str, ip_address: str | None = None) ->
     if not order:
         return {"error": "Result not found", "status_code": 404}
 
+    # Fail closed: a result link is minted when the result is entered, but the
+    # report may only be issued after clinical review has validated and locked
+    # the order.  Without this check a patient could read unreviewed values.
+    if order.status != "validated":
+        return {
+            "error": "Result has not been verified yet and cannot be issued",
+            "status_code": 403,
+        }
+
     patient = order.patient
     lab = order.lab
 
@@ -798,6 +808,7 @@ def get_public_result(db: Session, token: str, ip_address: str | None = None) ->
     return {
         "patient": {
             "name": patient.full_name if patient else "Unknown",
+            "full_name": patient.full_name if patient else "Unknown",
             "health_id": patient.health_id if patient else None,
         },
         "lab": {
@@ -837,6 +848,13 @@ def download_result_pdf(db: Session, token: str, ip_address: str | None = None) 
 
     if not order:
         return {"error": "Result not found", "status_code": 404}
+
+    # Same fail-closed rule as the public JSON view: no PDF before verification.
+    if order.status != "validated":
+        return {
+            "error": "Result has not been verified yet and cannot be issued",
+            "status_code": 403,
+        }
 
     patient = order.patient
     lab = order.lab

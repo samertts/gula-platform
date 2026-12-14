@@ -3,7 +3,7 @@
 import secrets
 from dataclasses import dataclass
 
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from ..models.clinical_scope import ClinicalLabFacilityBinding, ClinicalLabFacilityBindingStatus
@@ -14,6 +14,32 @@ from ..services.audit_service import log_action
 from ..services.clinical_legacy_read_scope import ClinicalLegacyReadScope
 from ..services.identity import hash_family_id, hash_national_id, match_score
 from ..services.mpi import resolver as mpi_resolver
+
+
+_GENDER_ALIASES = {
+    "m": "M",
+    "male": "M",
+    "f": "F",
+    "female": "F",
+    "o": "O",
+    "other": "O",
+}
+
+
+def normalize_gender(gender: str | None) -> str | None:
+    """Normalize a gender value to the single character stored in ``patients``.
+
+    The ``patients.gender`` column is ``VARCHAR(1)``, while the API accepts
+    human-readable values such as ``"male"``/``"female"``. Normalizing here
+    keeps every caller (routes, clinical gateway, imports) within the schema
+    instead of failing with a database truncation error.
+    """
+    if gender is None:
+        return None
+    value = gender.strip()
+    if not value:
+        return None
+    return _GENDER_ALIASES.get(value.lower(), value[:1].upper())
 
 
 @dataclass
@@ -106,7 +132,12 @@ def list_patients(
         if re.match(r"^\+?\d+$", search):
             query = query.filter(Patient.phone.startswith(search))
         else:
-            query = query.filter(Patient.full_name.ilike(f"%{search}%"))
+            # Reception staff search by name or by the printed health ID, so
+            # both must match here.
+            like = f"%{search}%"
+            query = query.filter(
+                or_(Patient.full_name.ilike(like), Patient.health_id.ilike(like))
+            )
 
     total = query.count()
     patients = query.order_by(Patient.created_at.desc()).offset(skip).limit(limit).all()
@@ -162,14 +193,26 @@ def create_patient(
         if not guardian:
             return {"error": "Guardian patient not found in this lab", "status_code": 404}
 
-    health_id = f"GULA-{secrets.token_hex(8).upper()}"
+    # The patients.health_id column is VARCHAR(20); "GULA-" plus 14 hex
+    # characters is 19 characters and stays within the declared schema while
+    # keeping 56 bits of randomness. Check for a collision before insert because
+    # the column is unique.
+    health_id = ""
+    for _ in range(10):
+        candidate = f"GULA-{secrets.token_hex(7).upper()}"
+        exists = db.query(Patient.id).filter(Patient.health_id == candidate).first()
+        if not exists:
+            health_id = candidate
+            break
+    if not health_id:
+        return {"error": "Could not allocate a unique health identifier", "status_code": 503}
 
     patient = Patient(
         lab_id=lab_id,
         full_name=full_name,
         phone=phone,
         birth_date=birth_date,
-        gender=gender,
+        gender=normalize_gender(gender),
         email=email,
         health_id=health_id,
         national_id_hash=nid_hash,
@@ -234,7 +277,7 @@ def update_patient(
         patient.birth_date = birth_date
         changed_fields.append("birth_date")
     if gender is not None:
-        patient.gender = gender
+        patient.gender = normalize_gender(gender)
         changed_fields.append("gender")
     if email is not None:
         patient.email = email

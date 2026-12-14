@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import { useAuth } from "@/contexts/AuthContext";
 
 type LabTab = "overview" | "samples" | "results" | "analyzers" | "quality";
 type SampleState = "مستلمة" | "قيد الفحص" | "مكتملة" | "مرفوضة";
@@ -114,7 +115,56 @@ const sampleVariant = (state: SampleState): "success" | "warning" | "destructive
 const resultVariant = (state: ResultState): "success" | "warning" | "destructive" => state === "متحقق منها" ? "success" : state === "حرجة" ? "destructive" : "warning";
 const analyzerVariant = (state: AnalyzerRecord["state"]): "success" | "warning" | "destructive" => state === "متصل" ? "success" : state === "متدهور" ? "warning" : "destructive";
 
+/**
+ * Synthetic laboratory workspace.
+ *
+ * It renders fabricated patients, specimens, and results, so it must never be
+ * reachable from a live institutional session: a clinician could mistake demo
+ * rows for real records. Live sessions get an explicit safe-empty surface that
+ * points to the governed operational screens instead.
+ */
 export function LabOperationsWorkspacePage() {
+  const { demoMode } = useAuth();
+  if (!demoMode) return <LabOperationsLiveBlocked />;
+  return <LabOperationsDemoWorkspace />;
+}
+
+function LabOperationsLiveBlocked() {
+  return (
+    <div className="mx-auto max-w-5xl space-y-6" dir="rtl" data-demo-gated="live">
+      <PageHeader
+        title="إدارة المختبر"
+        description="مساحة العرض الاصطناعية غير متاحة للجلسة المؤسسية الحقيقية."
+      />
+      <Card className="border-dashed border-sky-200 bg-sky-50/60 dark:border-sky-900/50 dark:bg-sky-950/20">
+        <CardContent className="space-y-4 p-6 text-sm leading-7">
+          <div className="flex items-center gap-2 font-semibold text-sky-800 dark:text-sky-200">
+            <ShieldCheck className="h-5 w-5" />
+            الجلسة المؤسسية لا تعرض بيانات اصطناعية
+          </div>
+          <p className="text-muted-foreground">
+            كانت هذه الصفحة تعرض عينات ونتائج اصطناعية. في الجلسة الحقيقية تُقرأ البيانات
+            فقط من الأسطح المحكومة: سجل المرضى، الطلبات، النتائج، والتنبيهات الحرجة، مع
+            فرض الصلاحية وسياق المنشأة على الخادم.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link to="/patients" className="inline-flex items-center gap-2 rounded-lg border border-teal-200 bg-white px-3 py-2 font-medium text-teal-700 hover:border-teal-300 dark:border-teal-900/60 dark:bg-slate-900 dark:text-teal-300">
+              سجل المرضى <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <Link to="/orders" className="inline-flex items-center gap-2 rounded-lg border border-teal-200 bg-white px-3 py-2 font-medium text-teal-700 hover:border-teal-300 dark:border-teal-900/60 dark:bg-slate-900 dark:text-teal-300">
+              الطلبات <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <Link to="/alerts" className="inline-flex items-center gap-2 rounded-lg border border-teal-200 bg-white px-3 py-2 font-medium text-teal-700 hover:border-teal-300 dark:border-teal-900/60 dark:bg-slate-900 dark:text-teal-300">
+              التنبيهات الحرجة <ArrowLeft className="h-4 w-4" />
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function LabOperationsDemoWorkspace() {
   const [activeTab, setActiveTab] = useState<LabTab>("overview");
   const [samples, setSamples] = useState(INITIAL_SAMPLES);
   const [results, setResults] = useState(INITIAL_RESULTS);

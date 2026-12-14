@@ -1,68 +1,61 @@
 #!/usr/bin/env python3
-"""
-GULA Platform - Audit Integrity Verifier
-----------------------------------------
-Verifies the SHA-256 hash chain of the audit_logs table.
-Detects any unauthorized modification or deletion of clinical audit records.
+"""GULA Platform - Audit Integrity Verifier.
+
+Verifies the SHA-256 hash chain of the ``audit_logs`` table using the exact
+same canonical record serialization as ``app.services.audit_service``. Detects
+unauthorized modification or deletion of clinical audit records.
+
+Usage:
+    DATABASE_URL=postgresql://... python scripts/audit_verifier.py
+    AUDIT_VERIFY_LIMIT=100000 python scripts/audit_verifier.py
 """
 
-import hashlib
-import sys
+from __future__ import annotations
+
+import json
 import os
+import sys
 
-# Add backend to path to import models
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'backend'))
+sys.path.append(os.path.join(os.path.dirname(__file__), "..", "backend"))
 
 try:
+    # Import every model package so SQLAlchemy can resolve string-based
+    # relationships (for example CitizenLink -> Citizen) before any query runs.
+    import app.identity.models  # noqa: F401
+    import app.models  # noqa: F401
+    import app.services.mpi.models  # noqa: F401
+    from sqlalchemy.orm import configure_mappers
+
+    configure_mappers()
+
     from app.database import SessionLocal
-    from app.models.audit_log import AuditLog
-    from sqlalchemy import text
-except ImportError:
-    print("Error: Could not import backend modules. Run from the scripts directory.")
-    sys.exit(1)
+    from app.services.audit_service import verify_audit_chain
+except ImportError as exc:  # pragma: no cover - CLI boundary
+    print(f"Error: could not import backend modules ({exc}). Run from the repository root.")
+    raise SystemExit(2) from exc
 
-def compute_hash(prev_hash: str, entry: AuditLog) -> str:
-    """Matches the logic in app.services.audit_service._compute_chain_hash"""
-    # Canonical string representation for hashing
-    payload = f"{prev_hash}|{entry.id}|{entry.user_id}|{entry.action}|{entry.resource_type}|{entry.resource_id}|{entry.created_at.isoformat()}"
-    return hashlib.sha256(payload.encode()).hexdigest()
 
-def verify_chain():
+def main() -> int:
+    limit = int(os.getenv("AUDIT_VERIFY_LIMIT", "100000"))
     db = SessionLocal()
     try:
-        print("Starting Audit Log Integrity Verification...")
-        logs = db.query(AuditLog).order_by(AuditLog.id).all()
-        
-        if not logs:
-            print("[✓] Audit log is empty. Nothing to verify.")
-            return
-
-        prev_hash = "0" * 64  # Initial seed for the first record
-        corrupted_count = 0
-        
-        for i, entry in enumerate(logs):
-            # Skip legacy rows without hashes if any
-            if entry.chain_hash is None:
-                continue
-                
-            expected = compute_hash(prev_hash, entry)
-            
-            if entry.chain_hash != expected:
-                print(f"[✗] TAMPER DETECTED at Record ID: {entry.id}")
-                print(f"    Expected: {expected}")
-                print(f"    Stored:   {entry.chain_hash}")
-                corrupted_count += 1
-            
-            prev_hash = entry.chain_hash
-
-        if corrupted_count == 0:
-            print(f"[✓] Integrity Verified. All {len(logs)} records are valid.")
-        else:
-            print(f"[!] Critical: Found {corrupted_count} corrupted or tampered records.")
-            sys.exit(1)
-
+        result = verify_audit_chain(db, limit=limit)
     finally:
         db.close()
 
+    print(json.dumps(result, indent=2))
+    if result["status"] == "empty":
+        print("[!] Audit log is empty; nothing to verify.")
+        return 0
+    if result["verified"]:
+        print(
+            f"[OK] Integrity verified. {result['entries_checked']} records valid; "
+            f"terminal hash {result['last_verified_hash']}."
+        )
+        return 0
+    print(f"[FAIL] {len(result['broken_entries'])} corrupted or tampered records detected.")
+    return 1
+
+
 if __name__ == "__main__":
-    verify_chain()
+    raise SystemExit(main())

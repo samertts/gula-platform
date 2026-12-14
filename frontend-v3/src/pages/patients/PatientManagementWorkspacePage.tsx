@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import { useAuth } from "@/contexts/AuthContext";
 
 type WorkspaceTab = "patients" | "registration" | "appointments" | "queue";
 type Gender = "ذكر" | "أنثى";
@@ -96,7 +97,51 @@ const statusVariant = (status: PatientStatus | Appointment["status"] | QueueEntr
 
 const initialForm = { name: "", phone: "", birthDate: "", gender: "أنثى" as Gender, city: "بغداد", carePath: "استشارة عامة" };
 
+/**
+ * Synthetic patient-management workspace.
+ *
+ * It holds fabricated patients, appointments, and queue entries, so it is
+ * restricted to the isolated demo mode. A live institutional session is sent to
+ * the governed patient register instead of ever seeing invented records.
+ */
 export function PatientManagementWorkspacePage() {
+  const { demoMode } = useAuth();
+  if (!demoMode) return <PatientManagementLiveBlocked />;
+  return <PatientManagementDemoWorkspace />;
+}
+
+function PatientManagementLiveBlocked() {
+  return (
+    <div className="mx-auto max-w-5xl space-y-6" dir="rtl" data-demo-gated="live">
+      <PageHeader
+        title="إدارة المرضى"
+        description="مساحة العرض الاصطناعية غير متاحة للجلسة المؤسسية الحقيقية."
+      />
+      <Card className="border-dashed border-sky-200 bg-sky-50/60 dark:border-sky-900/50 dark:bg-sky-950/20">
+        <CardContent className="space-y-4 p-6 text-sm leading-7">
+          <div className="flex items-center gap-2 font-semibold text-sky-800 dark:text-sky-200">
+            <ShieldCheck className="h-5 w-5" />
+            لا تُعرض بيانات مرضى اصطناعية في الجلسة الحقيقية
+          </div>
+          <p className="text-muted-foreground">
+            سجل المرضى الحقيقي يُقرأ من السطح المحكوم مع فرض سياق المنشأة والصلاحية على
+            الخادم. استخدم سجل المرضى أو الطلبات للعمل الفعلي.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link to="/patients" className="inline-flex items-center gap-2 rounded-lg border border-teal-200 bg-white px-3 py-2 font-medium text-teal-700 hover:border-teal-300 dark:border-teal-900/60 dark:bg-slate-900 dark:text-teal-300">
+              سجل المرضى <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <Link to="/orders" className="inline-flex items-center gap-2 rounded-lg border border-teal-200 bg-white px-3 py-2 font-medium text-teal-700 hover:border-teal-300 dark:border-teal-900/60 dark:bg-slate-900 dark:text-teal-300">
+              الطلبات <ArrowLeft className="h-4 w-4" />
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function PatientManagementDemoWorkspace() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("patients");
   const [patients, setPatients] = useState<PatientRecord[]>(INITIAL_PATIENTS);
   const [appointments] = useState<Appointment[]>(INITIAL_APPOINTMENTS);

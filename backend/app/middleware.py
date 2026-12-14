@@ -118,12 +118,26 @@ class GlobalRateLimitMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         client_ip = get_client_ip(request)
-        allowed, remaining, reset_ts = _check(
-            f"global:{client_ip}",
-            self._max_requests,
-            self._window_seconds,
-            request,
-        )
+        try:
+            allowed, remaining, reset_ts = _check(
+                f"global:{client_ip}",
+                self._max_requests,
+                self._window_seconds,
+                request,
+            )
+        except Exception as exc:  # fail closed on limiter backend outage
+            # The limiter is a security control; if its backing store is down we
+            # must not silently allow requests. Return a retryable 503 instead of
+            # leaking an opaque 500 from inside the middleware stack.
+            logger.warning("Global rate-limit backend unavailable: %s", exc)
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "detail": "Service temporarily unavailable.",
+                    "detail_ar": "الخدمة غير متاحة مؤقتاً. يرجى المحاولة لاحقاً.",
+                },
+                headers={"Retry-After": "5"},
+            )
         if not allowed:
             retry_after = max(1, reset_ts - int(time.time()))
             return JSONResponse(

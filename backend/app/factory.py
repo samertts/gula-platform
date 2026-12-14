@@ -1086,6 +1086,35 @@ def _exception_handler(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+def _redis_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Return a contract-compliant 503 when Redis is unreachable.
+
+    Authentication, rate limiting, and session revocation depend on Redis.
+    Failing closed is correct, but callers must receive a retryable 503 rather
+    than an opaque 500 so clients can distinguish an outage from a bad request.
+    """
+    request_id = getattr(request.state, "request_id", "unknown")
+    logger.warning(
+        "[%s] Redis dependency unavailable: %s %s", request_id, request.method, request.url.path,
+    )
+    if _is_fhir_request(request):
+        return JSONResponse(
+            status_code=503,
+            content=_fhir_operation_outcome(503, "Service temporarily unavailable."),
+            media_type="application/fhir+json",
+        )
+    return JSONResponse(
+        status_code=503,
+        content=build_error_payload(
+            status_code=503,
+            message="Service temporarily unavailable.",
+            detail_ar=_ARABIC_HTTP_MESSAGES[503],
+            details={"service_state": "dependency_unavailable"},
+            request_id=request_id,
+        ),
+    )
+
+
 def create_app(override_mode: str | None = None) -> FastAPI:
     """Create and configure a FastAPI application instance.
 
@@ -1140,6 +1169,12 @@ def create_app(override_mode: str | None = None) -> FastAPI:
     app.exception_handler(StarletteHTTPException)(_http_exception_handler)
     app.exception_handler(RequestValidationError)(_validation_exception_handler)
     app.exception_handler(Exception)(_exception_handler)
+    try:  # redis-py is an optional runtime dependency in some deployments
+        from redis.exceptions import RedisError
+
+        app.exception_handler(RedisError)(_redis_exception_handler)
+    except Exception:  # pragma: no cover - redis not installed
+        pass
 
     _build_middleware_stack(app)
 

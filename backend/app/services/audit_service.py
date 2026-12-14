@@ -120,6 +120,28 @@ def _get_last_chain_hash(db: Session) -> str:
     return _GENESIS_HASH
 
 
+# Transaction-scoped advisory lock that serializes audit-chain appends.
+#
+# Reserving a serial ID and then reading the previous chain hash is a
+# read-then-write sequence: two concurrent requests can reserve 61 and 62,
+# both read the hash of 60, and each link to 60. The resulting rows are
+# individually well-formed but the chain forks, so verification reports
+# tampering that never happened. Holding one advisory lock for the whole
+# append transaction forces the id reservation, hash computation, and insert
+# to happen in a single order and is released automatically at commit/rollback.
+_AUDIT_CHAIN_LOCK_KEY = 0x47554C41  # "GULA"
+
+
+def _lock_audit_chain(db: Session) -> None:
+    """Serialize audit-chain appends on PostgreSQL; no-op elsewhere."""
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name == "postgresql":
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(:key)"),
+            {"key": _AUDIT_CHAIN_LOCK_KEY},
+        )
+
+
 def _write_anchor(entry_id: int, chain_hash: str) -> None:
     try:
         anchor_file = _current_anchor_file()
@@ -223,6 +245,7 @@ def log_action(
     if bind is not None and bind.dialect.name == "postgresql":
         # The append-only trigger correctly rejects UPDATE, so reserve the
         # serial ID before INSERT and compute the hash on the final row image.
+        _lock_audit_chain(db)
         next_id = db.execute(
             text("SELECT nextval(pg_get_serial_sequence('audit_logs', 'id'))"),
         ).scalar_one()

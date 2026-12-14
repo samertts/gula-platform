@@ -292,7 +292,7 @@ def get_public_result_route(
     db: Session = Depends(get_db),
 ):
     """Public result page with strict cache and referrer controls."""
-    rate_limit_public(request, max_per_minute=30)
+    rate_limit_public(request, max_per_minute=30, scope="result-json")
     result = _get_public_result(db=db, token=token, ip_address=get_client_ip(request))
     if "error" in result:
         raise HTTPException(status_code=result["status_code"], detail=result["error"])
@@ -306,7 +306,7 @@ def get_public_result_route(
 @router.get("/r/{token}/pdf")
 def download_result_pdf_route(token: str, request: Request, db: Session = Depends(get_db)):
     """Download result as a professional PDF report with QR code."""
-    rate_limit_public(request, max_per_minute=10)
+    rate_limit_public(request, max_per_minute=10, scope="result-pdf")
 
     result = _download_result_pdf(db=db, token=token, ip_address=get_client_ip(request))
 
@@ -362,7 +362,7 @@ def get_patient_history_route(
                 "message_ar": "تم تعطيل الوصول العام إلى تاريخ المريض. استخدم بوابة المواطن الموثقة.",
             },
         )
-    rate_limit_public(request, max_per_minute=5)
+    rate_limit_public(request, max_per_minute=5, scope="result-history")
     result = _get_patient_history_by_phone(db=db, phone=phone, name=name)
     if "error" in result:
         raise HTTPException(status_code=result["status_code"], detail=result["error"])

@@ -274,6 +274,74 @@ def _fill_ranges_from_catalog(
 # ───────────────────────── endpoints ─────────────────────────
 
 
+@router.get("")
+def list_test_results(
+    request: Request,
+    health_id: str | None = None,
+    category: str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    is_abnormal: bool | None = None,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=500),
+    current_user: LabUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """List laboratory results visible to the caller.
+
+    The results workspace uses this endpoint; without it the UI could only
+    fetch one result at a time. Access is lab-scoped, and doctors only see
+    results for orders they own. Citizens use the citizen result endpoints.
+    """
+    rate_limit_user(request, current_user.id, max_per_minute=120)
+
+    q = (
+        db.query(LabResult)
+        .join(LabOrder, LabResult.order_id == LabOrder.id)
+        .options(
+            joinedload(LabResult.order).joinedload(LabOrder.patient),
+            joinedload(LabResult.order).joinedload(LabOrder.samples),
+            joinedload(LabResult.test_type),
+        )
+    )
+    if current_user.role == "doctor":
+        q = q.filter(LabOrder.doctor_user_id == current_user.id)
+    elif current_user.role == "citizen":
+        raise HTTPException(status_code=403, detail="Use the citizen result endpoints")
+    else:
+        q = q.filter(LabOrder.lab_id == current_user.lab_id)
+
+    if health_id:
+        q = q.join(Patient, LabOrder.patient_id == Patient.id).filter(
+            Patient.health_id == health_id,
+        )
+    if category:
+        q = q.join(TestType, LabResult.test_type_id == TestType.id).filter(
+            TestType.category == category,
+        )
+    if date_from:
+        try:
+            q = q.filter(LabResult.created_at >= datetime.fromisoformat(date_from))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="date_from must be ISO-8601") from exc
+    if date_to:
+        try:
+            q = q.filter(LabResult.created_at <= datetime.fromisoformat(date_to))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="date_to must be ISO-8601") from exc
+
+    rows = q.order_by(LabResult.created_at.desc()).offset(skip).limit(limit).all()
+
+    if is_abnormal is not None:
+        rows = [
+            r
+            for r in rows
+            if (r.flag in ("critical", "H", "L")) is bool(is_abnormal)
+        ]
+
+    return [_result_dict(r) for r in rows]
+
+
 @router.post("/", status_code=201)
 def create_test_result(
     data: TestResultCreate,
@@ -513,8 +581,8 @@ def verify_test_result(
     (UPDATE ... WHERE locked_at IS NULL) so two concurrent callers cannot
     double-verify.
     """
-    if current_user.role not in ("admin", "master_admin", "doctor"):
-        raise HTTPException(status_code=403, detail="Only admin or doctor can verify results")
+    if current_user.role not in ("admin", "lab_admin", "master_admin", "doctor"):
+        raise HTTPException(status_code=403, detail="Only a laboratory admin or doctor can verify results")
 
     base = (
         db.query(LabResult)
