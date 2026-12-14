@@ -97,7 +97,9 @@ through the audited NIAM access APIs.
 
 ### 2.4 Full laboratory workflow (HTTP acceptance)
 
-`scripts/pilot_e2e_acceptance.py` → **29/29 passed** on the final code state.
+`scripts/pilot_e2e_acceptance.py` → **29/29 passed** on the final code state, and
+again after the formatting/log-hygiene commit (audit chain 105 entries,
+`3d997862…`).
 It runs against the live API and PostgreSQL, using synthetic (non-PHI) data.
 
 Covered:
@@ -165,6 +167,7 @@ Post-fix results (fresh database, sequential E2E then 40-request × 8-concurrenc
 | Restored copy of that backup | 66 | intact, byte-identical | `22550ef9…` |
 | After second E2E run | 86 | intact | `c9295a04…` |
 | Final state after PDF/image probes | 92 | intact | `6aae340a…` |
+| After E2E re-run on the final commit (formatting + log hygiene) | 105 | intact | `3d997862…` |
 
 ### 2.7 Backup, restore and audit after restore
 
