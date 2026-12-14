@@ -278,15 +278,19 @@ per-surface limits (30 / 10 / 5 per minute).
 
 ### 3.3 Static analysis
 
-- Ruff 0.16.2 on the changed backend files: **14 findings vs 20 at HEAD** (no
-  new findings; remaining items are pre-existing Arabic-literal `RUF001/003`,
-  unused imports, `SIM102/108`, `W293`, `I001`).
-- Prettier 3.9.6 on the two edited pages reports style issues, but the same two
-  files already failed at HEAD; the edits do not add formatting regressions and
-  the whole files were not reformatted.
-- MyPy 2.3.0 cannot run repo-wide (internal error on the full import graph);
-  a targeted run shows pre-existing untyped middleware functions and no new
-  findings from changed lines.
+- `scripts/quality_changed_files_gate.py` (Ruff 0.16.2): **PASS** — no per-file
+  regression against the `main` baseline. The new pilot tooling is clean.
+  Remaining diagnostics are pre-existing in files that were already flagged at
+  HEAD (Arabic-literal `RUF001/003`, `SIM102/108`, unused imports).
+- `Ruff Format` (0.16.2) and `Prettier` (3.9.6) check changed files only. Both
+  edited pages and several touched backend files were already unformatted at
+  HEAD, so touching them failed the check regardless of the change. A
+  formatting-only commit applies the repository formatters to exactly those
+  files; unrelated files are untouched and no logic changed (verified by
+  `tsc -b`, the frontend build, and `py_compile`).
+- MyPy 2.3.0 cannot run repo-wide (internal error on the full import graph).
+  The changed-files gate reports no MyPy regression; the new provisioning
+  script is fully annotated.
 
 ---
 
@@ -402,7 +406,8 @@ DATABASE_URL=... PYTHONPATH="$PWD:$PWD/backend" python scripts/audit_verifier.py
 | Backup + restore + chain after restore | **pass** |
 | Redis/PostgreSQL failure behaviour | **pass** (fail closed, recovers) |
 | Backend targeted regression suite | **83 passed** (6 files, incl. new audit-order test) |
-| Ruff non-regression on changed files | **pass** (14 vs 20 at HEAD) |
+| Ruff changed-files non-regression | **pass** (gate reports no per-file regression) |
+| Ruff Format / Prettier on changed files | **pass** after a formatting-only commit on the touched files |
 | Frontend typecheck/build | **pass** on host |
 | Backend/frontend images | **pass** (built with `DOCKER_BUILDKIT=0`, smoke-tested) |
 | Frontend live operational UI | **blocked** on NIAM gateway policy |
