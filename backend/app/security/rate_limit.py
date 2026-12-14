@@ -150,10 +150,19 @@ def _raise_429(detail: str, limit: int, reset_ts: int) -> None:
 # ── Public helpers ────────────────────────────────────────────────────────────
 
 
-def rate_limit_public(request: Request, max_per_minute: int = 30) -> None:
-    """Rate limit for public endpoints (result links) — keyed by IP."""
+def rate_limit_public(
+    request: Request,
+    max_per_minute: int = 30,
+    scope: str = "default",
+) -> None:
+    """Rate limit for public endpoints (result links) — keyed by IP and scope.
+
+    The scope keeps unrelated public surfaces from consuming each other's
+    budget: a patient refreshing the JSON view must not lock them out of the PDF
+    download, and each surface keeps its own reviewed limit.
+    """
     client_ip = get_client_ip(request)
-    ok, _, reset = _check(f"public:{client_ip}", max_per_minute, 60, request)
+    ok, _, reset = _check(f"public:{scope}:{client_ip}", max_per_minute, 60, request)
     if not ok:
         _raise_429("Too many requests. Please try again later.", max_per_minute, reset)
 
