@@ -42,15 +42,15 @@ class ProcessOfflineQueueUseCaseTest {
     }
 
     @Test
-    fun `retries failed records after queue processing`() = runTest {
+    fun `does not immediately retry failed records after queue processing`() = runTest {
         val expected = SyncStatus(isSyncing = false, pendingCount = 1, failedCount = 1)
         coEvery { syncRepository.processQueue() } returns expected
-        coEvery { syncRepository.retryFailed() } returns Unit
 
         val result = useCase()
 
         assertEquals(expected, result)
-        coVerify(exactly = 1) { syncRepository.retryFailed() }
+        coVerify(exactly = 0) { syncRepository.retryFailed() }
+        coVerify(exactly = 1) { syncRepository.processQueue() }
     }
 
     @Test
