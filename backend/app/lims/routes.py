@@ -1100,6 +1100,23 @@ def create_result(
     state_before = specimen.status
     guard.require_expected_version(if_match, current_version=version_before, resource_name="specimen")
     key = guard.require_idempotency_key(idempotency_key)
+    if data.instrument_id is not None:
+        instrument = db.query(lims_models.Instrument).filter(
+            lims_models.Instrument.id == data.instrument_id,
+            lims_models.Instrument.lab_id == lab_id,
+            lims_models.Instrument.is_deleted.is_(False),
+        ).first()
+        if instrument is None:
+            guard.reject(
+                operation="result.create",
+                resource_type="lims_specimen",
+                resource_id=specimen.id,
+                state_before=state_before,
+                version_before=version_before,
+                reason="instrument_missing_or_outside_tenant",
+            )
+            db.commit()
+            raise HTTPException(422, detail="The instrument is not available in this laboratory")
     if specimen.status != "verified":
         guard.reject(
             operation="result.create",
@@ -1130,14 +1147,17 @@ def create_result(
             instrument_id=data.instrument_id,
             loinc_code=data.loinc_code,
         )
+        specimen.version = version_before + 1
+        specimen.updated_at = datetime.now(UTC)
+        specimen.updated_by = current_user.id
         guard.complete(
             receipt,
-            resource_type="lims_result",
-            resource_id=result.id,
+            resource_type="lims_specimen",
+            resource_id=specimen.id,
             state_before=state_before,
-            state_after="entered",
+            state_after=specimen.status,
             version_before=version_before,
-            version_after=version_before,
+            version_after=specimen.version,
         )
         db.commit()
     except Exception:
@@ -2145,29 +2165,47 @@ def run_auto_validation(
     result_id: int,
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
+    if_match: str | None = Header(None, alias="If-Match"),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
 ):
-    """Manually trigger auto-validation workflow for a result."""
+    """Reject automatic clinical validation until a governed policy is approved."""
+    _require_phase1_capability("phase1.lims.result_approval", current_user, db)
     result = db.query(lims_models.Result).filter(
         lims_models.Result.id == result_id,
         lims_models.Result.lab_id == _lab_id(current_user),
-    ).first()
+    ).with_for_update().first()
     if not result:
         raise HTTPException(404, detail="Result not found")
 
-    from .workflows import auto_validate_result
-    validation = auto_validate_result(
-        db, result.value_numeric, result.test_code,
-        lab_id=result.lab_id,
-        instrument_id=result.instrument_id,
+    guard = ClinicalCommandGuard(
+        db,
+        actor_user_id=current_user.id,
+        lab_id=_lab_id(current_user),
+        actor_role=current_user.role,
     )
-
-    if validation["auto_validated"]:
-        result.validation_status = "auto_validated"
-        result.auto_validated = True
-        result.auto_validated_at = datetime.now(UTC)
-        db.commit()
-
-    return validation
+    guard.require_expected_version(
+        if_match,
+        current_version=result.version,
+        resource_name="result",
+    )
+    guard.require_idempotency_key(idempotency_key)
+    guard.reject(
+        operation="result.auto_validate",
+        resource_type="lims_result",
+        resource_id=result.id,
+        state_before=result.validation_status,
+        version_before=result.version,
+        reason="automatic_clinical_validation_disabled_pending_approved_policy",
+    )
+    db.commit()
+    raise HTTPException(
+        status_code=409,
+        detail={
+            "error": "automatic_clinical_validation_disabled",
+            "message": "Automatic validation is disabled; a senior-authorized reviewer must validate the result.",
+            "message_ar": "التحقق الآلي معطل؛ يجب أن يعتمد النتيجة مراجع مخوّل ذو صلاحية عليا.",
+        },
+    )
 
 
 @router.post("/workflows/critical-result/{result_id}")

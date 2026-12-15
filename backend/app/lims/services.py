@@ -274,27 +274,37 @@ class ResultService:
         db.add(result)
         db.flush()
 
-        # Run auto-validation
+        # Evaluate range flags for review, but never validate a clinical result
+        # automatically. Manual validation requires an authorized senior user.
         validation = auto_validate_result(
             db,
             value_numeric,
             test_code,
             lab_id=lab_id,
             instrument_id=instrument_id,
+            unit=unit,
         )
 
-        if validation["auto_validated"]:
-            result.validation_status = "auto_validated"
-            result.auto_validated = True
-            result.auto_validated_at = datetime.now(UTC)
+        reference_range = validation.get("reference_range")
+        if reference_range:
+            result.ref_range_low = reference_range["low"]
+            result.ref_range_high = reference_range["high"]
+            result.ref_range_text = reference_range["text"]
+            result.critical_low = reference_range["critical_low"]
+            result.critical_high = reference_range["critical_high"]
 
         if validation["flags"]:
             for flag in validation["flags"]:
                 if flag.startswith("critical"):
                     result.is_critical = True
+                elif flag.startswith("panic"):
+                    result.is_panic = True
+                    result.is_critical = True
                 elif flag in ("high", "low"):
                     result.is_abnormal = True
             result.flag = validation["flags"][0] if validation["flags"] else None
+        if validation["validation_status"] == "flagged":
+            result.validation_status = "flagged"
 
         db.flush()
         log_action(
@@ -317,8 +327,34 @@ class ResultService:
         notes: str | None = None,
         signature_data: str | None = None,
     ) -> Result:
-        if result.validation_status in {"validated", "released"}:
-            raise ValueError("A validated or released result cannot be validated again")
+        if result.validation_status in {"validated", "auto_validated", "released", "rejected"}:
+            raise ValueError("A final or rejected result cannot be validated")
+        specimen = (
+            db.query(Specimen)
+            .filter(
+                Specimen.id == result.specimen_id,
+                Specimen.lab_id == result.lab_id,
+            )
+            .with_for_update()
+            .first()
+        )
+        if not specimen or specimen.status != "verified":
+            raise ValueError("A result can only be validated from a verified specimen")
+        if result.value_numeric is not None and not any(
+            value is not None
+            for value in (
+                result.ref_range_low,
+                result.ref_range_high,
+                result.ref_range_text,
+            )
+        ):
+            raise ValueError(
+                "No applicable tenant, instrument, unit, and date-scoped reference range exists"
+            )
+        if result.is_critical or result.is_panic:
+            raise ValueError(
+                "Critical or panic results require the dedicated audited escalation workflow"
+            )
         if not signature_data:
             raise ValueError("A validation signature is required")
         now = datetime.now(UTC)

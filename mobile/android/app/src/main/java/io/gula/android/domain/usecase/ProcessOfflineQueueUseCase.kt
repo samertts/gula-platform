@@ -18,10 +18,6 @@ class ProcessOfflineQueueUseCase @Inject constructor(
                 errorMessage = "No internet connection. Items will sync when online."
             )
         }
-        val status = syncRepository.processQueue()
-        if (status.failedCount > 0) {
-            syncRepository.retryFailed()
-        }
-        return status
+        return syncRepository.processQueue()
     }
 }

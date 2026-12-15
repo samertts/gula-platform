@@ -26,6 +26,7 @@ def auto_validate_result(
     patient_gender: str | None = None,
     lab_id: int | None = None,
     instrument_id: int | None = None,
+    unit: str | None = None,
     previous_value: float | None = None,
     previous_days: int | None = None,
 ) -> dict[str, Any]:
@@ -36,19 +37,16 @@ def auto_validate_result(
     2. Critical value check → flags critical
     3. Delta check → flags if delta exceeds threshold
     4. QC status check → blocks if instrument QC out-of-control
-    5. Auto-validation → marks validated if all checks pass
+    5. Manual review → automatic clinical validation is disabled
 
     Returns dict with status, action, flags, and validation_result.
     """
-    from .models import (
-        AutoValidationRule,
-        DeltaCheckRule,
-        ReferenceRangeDef,
-    )
+    from .models import DeltaCheckRule, ReferenceRangeDef
 
     result: dict[str, Any] = {
         "validation_status": "pending",
         "auto_validated": False,
+        "range_found": False,
         "flags": [],
         "warnings": [],
         "action": None,
@@ -59,20 +57,33 @@ def auto_validate_result(
         return result
 
     # Step 1: Reference range check
+    today = datetime.now(UTC).date()
     range_query = db.query(ReferenceRangeDef).filter(
         ReferenceRangeDef.test_code == test_code,
         ReferenceRangeDef.is_active,
+        ReferenceRangeDef.is_deleted.is_(False),
+        ReferenceRangeDef.effective_from.is_(None) | (ReferenceRangeDef.effective_from <= today),
+        ReferenceRangeDef.effective_until.is_(None) | (ReferenceRangeDef.effective_until >= today),
     )
     if lab_id:
-        range_query = range_query.filter(
-            (ReferenceRangeDef.lab_id == lab_id) | (ReferenceRangeDef.lab_id.is_(None)),
-        )
-    if patient_gender:
-        range_query = range_query.filter(
-            (ReferenceRangeDef.gender == patient_gender) | (ReferenceRangeDef.gender.is_(None)),
-        )
+        range_query = range_query.filter(ReferenceRangeDef.lab_id == lab_id)
+    else:
+        result["warnings"].append("A tenant-scoped reference range is required")
+    range_query = range_query.filter(ReferenceRangeDef.instrument_id == instrument_id)
+    # Method-specific ranges cannot be selected until method context is supplied.
+    range_query = range_query.filter(ReferenceRangeDef.method.is_(None))
+    if unit:
+        range_query = range_query.filter(ReferenceRangeDef.unit == unit)
+    else:
+        result["warnings"].append("A result unit is required to resolve its reference range")
+    if patient_gender is not None:
+        range_query = range_query.filter(ReferenceRangeDef.gender == patient_gender)
+    else:
+        range_query = range_query.filter(ReferenceRangeDef.gender.is_(None))
     if patient_age_days is not None:
         range_query = range_query.filter(
+            ReferenceRangeDef.age_min_years.is_(None),
+            ReferenceRangeDef.age_max_years.is_(None),
             (
                 (ReferenceRangeDef.age_min_days.is_(None)) |
                 (ReferenceRangeDef.age_min_days <= patient_age_days)
@@ -81,13 +92,30 @@ def auto_validate_result(
                 (ReferenceRangeDef.age_max_days >= patient_age_days)
             ),
         )
+    else:
+        range_query = range_query.filter(
+            ReferenceRangeDef.age_min_years.is_(None),
+            ReferenceRangeDef.age_max_years.is_(None),
+            ReferenceRangeDef.age_min_days.is_(None),
+            ReferenceRangeDef.age_max_days.is_(None),
+        )
 
-    ref_range = range_query.order_by(
-        ReferenceRangeDef.lab_id.desc().nulls_last(),
-        ReferenceRangeDef.gender.desc().nulls_last(),
-    ).first()
+    ref_range = None
+    if lab_id is not None and unit:
+        ref_range = range_query.first()
 
     if ref_range:
+        result["range_found"] = True
+        result["reference_range"] = {
+            "low": ref_range.ref_range_low,
+            "high": ref_range.ref_range_high,
+            "text": ref_range.ref_range_text,
+            "critical_low": ref_range.critical_low,
+            "critical_high": ref_range.critical_high,
+            "panic_low": ref_range.panic_low,
+            "panic_high": ref_range.panic_high,
+            "unit": ref_range.unit,
+        }
         is_high = ref_range.ref_range_high is not None and result_value > ref_range.ref_range_high
         is_low = ref_range.ref_range_low is not None and result_value < ref_range.ref_range_low
 
@@ -106,6 +134,12 @@ def auto_validate_result(
         if is_critical_low:
             result["flags"].append("critical_low")
             result["warnings"].append("Critical low value detected")
+        if ref_range.panic_high is not None and result_value > ref_range.panic_high:
+            result["flags"].append("panic_high")
+            result["warnings"].append("Panic high value detected")
+        if ref_range.panic_low is not None and result_value < ref_range.panic_low:
+            result["flags"].append("panic_low")
+            result["warnings"].append("Panic low value detected")
 
     # Step 2: Delta check
     if previous_value is not None and previous_days is not None:
@@ -130,27 +164,11 @@ def auto_validate_result(
                 result["warnings"].append(f"Delta check failed: {delta_pct:.1f}% change")
                 result["action"] = delta_rule.action
 
-    # Step 3: Auto-validation rules
-    if not result["flags"]:
-        rules = db.query(AutoValidationRule).filter(
-            AutoValidationRule.test_code == test_code,
-            AutoValidationRule.lab_id == lab_id,
-            AutoValidationRule.is_active,
-        ).order_by(AutoValidationRule.priority.desc()).all()
-
-        can_auto_validate = True
-        for rule in rules:
-            if not _evaluate_rule_conditions(rule.conditions, result_value, result):
-                can_auto_validate = False
-                break
-
-        if can_auto_validate:
-            result["validation_status"] = "auto_validated"
-            result["auto_validated"] = True
-            result["action"] = "validate"
+    # Step 3: Never auto-validate clinical results. Configured rules are not
+    # an approved senior-review workflow and cannot substitute for one.
 
     # Step 4: Determine overall status
-    if "critical_high" in result["flags"] or "critical_low" in result["flags"]:
+    if any(flag.startswith(("critical_", "panic_")) for flag in result["flags"]):
         result["validation_status"] = "flagged"
         result["action"] = "escalate"
     elif "delta_fail" in result["flags"]:
@@ -159,7 +177,7 @@ def auto_validate_result(
     elif result["flags"]:
         result["validation_status"] = "flagged"
         result["action"] = "flag"
-    elif not result.get("auto_validated"):
+    else:
         result["validation_status"] = "pending"
         result["action"] = "pending_review"
 
