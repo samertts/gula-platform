@@ -585,10 +585,16 @@ def update_result(
     if expected_version < 1:
         return {"error": "If-Match version must be a positive integer", "status_code": 400}
 
+    order_scope = db.query(LabOrder.id).filter(
+        LabOrder.id == LabResult.order_id,
+        LabOrder.lab_id == lab_id,
+    )
+    if user_role == "doctor":
+        order_scope = order_scope.filter(LabOrder.doctor_user_id == user_id)
+
     result = (
         db.query(LabResult)
-        .join(LabOrder, LabResult.order_id == LabOrder.id)
-        .filter(LabResult.id == result_id, LabOrder.lab_id == lab_id)
+        .filter(LabResult.id == result_id, LabResult.order_id.in_(order_scope))
         .first()
     )
     if result is None:
@@ -657,6 +663,8 @@ def update_result(
         LabOrder.lab_id == lab_id,
         LabOrder.locked_at.is_(None),
     )
+    if user_role == "doctor":
+        open_order_ids = open_order_ids.where(LabOrder.doctor_user_id == user_id)
     rows_updated = (
         db.query(LabResult)
         .filter(
