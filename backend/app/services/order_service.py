@@ -458,7 +458,7 @@ def create_order(
         resource_id=order.id,
         user_id=user_id,
         user_role=user_role,
-        details=f"Created order with {len(results_data)} results for patient {patient.full_name}",
+        details=f"Created order with {len(results_data)} results",
         ip_address=ip_address,
     )
 
