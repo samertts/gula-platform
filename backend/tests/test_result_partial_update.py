@@ -6,7 +6,7 @@ from app.models.patient import Patient
 from app.services import order_service
 
 
-def _make_result(db, make_lab, doctor_user_id=None, order_status='completed'):
+def _make_result(db, make_lab, doctor_user_id=None, order_status="completed"):
     lab = make_lab()
     patient = Patient(lab_id=lab.id, full_name="Synthetic Test Patient", phone="07700000000")
     db.add(patient)
