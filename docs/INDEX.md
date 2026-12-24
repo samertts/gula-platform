@@ -8,6 +8,7 @@
 | إصدار تغيير بأمان | [دليل Staging](STAGING_RUNBOOK.md) | [سجل بوابة إصدار السلامة وUAT](RELEASE_CLINICAL_SAFETY_UAT_GATE_STATUS_AR.md)، [حالات حافة UAT للدفعة الأولى](UAT_BATCH1_LIMS_EDGE_CASES_AR.md)، [سياسة الفروع والدمج](BRANCHING_AND_MERGE_POLICY_AR.md)، [دليل المراقبة وUAT السريري](CLINICAL_SAFETY_OBSERVABILITY_UAT_RUNBOOK_AR.md)، [إرشادات النشر](deployment/) و[دليل الإنتاج](production/) |
 | تشغيل تجربة LIS والتشغيل البيني | [دليل تجربة LIS](LIMS_PILOT_RUNBOOK_AR.md) | [دليل MHD/PIXm](MHD_PIXM_PRACTICAL_IMPLEMENTATION_AR.md)، [استراتيجية FHIR](FHIR_R4_NATIONAL_EXPANSION_AR.md)، و[ADR-011](architecture/ADR-011-fhir-strategy.md) |
 | فهم البنية التقنية | [العمارة](architecture/) | [قرارات البنية](adr/) و[واجهات API](api/) |
+| تكامل GULA مع BLS-Track وLabLink | [خطة استعادة وتكامل المنظومة المختبرية](architecture/GULA_LAB_ECOSYSTEM_RECOVERY_AR.md) | عقود التكامل وحدود ملكية البيانات وبوابات الإصدار |
 | مراجعة الضوابط الأمنية | [الأمن](security/) | [تقرير تعزيز أمان المنصة](SECURITY_HARDENING_20260815_AR.md)، [سياسة الإبلاغ](../SECURITY.md) و[الهندسة التشغيلية](operations/) |
 | العمل على نطاق صحي أو تشغيلي | [النطاقات](domain/) | [الرعاية الصحية](healthcare/) و[NIAM](niam/) |
 | تشغيل الصيدلية والبيع والصرف | [تقرير POS وسجل العلاج](PHARMACY_POS_20260815_AR.md) | [pharmacy-platform](pharmacy-platform/) و[وثائق الفوترة](billing/) |
