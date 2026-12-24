@@ -640,6 +640,18 @@ def update_result(
 
     from sqlalchemy import select
 
+    field_values = {
+        "value": value,
+        "value_text": value_text,
+        "unit": unit,
+        "normal_range_low": normal_range_low,
+        "normal_range_high": normal_range_high,
+    }
+    update_values = {field: field_values[field] for field in provided_fields}
+    if clinical_inputs_changed:
+        update_values["flag"] = proposed_flag
+    update_values["version"] = LabResult.version + 1
+
     open_order_ids = select(LabOrder.id).where(
         LabOrder.id == LabResult.order_id,
         LabOrder.lab_id == lab_id,
@@ -652,35 +664,7 @@ def update_result(
             LabResult.version == expected_version,
             LabResult.order_id.in_(open_order_ids),
         )
-        .update(
-            {
-                **{
-                    "value": value,
-                    "value_text": value_text,
-                    "unit": unit,
-                    "normal_range_low": normal_range_low,
-                    "normal_range_high": normal_range_high,
-                },
-                **({"flag": proposed_flag} if clinical_inputs_changed else {}),
-                "version": LabResult.version + 1,
-            }
-            if not provided_fields
-            else {
-                **{
-                    field: {
-                        "value": value,
-                        "value_text": value_text,
-                        "unit": unit,
-                        "normal_range_low": normal_range_low,
-                        "normal_range_high": normal_range_high,
-                    }[field]
-                    for field in provided_fields
-                },
-                **({"flag": proposed_flag} if clinical_inputs_changed else {}),
-                "version": LabResult.version + 1,
-            },
-            synchronize_session="fetch",
-        )
+        .update(update_values, synchronize_session="fetch")
     )
     if rows_updated == 0:
         db.rollback()
