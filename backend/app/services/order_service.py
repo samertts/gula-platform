@@ -6,6 +6,7 @@ import logging
 import secrets
 import urllib.parse
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy.orm import Session, joinedload
 
@@ -654,14 +655,16 @@ def update_result(
 
     from sqlalchemy import select
 
-    field_values = {
+    field_values: dict[str, Any] = {
         "value": value,
         "value_text": value_text,
         "unit": unit,
         "normal_range_low": normal_range_low,
         "normal_range_high": normal_range_high,
     }
-    update_values = {field: field_values[field] for field in provided_fields}
+    update_values: dict[str, Any] = {
+        field: field_values[field] for field in provided_fields
+    }
     if clinical_inputs_changed:
         update_values["flag"] = proposed_flag
     update_values["version"] = LabResult.version + 1
