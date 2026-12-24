@@ -662,6 +662,7 @@ def update_result(
         LabOrder.id == LabResult.order_id,
         LabOrder.lab_id == lab_id,
         LabOrder.locked_at.is_(None),
+        LabOrder.status.in_(("pending", "completed")),
     )
     if user_role == "doctor":
         open_order_ids = open_order_ids.where(LabOrder.doctor_user_id == user_id)
