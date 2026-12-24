@@ -241,7 +241,7 @@ def create_patient(
         resource_id=patient.id,
         user_id=user_id,
         user_role=user_role,
-        details=f"Created patient {patient.full_name} (phone={phone})",
+        details="Created patient record",
         ip_address=ip_address,
     )
 
@@ -497,6 +497,6 @@ def _resolve_mpi(
             resource_id=patient.id,
             user_id=user_id,
             user_role="system",
-            details=f"MPI resolve failed: {type(mpi_err).__name__}: {str(mpi_err)[:200]}",
+            details=f"MPI resolve failed: {type(mpi_err).__name__}",
         )
     return citizen_ulid, mpi_match_method
