@@ -900,7 +900,6 @@ def get_public_result(db: Session, token: str, ip_address: str | None = None) ->
 
 def download_result_pdf(db: Session, token: str, ip_address: str | None = None) -> dict:
     """Download result as PDF."""
-    import re
     from datetime import datetime
 
     token_h = hash_token(token)
