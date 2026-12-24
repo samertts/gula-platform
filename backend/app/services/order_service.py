@@ -628,8 +628,16 @@ def update_result(
         return {"error": "At least one result field must be supplied", "status_code": 400}
 
     proposed_value = value if "value" in provided_fields else result.value
-    proposed_low = normal_range_low if "normal_range_low" in provided_fields else result.normal_range_low
-    proposed_high = normal_range_high if "normal_range_high" in provided_fields else result.normal_range_high
+    proposed_low = (
+        normal_range_low
+        if "normal_range_low" in provided_fields
+        else result.normal_range_low
+    )
+    proposed_high = (
+        normal_range_high
+        if "normal_range_high" in provided_fields
+        else result.normal_range_high
+    )
     clinical_inputs_changed = bool(
         provided_fields & {"value", "normal_range_low", "normal_range_high"}
     )
