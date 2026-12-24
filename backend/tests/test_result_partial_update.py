@@ -6,7 +6,7 @@ from app.models.patient import Patient
 from app.services import order_service
 
 
-def _make_result(db, make_lab, doctor_user_id=None):
+def _make_result(db, make_lab, doctor_user_id=None, order_status='completed'):
     lab = make_lab()
     patient = Patient(lab_id=lab.id, full_name="Synthetic Test Patient", phone="07700000000")
     db.add(patient)
@@ -14,7 +14,7 @@ def _make_result(db, make_lab, doctor_user_id=None):
     order = LabOrder(
         patient_id=patient.id,
         lab_id=lab.id,
-        status="completed",
+        status=order_status,
         doctor_user_id=doctor_user_id,
         version=1,
     )
@@ -162,3 +162,24 @@ def test_doctor_can_only_update_assigned_order(db, make_lab, make_lab_user, monk
     assert allowed["version"] == 2
     updated = db.query(LabResult).filter(LabResult.id == result.id).one()
     assert updated.value == 14.0
+
+
+def test_cancelled_order_results_are_immutable(db, make_lab, monkeypatch):
+    monkeypatch.setattr(order_service, "log_action", lambda *args, **kwargs: None)
+    lab, result = _make_result(db, make_lab, order_status="cancelled")
+
+    response = order_service.update_result(
+        db=db,
+        result_id=result.id,
+        lab_id=lab.id,
+        user_id=1,
+        user_role="technician",
+        expected_version=1,
+        value=14.0,
+        provided_fields={"value"},
+    )
+
+    updated = db.query(LabResult).filter(LabResult.id == result.id).one()
+    assert response["status_code"] == 409
+    assert updated.value == 13.0
+    assert updated.version == 1
