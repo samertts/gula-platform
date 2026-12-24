@@ -192,6 +192,42 @@ class TestAuditHashChain:
         assert report["status"] == "tampered"
         assert report["verified"] is False
 
+    def test_default_verification_checks_entries_beyond_legacy_limit(self, db):
+        """The default verifier must inspect the complete chain, not only the first 1000 rows."""
+        entries = _seed_chain_persisted(db, n=1002)
+        entries[-1].action = "forged_after_legacy_limit"
+        db.commit()
+
+        report = verify_audit_chain(db)
+
+        assert report["status"] == "tampered"
+        assert report["verified"] is False
+        assert report["entries_checked"] == 1002
+        assert entries[-1].id in {item["id"] for item in report["broken_entries"]}
+
+    def test_bounded_verification_reports_partial_not_intact(self, db):
+        _seed_chain_persisted(db, n=5)
+
+        report = verify_audit_chain(db, limit=2)
+
+        assert report["status"] == "partial"
+        assert report["verified"] is False
+        assert report["entries_checked"] == 2
+        assert report["truncated"] is True
+
+    def test_missing_chain_hash_is_not_silently_ignored(self, db):
+        entries = _seed_chain_persisted(db, n=3)
+        missing = entries[1]
+        missing.chain_hash = None
+        db.commit()
+
+        report = verify_audit_chain(db)
+
+        assert report["status"] == "legacy_unverified"
+        assert report["verified"] is False
+        assert report["entries_checked"] == 3
+        assert missing.id in {item["id"] for item in report["legacy_entries"]}
+
     def test_chain_hash_is_deterministic_for_same_data(self, db):
         """Computing the chain hash twice for the same record yields the
         same value — no nondeterminism (e.g. dict ordering, locale)."""
