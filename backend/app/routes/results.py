@@ -122,6 +122,7 @@ def update_result_route(
         normal_range_low=data.normal_range_low,
         normal_range_high=data.normal_range_high,
         ip_address=get_client_ip(request),
+        provided_fields=set(data.model_fields_set),
     )
     if "error" in result:
         raise HTTPException(status_code=result["status_code"], detail=result["error"])
