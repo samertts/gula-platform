@@ -6,7 +6,7 @@ from app.models.patient import Patient
 from app.services import order_service
 
 
-def _make_result(db, make_lab):
+def _make_result(db, make_lab, doctor_user_id=None):
     lab = make_lab()
     patient = Patient(lab_id=lab.id, full_name="Synthetic Test Patient", phone="07700000000")
     db.add(patient)
@@ -15,6 +15,7 @@ def _make_result(db, make_lab):
         patient_id=patient.id,
         lab_id=lab.id,
         status="completed",
+        doctor_user_id=doctor_user_id,
         version=1,
     )
     db.add(order)
@@ -103,3 +104,61 @@ def test_result_update_rejects_empty_patch_without_incrementing_version(db, make
     assert response["status_code"] == 400
     assert updated.version == 1
     assert updated.value == 13.0
+
+
+def test_doctor_can_only_update_assigned_order(db, make_lab, make_lab_user, monkeypatch):
+    monkeypatch.setattr(order_service, "log_action", lambda *args, **kwargs: None)
+    lab = make_lab()
+    assigned_doctor = make_lab_user(lab_id=lab.id, role="doctor")
+    other_doctor = make_lab_user(lab_id=lab.id, role="doctor")
+    patient = Patient(lab_id=lab.id, full_name="Synthetic Test Patient", phone="07700000001")
+    db.add(patient)
+    db.flush()
+    order = LabOrder(
+        patient_id=patient.id,
+        lab_id=lab.id,
+        doctor_user_id=assigned_doctor.id,
+        status="completed",
+        version=1,
+    )
+    db.add(order)
+    db.flush()
+    result = LabResult(
+        order_id=order.id,
+        test_name="Hemoglobin",
+        value=13.0,
+        value_text="13.0",
+        unit="g/dL",
+        normal_range_low=12.0,
+        normal_range_high=16.0,
+        flag="normal",
+        version=1,
+    )
+    db.add(result)
+    db.flush()
+
+    denied = order_service.update_result(
+        db=db,
+        result_id=result.id,
+        lab_id=lab.id,
+        user_id=other_doctor.id,
+        user_role="doctor",
+        expected_version=1,
+        value=15.0,
+        provided_fields={"value"},
+    )
+    assert denied["status_code"] == 404
+
+    allowed = order_service.update_result(
+        db=db,
+        result_id=result.id,
+        lab_id=lab.id,
+        user_id=assigned_doctor.id,
+        user_role="doctor",
+        expected_version=1,
+        value=14.0,
+        provided_fields={"value"},
+    )
+    assert allowed["version"] == 2
+    updated = db.query(LabResult).filter(LabResult.id == result.id).one()
+    assert updated.value == 14.0
