@@ -265,20 +265,44 @@ def log_action(
         _write_anchor(entry.id, entry.chain_hash)
 
 
-def verify_audit_chain(db: Session, limit: int = 1000) -> dict:
-    entries = db.query(AuditLog).order_by(AuditLog.id.asc()).limit(limit).all()
+def verify_audit_chain(db: Session, limit: int | None = None) -> dict:
+    """Verify the complete chain by default; bounded checks are explicitly partial.
 
-    if not entries:
-        return {"status": "empty", "verified": True, "entries_checked": 0}
+    Legacy rows with a missing hash are reported as unverified rather than
+    silently skipped. The expected hash is used to continue checking later
+    rows, but the overall result can never be reported as fully verified.
+    """
+    query = db.query(AuditLog).order_by(AuditLog.id.asc())
+    if limit is not None:
+        query = query.limit(limit + 1)
 
+    entries = query.yield_per(1000)
     broken_at = []
+    legacy_entries = []
     prev_hash = _GENESIS_HASH
+    entries_checked = 0
+    truncated = False
 
     for entry in entries:
-        if entry.chain_hash is None:
-            prev_hash = entry.chain_hash or prev_hash
-            continue
+        if limit is not None and entries_checked >= limit:
+            truncated = True
+            break
+
         expected = _compute_chain_hash(prev_hash, entry)
+        entries_checked += 1
+
+        if entry.chain_hash is None:
+            legacy_entries.append(
+                {
+                    "id": entry.id,
+                    "action": entry.action,
+                    "created_at": entry.created_at.isoformat() if entry.created_at else None,
+                    "expected_hash": expected,
+                },
+            )
+            prev_hash = expected
+            continue
+
         if entry.chain_hash != expected:
             broken_at.append(
                 {
@@ -291,10 +315,24 @@ def verify_audit_chain(db: Session, limit: int = 1000) -> dict:
             )
         prev_hash = entry.chain_hash
 
+    if entries_checked == 0:
+        return {"status": "empty", "verified": True, "entries_checked": 0}
+
+    if broken_at:
+        status = "tampered"
+    elif legacy_entries:
+        status = "legacy_unverified"
+    elif truncated:
+        status = "partial"
+    else:
+        status = "intact"
+
     return {
-        "status": "tampered" if broken_at else "intact",
-        "verified": len(broken_at) == 0,
-        "entries_checked": len(entries),
+        "status": status,
+        "verified": status == "intact",
+        "entries_checked": entries_checked,
         "broken_entries": broken_at,
+        "legacy_entries": legacy_entries,
+        "truncated": truncated,
         "last_verified_hash": prev_hash,
     }
