@@ -42,6 +42,7 @@ from app.models.lab_result import LabResult
 from app.models.lab_user import LabUser
 from app.models.patient import Patient
 from app.security.auth import create_token, hash_password
+from app.services import audit_service
 from app.services.audit_service import (
     _GENESIS_HASH,
     _compute_chain_hash,
@@ -192,8 +193,9 @@ class TestAuditHashChain:
         assert report["status"] == "tampered"
         assert report["verified"] is False
 
-    def test_default_verification_checks_entries_beyond_legacy_limit(self, db):
+    def test_default_verification_checks_entries_beyond_legacy_limit(self, db, monkeypatch):
         """The default verifier must inspect the complete chain, not only the first 1000 rows."""
+        monkeypatch.setattr(audit_service, "_write_anchor", lambda *args, **kwargs: None)
         entries = _seed_chain_persisted(db, n=1002)
         entries[-1].action = "forged_after_legacy_limit"
         db.commit()
