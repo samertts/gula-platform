@@ -871,7 +871,7 @@ def get_public_result(db: Session, token: str, ip_address: str | None = None) ->
         action="view",
         resource_type="lab_result",
         resource_id=result.id,
-        details=f"Public result viewed for patient {patient.full_name if patient else 'unknown'}",
+        details="Public result viewed through bearer link",
         ip_address=ip_address,
     )
     db.commit()
@@ -973,14 +973,14 @@ def download_result_pdf(db: Session, token: str, ip_address: str | None = None) 
 
     raw_name = patient.full_name if patient else "result"
     safe_name = re.sub(r"[^\w\s-]", "", raw_name).strip().replace(" ", "_")[:50] or "result"
-    filename = f"GULA_Report_{safe_name}.pdf"
+    filename = f"GULA_Report_Order_{order.id}.pdf"
 
     log_action(
         db,
         action="download_pdf",
         resource_type="lab_result",
         resource_id=result.id,
-        details=f"PDF downloaded for patient {patient.full_name if patient else 'unknown'}",
+        details="PDF downloaded through bearer link",
         ip_address=ip_address,
     )
     db.commit()
