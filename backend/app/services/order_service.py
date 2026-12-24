@@ -569,6 +569,7 @@ def update_result(
     normal_range_low: float | None = None,
     normal_range_high: float | None = None,
     ip_address: str | None = None,
+    provided_fields: set[str] | None = None,
 ) -> dict:
     """Update a result using atomic optimistic locking.
 
@@ -593,18 +594,49 @@ def update_result(
     if result is None:
         return {"error": "Result not found", "status_code": 404}
 
-    # Recompute the clinical flag from the proposed numeric value and ranges.
-    proposed_value = value if value is not None else result.value
-    proposed_low = normal_range_low if normal_range_low is not None else result.normal_range_low
-    proposed_high = normal_range_high if normal_range_high is not None else result.normal_range_high
+    # Preserve fields omitted from PATCH. Explicit nulls remain meaningful:
+    # callers can clear a value/range by including that field in the request.
+    allowed_fields = {
+        "value",
+        "value_text",
+        "unit",
+        "normal_range_low",
+        "normal_range_high",
+    }
+    if provided_fields is None:
+        provided_fields = {
+            name
+            for name, new_value in {
+                "value": value,
+                "value_text": value_text,
+                "unit": unit,
+                "normal_range_low": normal_range_low,
+                "normal_range_high": normal_range_high,
+            }.items()
+            if new_value is not None
+        }
+    else:
+        provided_fields = set(provided_fields) & allowed_fields
+
+    if not provided_fields:
+        return {"error": "At least one result field must be supplied", "status_code": 400}
+
+    proposed_value = value if "value" in provided_fields else result.value
+    proposed_low = normal_range_low if "normal_range_low" in provided_fields else result.normal_range_low
+    proposed_high = normal_range_high if "normal_range_high" in provided_fields else result.normal_range_high
+    clinical_inputs_changed = bool(
+        provided_fields & {"value", "normal_range_low", "normal_range_high"}
+    )
     proposed_flag = result.flag
-    if proposed_value is not None and proposed_low is not None and proposed_high is not None:
-        proposed_flag = get_flag(
-            proposed_value,
-            proposed_low,
-            proposed_high,
-            test_name=result.test_name,
-        )
+    if clinical_inputs_changed:
+        proposed_flag = None
+        if proposed_value is not None and proposed_low is not None and proposed_high is not None:
+            proposed_flag = get_flag(
+                proposed_value,
+                proposed_low,
+                proposed_high,
+                test_name=result.test_name,
+            )
 
     from sqlalchemy import select
 
@@ -622,12 +654,29 @@ def update_result(
         )
         .update(
             {
-                "value": value,
-                "value_text": value_text,
-                "unit": unit,
-                "normal_range_low": normal_range_low,
-                "normal_range_high": normal_range_high,
-                "flag": proposed_flag,
+                **{
+                    "value": value,
+                    "value_text": value_text,
+                    "unit": unit,
+                    "normal_range_low": normal_range_low,
+                    "normal_range_high": normal_range_high,
+                },
+                **({"flag": proposed_flag} if clinical_inputs_changed else {}),
+                "version": LabResult.version + 1,
+            }
+            if not provided_fields
+            else {
+                **{
+                    field: {
+                        "value": value,
+                        "value_text": value_text,
+                        "unit": unit,
+                        "normal_range_low": normal_range_low,
+                        "normal_range_high": normal_range_high,
+                    }[field]
+                    for field in provided_fields
+                },
+                **({"flag": proposed_flag} if clinical_inputs_changed else {}),
                 "version": LabResult.version + 1,
             },
             synchronize_session="fetch",
