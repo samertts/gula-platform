@@ -1,3 +1,5 @@
+from datetime import date
+
 from app.services import patient_service
 
 
@@ -18,7 +20,7 @@ def test_patient_creation_audit_does_not_record_patient_pii(db, make_lab, monkey
         user_role="lab_admin",
         full_name="Synthetic Sensitive Patient",
         phone="07701234567",
-        birth_date="1990-01-01",
+        birth_date=date(1990, 1, 1),
         gender="female",
     )
 
