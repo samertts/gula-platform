@@ -120,6 +120,28 @@ def _get_last_chain_hash(db: Session) -> str:
     return _GENESIS_HASH
 
 
+# Transaction-scoped advisory lock that serializes audit-chain appends.
+#
+# Reserving a serial ID and then reading the previous chain hash is a
+# read-then-write sequence: two concurrent requests can reserve 61 and 62,
+# both read the hash of 60, and each link to 60. The resulting rows are
+# individually well-formed but the chain forks, so verification reports
+# tampering that never happened. Holding one advisory lock for the whole
+# append transaction forces the id reservation, hash computation, and insert
+# to happen in a single order and is released automatically at commit/rollback.
+_AUDIT_CHAIN_LOCK_KEY = 0x47554C41  # "GULA"
+
+
+def _lock_audit_chain(db: Session) -> None:
+    """Serialize audit-chain appends on PostgreSQL; no-op elsewhere."""
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name == "postgresql":
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(:key)"),
+            {"key": _AUDIT_CHAIN_LOCK_KEY},
+        )
+
+
 def _write_anchor(entry_id: int, chain_hash: str) -> None:
     try:
         anchor_file = _current_anchor_file()
@@ -223,6 +245,7 @@ def log_action(
     if bind is not None and bind.dialect.name == "postgresql":
         # The append-only trigger correctly rejects UPDATE, so reserve the
         # serial ID before INSERT and compute the hash on the final row image.
+        _lock_audit_chain(db)
         next_id = db.execute(
             text("SELECT nextval(pg_get_serial_sequence('audit_logs', 'id'))"),
         ).scalar_one()
@@ -242,20 +265,44 @@ def log_action(
         _write_anchor(entry.id, entry.chain_hash)
 
 
-def verify_audit_chain(db: Session, limit: int = 1000) -> dict:
-    entries = db.query(AuditLog).order_by(AuditLog.id.asc()).limit(limit).all()
+def verify_audit_chain(db: Session, limit: int | None = None) -> dict:
+    """Verify the complete chain by default; bounded checks are explicitly partial.
 
-    if not entries:
-        return {"status": "empty", "verified": True, "entries_checked": 0}
+    Legacy rows with a missing hash are reported as unverified rather than
+    silently skipped. The expected hash is used to continue checking later
+    rows, but the overall result can never be reported as fully verified.
+    """
+    query = db.query(AuditLog).order_by(AuditLog.id.asc())
+    if limit is not None:
+        query = query.limit(limit + 1)
 
+    entries = query.yield_per(1000)
     broken_at = []
+    legacy_entries = []
     prev_hash = _GENESIS_HASH
+    entries_checked = 0
+    truncated = False
 
     for entry in entries:
-        if entry.chain_hash is None:
-            prev_hash = entry.chain_hash or prev_hash
-            continue
+        if limit is not None and entries_checked >= limit:
+            truncated = True
+            break
+
         expected = _compute_chain_hash(prev_hash, entry)
+        entries_checked += 1
+
+        if entry.chain_hash is None:
+            legacy_entries.append(
+                {
+                    "id": entry.id,
+                    "action": entry.action,
+                    "created_at": entry.created_at.isoformat() if entry.created_at else None,
+                    "expected_hash": expected,
+                },
+            )
+            prev_hash = expected
+            continue
+
         if entry.chain_hash != expected:
             broken_at.append(
                 {
@@ -268,10 +315,24 @@ def verify_audit_chain(db: Session, limit: int = 1000) -> dict:
             )
         prev_hash = entry.chain_hash
 
+    if entries_checked == 0:
+        return {"status": "empty", "verified": True, "entries_checked": 0}
+
+    if broken_at:
+        status = "tampered"
+    elif legacy_entries:
+        status = "legacy_unverified"
+    elif truncated:
+        status = "partial"
+    else:
+        status = "intact"
+
     return {
-        "status": "tampered" if broken_at else "intact",
-        "verified": len(broken_at) == 0,
-        "entries_checked": len(entries),
+        "status": status,
+        "verified": status == "intact",
+        "entries_checked": entries_checked,
         "broken_entries": broken_at,
+        "legacy_entries": legacy_entries,
+        "truncated": truncated,
         "last_verified_hash": prev_hash,
     }

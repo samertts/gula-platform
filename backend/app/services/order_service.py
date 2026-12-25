@@ -6,6 +6,7 @@ import logging
 import secrets
 import urllib.parse
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy.orm import Session, joinedload
 
@@ -186,7 +187,10 @@ def result_to_dict(r: LabResult) -> dict:
     interpretation = None
     if r.value is not None:
         interpretation = interpret_result(
-            r.test_name, r.value, r.normal_range_low, r.normal_range_high,
+            r.test_name,
+            r.value,
+            r.normal_range_low,
+            r.normal_range_high,
         )
 
     return {
@@ -214,6 +218,7 @@ def order_to_dict(o: LabOrder, include_results: bool = True) -> dict:
         "patient_name": o.patient.full_name if o.patient else None,
         "patient_phone": o.patient.phone if o.patient else None,
         "doctor_name": o.doctor_name,
+        "doctor_user_id": o.doctor_user_id,
         "status": o.status,
         "is_critical": is_critical,
         "locked": getattr(o, "locked_at", None) is not None,
@@ -243,7 +248,9 @@ def _generate_unique_token(db: Session) -> tuple[str, str]:
 
 
 def _build_sharing_links(
-    patient_phone: str | None, patient_name: str | None, result_links: list,
+    patient_phone: str | None,
+    patient_name: str | None,
+    result_links: list,
 ) -> dict:
     """Build WhatsApp and SMS sharing links."""
     whatsapp_link = None
@@ -354,9 +361,15 @@ def create_order(
         if cached:
             envelope = json.loads(cached)
             if envelope.get("fingerprint") != request_fingerprint:
-                return {"error": "Idempotency key was already used with a different payload", "status_code": 409}
+                return {
+                    "error": "Idempotency key was already used with a different payload",
+                    "status_code": 409,
+                }
             if envelope.get("status") == "processing":
-                return {"error": "A request with this idempotency key is already processing", "status_code": 409}
+                return {
+                    "error": "A request with this idempotency key is already processing",
+                    "status_code": 409,
+                }
             return envelope["response"]
         claim = json.dumps({"fingerprint": request_fingerprint, "status": "processing"})
         if not _cache.set_if_absent(cache_key, claim, ex=300):
@@ -364,8 +377,14 @@ def create_order(
             if cached:
                 envelope = json.loads(cached)
                 if envelope.get("fingerprint") != request_fingerprint:
-                    return {"error": "Idempotency key was already used with a different payload", "status_code": 409}
-                return {"error": "A request with this idempotency key is already processing", "status_code": 409}
+                    return {
+                        "error": "Idempotency key was already used with a different payload",
+                        "status_code": 409,
+                    }
+                return {
+                    "error": "A request with this idempotency key is already processing",
+                    "status_code": 409,
+                }
 
     # Validate patient exists
     patient = db.query(Patient).filter(Patient.id == patient_id, Patient.lab_id == lab_id).first()
@@ -440,7 +459,7 @@ def create_order(
         resource_id=order.id,
         user_id=user_id,
         user_role=user_role,
-        details=f"Created order with {len(results_data)} results for patient {patient.full_name}",
+        details=f"Created order with {len(results_data)} results",
         ip_address=ip_address,
     )
 
@@ -467,7 +486,11 @@ def create_order(
         _cache.set(
             cache_key,
             json.dumps(
-                {"fingerprint": request_fingerprint, "status": "completed", "response": response_body},
+                {
+                    "fingerprint": request_fingerprint,
+                    "status": "completed",
+                    "response": response_body,
+                },
                 default=str,
             ),
             ex=86400,
@@ -475,14 +498,23 @@ def create_order(
 
     # Emit events
     _emit_order_events(
-        order, patient.full_name, patient.phone, len(results_data), user_id, critical_alerts,
+        order,
+        patient.full_name,
+        patient.phone,
+        len(results_data),
+        user_id,
+        critical_alerts,
     )
 
     return response_body
 
 
 def get_order_by_id(
-    db: Session, order_id: int, lab_id: int, user_role: str, user_id: int,
+    db: Session,
+    order_id: int,
+    lab_id: int,
+    user_role: str,
+    user_id: int,
 ) -> dict | None:
     """Get a single order by ID."""
     order = (
@@ -538,6 +570,7 @@ def update_result(
     normal_range_low: float | None = None,
     normal_range_high: float | None = None,
     ip_address: str | None = None,
+    provided_fields: set[str] | None = None,
 ) -> dict:
     """Update a result using atomic optimistic locking.
 
@@ -546,39 +579,98 @@ def update_result(
     the result was read. A stale writer receives a 409-safe response.
     """
     if user_role not in {"admin", "master_admin", "doctor", "technician", "pathologist"}:
-        return {"error": "Insufficient permissions to update laboratory results", "status_code": 403}
+        return {
+            "error": "Insufficient permissions to update laboratory results",
+            "status_code": 403,
+        }
     if expected_version < 1:
         return {"error": "If-Match version must be a positive integer", "status_code": 400}
 
+    order_scope = db.query(LabOrder.id).filter(
+        LabOrder.id == LabResult.order_id,
+        LabOrder.lab_id == lab_id,
+    )
+    if user_role == "doctor":
+        order_scope = order_scope.filter(LabOrder.doctor_user_id == user_id)
+
     result = (
         db.query(LabResult)
-        .join(LabOrder, LabResult.order_id == LabOrder.id)
-        .filter(LabResult.id == result_id, LabOrder.lab_id == lab_id)
+        .filter(LabResult.id == result_id, LabResult.order_id.in_(order_scope))
         .first()
     )
     if result is None:
         return {"error": "Result not found", "status_code": 404}
 
-    # Recompute the clinical flag from the proposed numeric value and ranges.
-    proposed_value = value if value is not None else result.value
-    proposed_low = normal_range_low if normal_range_low is not None else result.normal_range_low
-    proposed_high = normal_range_high if normal_range_high is not None else result.normal_range_high
+    # Preserve fields omitted from PATCH. Explicit nulls remain meaningful:
+    # callers can clear a value/range by including that field in the request.
+    allowed_fields = {
+        "value",
+        "value_text",
+        "unit",
+        "normal_range_low",
+        "normal_range_high",
+    }
+    if provided_fields is None:
+        provided_fields = {
+            name
+            for name, new_value in {
+                "value": value,
+                "value_text": value_text,
+                "unit": unit,
+                "normal_range_low": normal_range_low,
+                "normal_range_high": normal_range_high,
+            }.items()
+            if new_value is not None
+        }
+    else:
+        provided_fields = set(provided_fields) & allowed_fields
+
+    if not provided_fields:
+        return {"error": "At least one result field must be supplied", "status_code": 400}
+
+    proposed_value = value if "value" in provided_fields else result.value
+    proposed_low = (
+        normal_range_low if "normal_range_low" in provided_fields else result.normal_range_low
+    )
+    proposed_high = (
+        normal_range_high if "normal_range_high" in provided_fields else result.normal_range_high
+    )
+    clinical_inputs_changed = bool(
+        provided_fields & {"value", "normal_range_low", "normal_range_high"}
+    )
     proposed_flag = result.flag
-    if proposed_value is not None and proposed_low is not None and proposed_high is not None:
-        proposed_flag = get_flag(
-            proposed_value,
-            proposed_low,
-            proposed_high,
-            test_name=result.test_name,
-        )
+    if clinical_inputs_changed:
+        proposed_flag = None
+        if proposed_value is not None and proposed_low is not None and proposed_high is not None:
+            proposed_flag = get_flag(
+                proposed_value,
+                proposed_low,
+                proposed_high,
+                test_name=result.test_name,
+            )
 
     from sqlalchemy import select
+
+    field_values: dict[str, Any] = {
+        "value": value,
+        "value_text": value_text,
+        "unit": unit,
+        "normal_range_low": normal_range_low,
+        "normal_range_high": normal_range_high,
+    }
+    update_values: dict[str, Any] = {field: field_values[field] for field in provided_fields}
+    if clinical_inputs_changed:
+        update_values["flag"] = proposed_flag
+    update_values["version"] = LabResult.version + 1
 
     open_order_ids = select(LabOrder.id).where(
         LabOrder.id == LabResult.order_id,
         LabOrder.lab_id == lab_id,
         LabOrder.locked_at.is_(None),
+        LabOrder.status.in_(("pending", "completed")),
     )
+    if user_role == "doctor":
+        open_order_ids = open_order_ids.where(LabOrder.doctor_user_id == user_id)
     rows_updated = (
         db.query(LabResult)
         .filter(
@@ -586,18 +678,7 @@ def update_result(
             LabResult.version == expected_version,
             LabResult.order_id.in_(open_order_ids),
         )
-        .update(
-            {
-                "value": value,
-                "value_text": value_text,
-                "unit": unit,
-                "normal_range_low": normal_range_low,
-                "normal_range_high": normal_range_high,
-                "flag": proposed_flag,
-                "version": LabResult.version + 1,
-            },
-            synchronize_session="fetch",
-        )
+        .update(update_values, synchronize_session="fetch")
     )
     if rows_updated == 0:
         db.rollback()
@@ -630,8 +711,11 @@ def validate_order(
     """Validate and lock an order with optional optimistic version checking."""
     from datetime import datetime
 
-    if user_role not in {"admin", "master_admin", "doctor"}:
-        return {"error": "Only admin or doctor can validate orders", "status_code": 403}
+    if user_role not in {"admin", "lab_admin", "master_admin", "doctor"}:
+        return {
+            "error": "Only a laboratory admin or doctor can validate orders",
+            "status_code": 403,
+        }
 
     order = (
         _base_order_query(db, user_role, user_id, lab_id).filter(LabOrder.id == order_id).first()
@@ -665,7 +749,10 @@ def validate_order(
         synchronize_session="fetch",
     )
     if rows_updated == 0:
-        return {"error": "Order version is stale or already validated and locked", "status_code": 409}
+        return {
+            "error": "Order version is stale or already validated and locked",
+            "status_code": 409,
+        }
 
     log_action(
         db,
@@ -750,7 +837,9 @@ def get_public_result(db: Session, token: str, ip_address: str | None = None) ->
     order = (
         db.query(LabOrder)
         .options(
-            joinedload(LabOrder.patient), joinedload(LabOrder.lab), joinedload(LabOrder.results),
+            joinedload(LabOrder.patient),
+            joinedload(LabOrder.lab),
+            joinedload(LabOrder.results),
         )
         .filter(LabOrder.id == result.order_id)
         .first()
@@ -758,6 +847,15 @@ def get_public_result(db: Session, token: str, ip_address: str | None = None) ->
 
     if not order:
         return {"error": "Result not found", "status_code": 404}
+
+    # Fail closed: a result link is minted when the result is entered, but the
+    # report may only be issued after clinical review has validated and locked
+    # the order.  Without this check a patient could read unreviewed values.
+    if order.status != "validated":
+        return {
+            "error": "Result has not been verified yet and cannot be issued",
+            "status_code": 403,
+        }
 
     patient = order.patient
     lab = order.lab
@@ -787,7 +885,7 @@ def get_public_result(db: Session, token: str, ip_address: str | None = None) ->
         action="view",
         resource_type="lab_result",
         resource_id=result.id,
-        details=f"Public result viewed for patient {patient.full_name if patient else 'unknown'}",
+        details="Public result viewed through bearer link",
         ip_address=ip_address,
     )
     db.commit()
@@ -798,6 +896,7 @@ def get_public_result(db: Session, token: str, ip_address: str | None = None) ->
     return {
         "patient": {
             "name": patient.full_name if patient else "Unknown",
+            "full_name": patient.full_name if patient else "Unknown",
             "health_id": patient.health_id if patient else None,
         },
         "lab": {
@@ -815,7 +914,6 @@ def get_public_result(db: Session, token: str, ip_address: str | None = None) ->
 
 def download_result_pdf(db: Session, token: str, ip_address: str | None = None) -> dict:
     """Download result as PDF."""
-    import re
     from datetime import datetime
 
     token_h = hash_token(token)
@@ -829,7 +927,9 @@ def download_result_pdf(db: Session, token: str, ip_address: str | None = None) 
     order = (
         db.query(LabOrder)
         .options(
-            joinedload(LabOrder.patient), joinedload(LabOrder.lab), joinedload(LabOrder.results),
+            joinedload(LabOrder.patient),
+            joinedload(LabOrder.lab),
+            joinedload(LabOrder.results),
         )
         .filter(LabOrder.id == result.order_id)
         .first()
@@ -837,6 +937,13 @@ def download_result_pdf(db: Session, token: str, ip_address: str | None = None) 
 
     if not order:
         return {"error": "Result not found", "status_code": 404}
+
+    # Same fail-closed rule as the public JSON view: no PDF before verification.
+    if order.status != "validated":
+        return {
+            "error": "Result has not been verified yet and cannot be issued",
+            "status_code": 403,
+        }
 
     patient = order.patient
     lab = order.lab
@@ -877,16 +984,14 @@ def download_result_pdf(db: Session, token: str, ip_address: str | None = None) 
         logger.exception("PDF generation failed for result %s", result.id)
         return {"error": "Failed to generate PDF report", "status_code": 500}
 
-    raw_name = patient.full_name if patient else "result"
-    safe_name = re.sub(r"[^\w\s-]", "", raw_name).strip().replace(" ", "_")[:50] or "result"
-    filename = f"GULA_Report_{safe_name}.pdf"
+    filename = f"GULA_Report_Order_{order.id}.pdf"
 
     log_action(
         db,
         action="download_pdf",
         resource_type="lab_result",
         resource_id=result.id,
-        details=f"PDF downloaded for patient {patient.full_name if patient else 'unknown'}",
+        details="PDF downloaded through bearer link",
         ip_address=ip_address,
     )
     db.commit()
