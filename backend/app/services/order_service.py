@@ -662,7 +662,7 @@ def update_result(
         "normal_range_low": normal_range_low,
         "normal_range_high": normal_range_high,
     }
-    update_values: dict[str, Any] = {
+    update_values: dict[str, Any] = {field: field_values[field] for field in provided_fields}
         field: field_values[field] for field in provided_fields
     }
     if clinical_inputs_changed:
@@ -990,8 +990,6 @@ def download_result_pdf(db: Session, token: str, ip_address: str | None = None) 
         logger.exception("PDF generation failed for result %s", result.id)
         return {"error": "Failed to generate PDF report", "status_code": 500}
 
-    raw_name = patient.full_name if patient else "result"
-    safe_name = re.sub(r"[^\w\s-]", "", raw_name).strip().replace(" ", "_")[:50] or "result"
     filename = f"GULA_Report_Order_{order.id}.pdf"
 
     log_action(
