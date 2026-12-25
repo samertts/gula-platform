@@ -663,8 +663,6 @@ def update_result(
         "normal_range_high": normal_range_high,
     }
     update_values: dict[str, Any] = {field: field_values[field] for field in provided_fields}
-        field: field_values[field] for field in provided_fields
-    }
     if clinical_inputs_changed:
         update_values["flag"] = proposed_flag
     update_values["version"] = LabResult.version + 1
