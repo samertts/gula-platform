@@ -167,6 +167,7 @@ def test_doctor_can_only_update_assigned_order(db, make_lab, make_lab_user, monk
 def test_cancelled_order_results_are_immutable(db, make_lab, monkeypatch):
     monkeypatch.setattr(order_service, "log_action", lambda *args, **kwargs: None)
     lab, result = _make_result(db, make_lab, order_status="cancelled")
+    db.commit()
 
     response = order_service.update_result(
         db=db,
