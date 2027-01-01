@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app._compat import UTC
-from app.config import SECRET_KEY
+from app.config import AUDIT_ANCHOR_KEY
 from app.clinical.command_guard import ClinicalCommandGuard
 from app.core.release_capabilities import (
     phase1_policy_from_environment,
@@ -2301,7 +2301,7 @@ def acknowledge_critical_result(
             ),
         )
         signature_hash = hmac.new(
-            SECRET_KEY.encode("utf-8"),
+            AUDIT_ANCHOR_KEY.encode("utf-8"),
             signature_payload.encode("utf-8"),
             hashlib.sha256,
         ).hexdigest()
