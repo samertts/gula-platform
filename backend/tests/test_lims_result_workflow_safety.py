@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from types import SimpleNamespace
 
 import pytest
-from app.lims.models import ReferenceRangeDef, ResultValidation
+from app.lims.models import ElectronicSignature, ReferenceRangeDef, ResultValidation, Specimen
 from app.lims.services import ResultService
 from app.lims.workflows import auto_validate_result
 from sqlalchemy import create_engine
