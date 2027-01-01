@@ -1245,7 +1245,7 @@ class ResultValidation(Base):
     validated_at = Column(DateTime(timezone=True), nullable=False)
     notes = Column(Text, nullable=True)
     is_electronic_signature = Column(Boolean, default=False)
-    signature_data = Column(Text, nullable=True)           # base64 encoded signature
+    signature_data = Column(Text, nullable=True)           # server HMAC-SHA256 for reauthenticated actions
     sync_id = Column(String(26), unique=True, default=_sync_id, index=True)
     version = Column(Integer, default=1, nullable=False)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False)
