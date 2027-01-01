@@ -22,6 +22,9 @@ class _Repository:
     async def find_by_login(self, login):
         return self.account
 
+    async def get_by_id(self, account_id):
+        return self.account if self.account.id == account_id else None
+
 
 def _account(*, locked_until, is_locked=True):
     return SimpleNamespace(
@@ -86,3 +89,54 @@ async def test_expired_finite_lockout_unlocks_and_clears_lock_reason(monkeypatch
     assert account.lock_reason is None
     assert account.failed_login_attempts == 0
     repository.session.flush.assert_awaited_once()
+
+
+
+@pytest.mark.asyncio
+async def test_lock_account_creates_permanent_lock_that_authentication_cannot_clear(monkeypatch):
+    account = SimpleNamespace(
+        id="account-1",
+        status=AccountStatus.active.value,
+        is_active=True,
+        is_locked=False,
+        locked_until=None,
+        lock_reason=None,
+        failed_login_attempts=0,
+        password_hash="hash",
+        last_failed_login=None,
+        last_login=None,
+    )
+    repository = _Repository(account)
+    monkeypatch.setattr(account_service_module, "AccountRepository", lambda session: repository)
+    monkeypatch.setattr(account_service_module, "verify_password", lambda password, hashed: True)
+    service = AccountService(SimpleNamespace())
+
+    assert await service.lock_account(account.id, "administrative review") is True
+    assert account.status == AccountStatus.locked.value
+    assert account.is_locked is True
+    assert account.locked_until is None
+    assert account.lock_reason == "administrative review"
+
+    result = await service.authenticate("person@example.com", "valid-password")
+
+    assert result is None
+    assert account.status == AccountStatus.locked.value
+    assert account.is_locked is True
+    assert account.lock_reason == "administrative review"
+    assert repository.session.flush.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_inconsistent_active_but_locked_account_fails_closed(monkeypatch):
+    account = _account(locked_until=datetime.now(UTC) - timedelta(seconds=1), is_locked=True)
+    account.status = AccountStatus.active.value
+    repository = _Repository(account)
+    monkeypatch.setattr(account_service_module, "AccountRepository", lambda session: repository)
+    monkeypatch.setattr(account_service_module, "verify_password", lambda password, hashed: True)
+
+    result = await AccountService(SimpleNamespace()).authenticate("person@example.com", "valid-password")
+
+    assert result is None
+    assert account.status == AccountStatus.active.value
+    assert account.is_locked is True
+    repository.session.flush.assert_not_awaited()
