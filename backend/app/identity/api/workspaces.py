@@ -9,7 +9,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from app._compat import UTC
+from app._compat import UTC, to_utc_datetime
 from app.database import get_db
 from app.identity.models.account import Account, AccountStatus
 from app.identity.models.audit import AuditAction
@@ -75,7 +75,7 @@ def get_current_niam_actor_sync(
         or not account.is_active
         or account.status != AccountStatus.active.value
         or not session.is_active
-        or session.expires_at <= now
+        or to_utc_datetime(session.expires_at) <= now
         or is_lockout_active(account, now=now)
     ):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or invalid NIAM session")
