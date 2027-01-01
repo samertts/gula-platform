@@ -300,7 +300,9 @@ def process_critical_result(
             notes="Critical result escalation initiated; separate clinician acknowledgement required.",
         )
         db.add(escalation)
-        if result_obj.validation_status not in {"released", "rejected", "corrected"}:
+        if result_obj.validation_status not in {
+            "validated", "auto_validated", "released", "rejected", "corrected"
+        }:
             result_obj.validation_status = "flagged"
             result_obj.updated_at = now
             result_obj.updated_by = user_id
@@ -319,8 +321,11 @@ def process_critical_result(
 
     # Determine clinical response urgency; delivery must be provided by a real notification adapter.
     is_panic = bool(result_obj.is_panic)
+    is_finalized = result_obj.validation_status in {
+        "validated", "auto_validated", "released", "rejected", "corrected"
+    }
     return {
-        "status": "escalated",
+        "status": "incident_review_required" if is_finalized else "escalated",
         "result_id": result_id,
         "test_code": result_obj.test_code,
         "is_panic": is_panic,
@@ -331,6 +336,7 @@ def process_critical_result(
             ResultValidation.action == "critical_acknowledged",
         ).first() is not None,
         "notification_dispatch": "not_configured",
+        "previously_finalized": is_finalized,
     }
 
 
