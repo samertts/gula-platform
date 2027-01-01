@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, String, Text, UniqueConstraint
 
 from app._compat import StrEnum
 from app.identity.base import IdentityBaseEntity
@@ -19,6 +19,9 @@ class IdentityType(StrEnum):
 
 class IdentityRecord(IdentityBaseEntity):
     __tablename__ = "niam_identities"
+    __table_args__ = (
+        UniqueConstraint("id", "person_id", name="uq_niam_identities_id_person_id"),
+    )
 
     uuid = Column(String(36), unique=True, nullable=False, index=True)
     person_id = Column(String(26), ForeignKey("niam_persons.id", ondelete="CASCADE"), nullable=False, index=True)
