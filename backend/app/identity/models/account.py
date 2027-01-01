@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Integer, String, UniqueConstraint
 
 from app._compat import StrEnum
 from app.identity.base import IdentityBaseEntity
@@ -24,7 +24,13 @@ class AccountStatus(StrEnum):
 
 class Account(IdentityBaseEntity):
     __tablename__ = "niam_accounts"
-    __table_args__ = (UniqueConstraint("person_id", name="uq_niam_accounts_person_id"),)
+    __table_args__ = (
+        UniqueConstraint("person_id", name="uq_niam_accounts_person_id"),
+        CheckConstraint(
+            "account_type != 'human' OR person_id IS NOT NULL",
+            name="ck_niam_accounts_human_person_required",
+        ),
+    )
 
     uuid = Column(String(36), unique=True, nullable=False, index=True)
     identity_id = Column(String(26), ForeignKey("niam_identities.id", ondelete="CASCADE"), nullable=False, index=True)
