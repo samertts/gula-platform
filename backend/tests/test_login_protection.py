@@ -36,3 +36,37 @@ def test_expired_lockout_is_not_active() -> None:
     user = SimpleNamespace(failed_login_attempts=5, locked_until=datetime.now(UTC) - timedelta(seconds=1))
 
     assert is_locked(user) is False
+
+
+def test_permanent_administrative_lock_without_expiry_stays_active() -> None:
+    user = SimpleNamespace(
+        failed_login_attempts=0,
+        locked_until=None,
+        is_locked=True,
+    )
+
+    assert is_locked(user) is True
+
+
+def test_expired_finite_lockout_does_not_remain_active_with_locked_flag() -> None:
+    user = SimpleNamespace(
+        failed_login_attempts=5,
+        locked_until=datetime.now(UTC) - timedelta(seconds=1),
+        is_locked=True,
+    )
+
+    assert is_locked(user) is False
+
+
+def test_successful_unlocked_login_clears_finite_lock_flag() -> None:
+    user = SimpleNamespace(
+        failed_login_attempts=5,
+        locked_until=datetime.now(UTC) + timedelta(minutes=2),
+        is_locked=True,
+    )
+
+    register_successful_login(user)
+
+    assert user.failed_login_attempts == 0
+    assert user.locked_until is None
+    assert user.is_locked is False
