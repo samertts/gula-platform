@@ -30,7 +30,9 @@ def _has_column(table: str, column: str) -> bool:
 
 def _has_unique_constraint(name: str) -> bool:
     inspector = sa.inspect(op.get_bind())
-    return any(item.get("name") == name for item in inspector.get_unique_constraints(_TABLE))
+    return any(
+        item.get("name") == name for item in inspector.get_unique_constraints(_TABLE)
+    )
 
 
 def _has_index(name: str) -> bool:
@@ -40,7 +42,9 @@ def _has_index(name: str) -> bool:
 
 def _has_check_constraint(name: str) -> bool:
     inspector = sa.inspect(op.get_bind())
-    return any(item.get("name") == name for item in inspector.get_check_constraints(_TABLE))
+    return any(
+        item.get("name") == name for item in inspector.get_check_constraints(_TABLE)
+    )
 
 
 def upgrade() -> None:
@@ -106,7 +110,7 @@ def upgrade() -> None:
     ).scalar_one()
     if mismatched:
         raise RuntimeError(
-            f"Refusing canonical-account migration: {mismatched} human account(s) have conflicting Person links"
+            f"Refusing canonical-account migration: {mismatched} human account(s) have conflicting Person links",
         )
 
     duplicates = op.get_bind().execute(
@@ -125,7 +129,7 @@ def upgrade() -> None:
     ).scalar_one()
     if duplicates:
         raise RuntimeError(
-            f"Refusing canonical-account migration: {duplicates} Person record(s) have multiple human accounts; manual reconciliation required"
+            f"Refusing canonical-account migration: {duplicates} Person record(s) have multiple human accounts; manual reconciliation required",
         )
 
     if not _has_unique_constraint(_INDEX) or not _has_check_constraint(
