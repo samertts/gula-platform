@@ -117,6 +117,38 @@ class WorkspaceService:
         await self.session.flush()
         return workspace
 
+    async def ensure_verified_professional_workspaces(self, account: Account) -> list[Workspace]:
+        if (
+            account.account_type != AccountType.human.value
+            or account.status != AccountStatus.active.value
+            or not account.is_active
+        ):
+            return []
+        result = await self.session.execute(
+            select(VerificationRecord.professional_type)
+            .where(
+                VerificationRecord.account_id == account.id,
+                VerificationRecord.record_type == VerificationRecordType.professional.value,
+                VerificationRecord.status == VerificationRecordStatus.verified.value,
+                or_(
+                    VerificationRecord.expires_at.is_(None),
+                    VerificationRecord.expires_at > datetime.now(UTC),
+                ),
+                VerificationRecord.is_active.is_(True),
+                VerificationRecord.professional_type.is_not(None),
+            )
+            .distinct(),
+        )
+        professional_types = sorted(
+            {str(item) for item in result.scalars().all() if item}
+        )
+        workspaces: list[Workspace] = []
+        for professional_type in professional_types:
+            workspace = await self.ensure_professional_workspace(account, professional_type)
+            if workspace is not None:
+                workspaces.append(workspace)
+        return workspaces
+
     async def list_eligible(self, account: Account) -> list[Workspace]:
         if account.status != AccountStatus.active.value or not account.is_active:
             return []
