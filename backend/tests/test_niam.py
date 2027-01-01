@@ -340,6 +340,7 @@ class TestServices:
         svc = AccountService(mock_session)
         result = await svc.create_account(
             identity_id="id-1",
+            account_type=AccountType.machine,
             email="test@gula.iq",
             password="SecurePass123!@#",
         )
