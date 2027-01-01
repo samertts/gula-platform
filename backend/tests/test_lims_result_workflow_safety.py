@@ -252,6 +252,7 @@ def test_critical_result_requires_separate_signed_acknowledgement_before_validat
 
 
 def test_critical_acknowledgement_records_separate_clinician_and_signature(monkeypatch) -> None:
+    # Import order is enforced by the changed-files Ruff gate.
     # The persisted acknowledgement is bound to a distinct clinician.
     # The test pins the audit and signature records for a separate clinician.
     from app.lims.models import ElectronicSignature
