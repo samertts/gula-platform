@@ -23,7 +23,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 os.environ["RUNTIME_MODE"] = "test"
 os.environ["FEATURE_BACKGROUND_TASKS"] = "false"
@@ -516,7 +516,7 @@ class TestAuditTimestampCanonicalization:
         }
         aware = AuditLog(
             **fields,
-            created_at=datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc),
+            created_at=datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC),
         )
         naive = AuditLog(
             **fields,
