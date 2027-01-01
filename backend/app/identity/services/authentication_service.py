@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app._compat import UTC
+from app._compat import UTC, to_utc_datetime
 from app.identity.models.account import Account, AccountStatus
 from app.identity.models.session import UserSession
 from app.identity.repositories.account_repository import AccountRepository
@@ -115,7 +115,12 @@ class AuthenticationService:
             return None
 
         session = await self.session_repo.find_by_refresh_token_jti(refresh_jti)
-        if not session or not session.is_active or session.expires_at < datetime.now(UTC):
+        now = datetime.now(UTC)
+        if (
+            not session
+            or not session.is_active
+            or to_utc_datetime(session.expires_at) <= now
+        ):
             return None
 
         account = await self.account_repo.get_by_id(session.account_id)
@@ -128,7 +133,9 @@ class AuthenticationService:
         ):
             return None
 
-        remaining_seconds = max(1, int((session.expires_at - datetime.now(UTC)).total_seconds()))
+        remaining_seconds = max(
+            1, int((to_utc_datetime(session.expires_at) - now).total_seconds())
+        )
         blacklist_token(refresh_jti, remaining_seconds)
         await self.session_repo.soft_delete(session.id)
         return await self._create_session(
