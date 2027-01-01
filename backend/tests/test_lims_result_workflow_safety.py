@@ -117,3 +117,60 @@ def test_manual_validation_fails_closed_without_applicable_reference_range() -> 
         ResultService.validate_manually(
             FakeDB(), result, user_id=17, signature_data="test-signature"
         )
+
+
+def test_reference_range_prefers_patient_specific_gender_and_age_range() -> None:
+    db = _session()
+    today = date.today()
+    db.add_all(
+        [
+            ReferenceRangeDef(
+                test_code="SYNTH", lab_id=7, instrument_id=11, method=None,
+                unit="mmol/L", ref_range_low=1.0, ref_range_high=9.0,
+                gender=None, age_min_days=None, age_max_days=None,
+                is_active=True, is_deleted=False,
+            ),
+            ReferenceRangeDef(
+                test_code="SYNTH", lab_id=7, instrument_id=11, method=None,
+                unit="mmol/L", ref_range_low=3.5, ref_range_high=5.5,
+                gender="M", age_min_days=0, age_max_days=365,
+                is_active=True, is_deleted=False,
+                effective_from=today - timedelta(days=1),
+            ),
+        ]
+    )
+    db.commit()
+
+    selected = auto_validate_result(
+        db, 6.0, "SYNTH", patient_age_days=120, patient_gender="M",
+        lab_id=7, instrument_id=11, unit="mmol/L",
+    )
+
+    assert selected["range_found"] is True
+    assert selected["reference_range"]["low"] == 3.5
+    assert selected["reference_range"]["high"] == 5.5
+    assert selected["flags"] == ["high"]
+    db.close()
+
+
+def test_reference_range_with_year_bounds_matches_patient_age_in_days() -> None:
+    db = _session()
+    db.add(
+        ReferenceRangeDef(
+            test_code="SYNTH", lab_id=7, instrument_id=11, method=None,
+            unit="mmol/L", ref_range_low=2.0, ref_range_high=8.0,
+            gender=None, age_min_years=1.0, age_max_years=5.0,
+            is_active=True, is_deleted=False,
+        )
+    )
+    db.commit()
+
+    selected = auto_validate_result(
+        db, 4.0, "SYNTH", patient_age_days=730, patient_gender="M",
+        lab_id=7, instrument_id=11, unit="mmol/L",
+    )
+
+    assert selected["range_found"] is True
+    assert selected["reference_range"]["low"] == 2.0
+    assert selected["reference_range"]["high"] == 8.0
+    db.close()
