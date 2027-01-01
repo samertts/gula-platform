@@ -6,7 +6,7 @@ emit outbox events for async consumers, and enforce state machine rules.
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
