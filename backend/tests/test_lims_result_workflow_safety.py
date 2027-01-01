@@ -252,7 +252,7 @@ def test_critical_acknowledgement_records_separate_clinician_and_signature(monke
             self.added.append(value)
 
         def flush(self) -> None:
-            return None
+            pass
 
     db = FakeDB()
     result = SimpleNamespace(
