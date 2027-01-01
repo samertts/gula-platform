@@ -213,7 +213,9 @@ def auto_validate_result(
     return result
 
 
-def _evaluate_rule_conditions(conditions: dict, value: float, result: dict) -> bool:
+def _evaluate_rule_conditions(
+    conditions: dict[str, Any], value: float, result: dict[str, Any]
+) -> bool:
     """Evaluate auto-validation rule conditions."""
     if not conditions:
         return True
@@ -377,8 +379,8 @@ def determine_reflex_tests(
     test_code: str,
     value: float,
     lab_id: int,
-    configured_rules: list[dict] | None = None,
-) -> list[dict]:
+    configured_rules: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """Determine reflexive tests based on result value and configured rules.
 
     Rules are typically loaded from the LIMS auto-validation rules table
@@ -389,7 +391,7 @@ def determine_reflex_tests(
     if not configured_rules:
         return []
 
-    triggered: list[dict] = []
+    triggered: list[dict[str, Any]] = []
     for rule in configured_rules:
         if rule.get("trigger_test_code") != test_code:
             continue
