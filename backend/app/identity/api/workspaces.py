@@ -45,7 +45,9 @@ def get_current_niam_actor_sync(
     raw_token = _raw_niam_token(request, credentials)
     payload = decode_token(raw_token)
     if not payload or not payload.get("account_uuid") or not payload.get("jti"):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid NIAM access token")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid NIAM access token"
+        )
     actor = (
         db.query(Account, UserSession)
         .join(UserSession, UserSession.account_id == Account.id)
@@ -61,7 +63,9 @@ def get_current_niam_actor_sync(
         .first()
     )
     if actor is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or invalid NIAM session")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or invalid NIAM session"
+        )
     account, session = actor
     if (
         account.is_locked
@@ -129,7 +133,10 @@ def serialize_workspace(workspace: Workspace) -> dict[str, object]:
 
 
 @router.get("")
-async def list_workspaces(actor: NiamActor = Depends(get_current_niam_actor), db: AsyncSession = Depends(get_db)):
+async def list_workspaces(
+    actor: NiamActor = Depends(get_current_niam_actor),
+    db: AsyncSession = Depends(get_db),
+):
     service = WorkspaceService(db)
     citizen = await service.ensure_citizen_workspace(actor.account)
     await service.ensure_verified_professional_workspaces(actor.account)
@@ -140,7 +147,11 @@ async def list_workspaces(actor: NiamActor = Depends(get_current_niam_actor), db
 
 
 @router.get("/{workspace_id}")
-async def get_workspace(workspace_id: str, actor: NiamActor = Depends(get_current_niam_actor), db: AsyncSession = Depends(get_db)):
+async def get_workspace(
+    workspace_id: str,
+    actor: NiamActor = Depends(get_current_niam_actor),
+    db: AsyncSession = Depends(get_db),
+):
     service = WorkspaceService(db)
     workspaces = await service.list_eligible(actor.account)
     workspace = next((item for item in workspaces if item.id == workspace_id), None)
@@ -150,7 +161,11 @@ async def get_workspace(workspace_id: str, actor: NiamActor = Depends(get_curren
 
 
 @router.post("/{workspace_id}/switch")
-async def switch_workspace(workspace_id: str, actor: NiamActor = Depends(get_current_niam_actor), db: AsyncSession = Depends(get_db)):
+async def switch_workspace(
+    workspace_id: str,
+    actor: NiamActor = Depends(get_current_niam_actor),
+    db: AsyncSession = Depends(get_db),
+):
     service = WorkspaceService(db)
     try:
         context = await service.switch(actor.account, actor.session.id, workspace_id)
@@ -163,8 +178,14 @@ async def switch_workspace(workspace_id: str, actor: NiamActor = Depends(get_cur
             metadata={"outcome": "denied"},
             outcome="denied",
         )
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Workspace access denied") from exc
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Workspace access denied"
+        ) from exc
     workspace = await db.get(Workspace, context.workspace_id)
+    if workspace is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found"
+        )
     await AuditService(db).record(
         AuditAction.workspace_switched,
         actor_id=actor.account.id,
@@ -174,4 +195,12 @@ async def switch_workspace(workspace_id: str, actor: NiamActor = Depends(get_cur
         session_id=actor.session.uuid,
         metadata={"context_version": context.version},
     )
-    return {"context": {"account_id": context.account_id, "identity_id": context.identity_id, "workspace_id": context.workspace_id, "version": context.version}, "workspace": serialize_workspace(workspace)}
+    return {
+        "context": {
+            "account_id": context.account_id,
+            "identity_id": context.identity_id,
+            "workspace_id": context.workspace_id,
+            "version": context.version,
+        },
+        "workspace": serialize_workspace(workspace),
+    }
