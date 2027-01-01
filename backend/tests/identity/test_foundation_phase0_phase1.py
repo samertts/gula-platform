@@ -20,6 +20,12 @@ class _AccountRepository:
     def __init__(self, session):
         self.session = session
 
+    async def resolve_person_id(self, identity_id):
+        return "person-1"
+
+    async def find_human_by_person_id(self, person_id):
+        return None
+
     async def create(self, account):
         return account
 
@@ -41,6 +47,7 @@ async def test_account_creation_normalizes_identifiers_and_keeps_pending_status(
     assert result.phone == "+9647001234567"
     assert result.username == "person.one"
     assert result.account_type == AccountType.human.value
+    assert result.person_id == "person-1"
     assert result.status == AccountStatus.pending_verification.value
     assert result.password_hash
     assert result.password_hash != "correct horse battery staple"
@@ -100,3 +107,23 @@ def test_phase0_audit_vocabulary_covers_foundation_security_events():
     assert required.issubset(set(AuditAction))
     values = [item.value for item in AuditAction]
     assert len(values) == len(set(values))
+
+
+
+@pytest.mark.asyncio
+async def test_account_creation_rejects_second_human_account_for_same_person(monkeypatch):
+    class ExistingAccountRepository(_AccountRepository):
+        async def find_human_by_person_id(self, person_id):
+            return SimpleNamespace(id="existing-account", person_id=person_id)
+
+    monkeypatch.setattr(
+        account_service_module, "AccountRepository", ExistingAccountRepository
+    )
+    from app.identity.services.account_service import DuplicateHumanAccountError
+
+    with pytest.raises(DuplicateHumanAccountError, match="already has"):
+        await AccountService(SimpleNamespace()).create_account(
+            identity_id="identity-2",
+            email="second@example.com",
+            password="correct horse battery staple",
+        )
