@@ -8,12 +8,11 @@
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/samertts/gula-platform/badge)](https://securityscorecards.dev/viewer/?uri=github.com/samertts/gula-platform)
 [![GitHub Contributors](https://img.shields.io/github/contributors/samertts/gula-platform)](https://github.com/samertts/gula-platform/graphs/contributors)
 
-Arabic-first healthcare platform for Iraqi medical laboratories — an open-source
-**Laboratory Information System (LIS)** and national healthcare platform.
+Arabic-first, open-source **Iraqi healthcare platform** connecting citizens, healthcare professionals, public and private providers, payers, and health authorities. GULA LIS is the first operational anchor in a broader national platform.
 
 **New here?** Begin with the concise [Start Here guide](docs/START_HERE.md) for the supported runtime path, repository map, and contribution checks. Use the [Documentation index](docs/INDEX.md) to navigate the platform references, and follow the isolated [Staging runbook](docs/STAGING_RUNBOOK.md) before promoting a change to production.
 
-> **Product direction:** GULA LIS is the primary product and operating mission of GULA Platform. The web application, Android application, and iOS application are unified clients of the same account, organization context, laboratory workflow, and audit policy. Other healthcare domains remain extensible workspaces rather than separate products.
+> **Product direction:** GULA Platform is one connected health ecosystem for Iraq. GULA LIS is the first operational anchor and remains a core clinical service; citizen, physician, nursing, hospital, pharmacy, radiology, public-health, insurance, and regulatory workspaces are part of the long-term product scope. Web, mobile, and desktop clients share identity, organization context, consent, interoperability, and audit controls. A workspace is not considered production-ready merely because its code or interface exists. See the [National Health Platform Product Scope](docs/NATIONAL_HEALTH_PLATFORM_PRODUCT_SCOPE_AR.md) for the requirements baseline and maturity gates.
 
 The primary workflow covers patient registration, laboratory orders, specimen receipt and barcode chain of custody, result entry, physician review, controlled release, critical alerts, reporting, and auditable administration. Arabic and English are first-class interface languages, including full RTL support for Arabic.
 
@@ -93,6 +92,9 @@ offline-capable, self-hosted design.
 - Comprehensive monitoring (Prometheus, Grafana, Loki)
 
 ## Product and Client Architecture
+
+The long-term product scope includes public, private, and mixed-sector providers, citizens, health professionals, payers, regulators, and national public-health programmes. The national capability catalogue and release maturity rules are maintained in [docs/NATIONAL_HEALTH_PLATFORM_PRODUCT_SCOPE_AR.md](docs/NATIONAL_HEALTH_PLATFORM_PRODUCT_SCOPE_AR.md). This is a target-state requirements baseline, not a claim that every listed capability is already implemented or certified.
+
 
 GULA is implemented as one product with adaptive clients and workspaces. **Laboratory Workspace** is the first complete operational workspace and is the primary entry point for the public web experience. The shared App Shell provides the account, organization context, workspace switcher, inbox, tasks, notifications, privacy, and settings surfaces. A client must never treat hidden UI controls as authorization; every sensitive operation is enforced on the server through role, permission, and context checks.
 
