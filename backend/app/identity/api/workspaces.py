@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -8,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
+from app._compat import UTC
 from app.database import get_db
 from app.identity.models.account import Account, AccountStatus
 from app.identity.models.audit import AuditAction
@@ -54,12 +56,22 @@ def get_current_niam_actor_sync(
             Account.is_locked.is_(False),
             UserSession.token_jti == payload["jti"],
             UserSession.is_active.is_(True),
+            UserSession.expires_at > datetime.now(UTC),
         )
         .first()
     )
     if actor is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or invalid NIAM session")
-    return NiamActor(account=actor[0], session=actor[1])
+    account, session = actor
+    if (
+        account.is_locked
+        or not account.is_active
+        or account.status != AccountStatus.active.value
+        or not session.is_active
+        or session.expires_at <= datetime.now(UTC)
+    ):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or invalid NIAM session")
+    return NiamActor(account=account, session=session)
 
 
 async def get_current_niam_actor(
@@ -79,14 +91,25 @@ async def get_current_niam_actor(
             Account.uuid == payload["account_uuid"],
             Account.status == AccountStatus.active.value,
             Account.is_active.is_(True),
+            Account.is_locked.is_(False),
             UserSession.token_jti == payload["jti"],
             UserSession.is_active.is_(True),
+            UserSession.expires_at > datetime.now(UTC),
         ),
     )
     actor = result.first()
     if actor is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or invalid NIAM session")
-    return NiamActor(account=actor[0], session=actor[1])
+    account, session = actor
+    if (
+        account.is_locked
+        or not account.is_active
+        or account.status != AccountStatus.active.value
+        or not session.is_active
+        or session.expires_at <= datetime.now(UTC)
+    ):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or invalid NIAM session")
+    return NiamActor(account=account, session=session)
 
 
 def serialize_workspace(workspace: Workspace) -> dict[str, object]:
