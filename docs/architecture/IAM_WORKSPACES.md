@@ -36,7 +36,7 @@ Account + active session + verified professional standing + active membership
 - A user with memberships in several facilities selects the applicable institution context after selecting the professional workspace. The backend must bind every clinical action to the active membership and facility scope, not trust a client-supplied organization ID.
 - Machine, service and system accounts are non-human technical principals and do not represent citizens.
 
-The current schema has an `Account.identity_id` reference but the inspected `Account` model does not declare a uniqueness constraint on it, and a database-enforced one-account-per-Person invariant is not yet proven. Therefore the one-account rule is the **required target**, not a claim that duplicate human accounts are already impossible. P4-01 must add a safe database invariant, reconcile historical duplicates through a reviewed process, and test concurrent registration and identity recovery. Do not silently merge ambiguous person records.
+The implementation now adds `Account.person_id` for human principals, a unique database constraint on that field, a repository preflight check, and a fail-closed Alembic migration that backfills through `IdentityRecord.person_id`. The migration aborts if a human account has no resolvable Person, conflicting links, or if one Person already has multiple human accounts; it never merges records automatically. This is implemented in the stabilization branch but is not yet production-enforced until the migration is applied and verified against the target database. Registration concurrency, recovery, historical collision reconciliation and end-to-end identity-linking evidence remain required before P4-01 can close.
 
 ## Workspace types
 
