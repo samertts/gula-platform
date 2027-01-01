@@ -377,9 +377,23 @@ class ResultService:
                 "No applicable tenant, instrument, unit, and date-scoped reference range exists"
             )
         if result.is_critical or result.is_panic:
-            raise ValueError(
-                "Critical or panic results require the dedicated audited escalation workflow"
+            acknowledgement = (
+                db.query(ResultValidation)
+                .filter(
+                    ResultValidation.result_id == result.id,
+                    ResultValidation.action == "critical_acknowledged",
+                    ResultValidation.validated_by != user_id,
+                    ResultValidation.is_electronic_signature.is_(True),
+                    ResultValidation.signature_data.isnot(None),
+                )
+                .order_by(ResultValidation.validated_at.desc())
+                .first()
             )
+            if acknowledgement is None:
+                raise ValueError(
+                    "Critical or panic results require a digitally signed acknowledgement "
+                    "from a separate clinician before laboratory validation"
+                )
         if not signature_data:
             raise ValueError("A validation signature is required")
         now = datetime.now(UTC)
@@ -411,6 +425,89 @@ class ResultService:
             )
             db.add(sig)
 
+        db.flush()
+        return result
+
+
+    @staticmethod
+    def acknowledge_critical(
+        db: Session,
+        result: Result,
+        user_id: int,
+        notes: str,
+        signature_hash: str,
+    ) -> Result:
+        """Persist a separate clinician acknowledgement for a critical result."""
+        if not (result.is_critical or result.is_panic):
+            raise ValueError("Only critical or panic results can be acknowledged")
+        if result.validation_status in {"released", "rejected", "corrected"}:
+            raise ValueError("A final result cannot receive a new critical acknowledgement")
+        if result.created_by == user_id:
+            raise ValueError("The result author cannot acknowledge their own critical result")
+        if not notes or len(notes.strip()) < 10:
+            raise ValueError("A meaningful clinical acknowledgement note is required")
+        if not signature_hash or len(signature_hash.strip()) < 32:
+            raise ValueError("A valid electronic signature hash is required")
+
+        escalation = (
+            db.query(ResultValidation)
+            .filter(
+                ResultValidation.result_id == result.id,
+                ResultValidation.action == "critical_escalated",
+            )
+            .first()
+        )
+        if escalation is None:
+            raise ValueError("The critical escalation must be recorded before acknowledgement")
+
+        existing = (
+            db.query(ResultValidation)
+            .filter(
+                ResultValidation.result_id == result.id,
+                ResultValidation.action == "critical_acknowledged",
+            )
+            .order_by(ResultValidation.validated_at.desc())
+            .first()
+        )
+        if existing is not None:
+            return result
+
+        now = datetime.now(UTC)
+        db.add(
+            ResultValidation(
+                result_id=result.id,
+                action="critical_acknowledged",
+                validated_by=user_id,
+                validated_at=now,
+                notes=notes.strip(),
+                is_electronic_signature=True,
+                signature_data=signature_hash.strip(),
+            )
+        )
+        db.add(
+            ElectronicSignature(
+                lab_id=result.lab_id,
+                user_id=user_id,
+                signature_type="critical_acknowledgement",
+                resource_type="result",
+                resource_id=result.id,
+                signature_hash=signature_hash.strip(),
+                signed_at=now,
+            )
+        )
+        result.updated_by = user_id
+        result.updated_at = now
+        result.version += 1
+        log_action(
+            db,
+            "critical_acknowledged",
+            "lims_result",
+            result.id,
+            user_id,
+            "clinician",
+            lab_id=result.lab_id,
+            details="Critical result acknowledged with a clinical note and electronic signature",
+        )
         db.flush()
         return result
 
