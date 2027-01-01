@@ -2223,7 +2223,7 @@ def process_critical_alert(
     _require_phase1_capability("phase1.lims.critical_alerts", current_user, db)
     from .workflows import process_critical_result
     response = process_critical_result(db, result_id, _lab_id(current_user), current_user.id)
-    if response.get("status") == "escalated":
+    if response.get("status") in {"escalated", "incident_review_required"}:
         db.commit()
     return response
 
