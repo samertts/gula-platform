@@ -3,7 +3,7 @@ from typing import cast
 
 from sqlalchemy import or_, select
 
-from app._compat import UTC
+from app._compat import UTC, to_utc_datetime
 from app.identity.models.account import Account, AccountType
 from app.identity.models.identity import IdentityRecord, IdentityType
 from app.identity.models.person import Person
@@ -57,9 +57,8 @@ class AccountRepository(IdentityRepositoryBase[Account]):
         return result.scalar_one_or_none()
 
     async def resolve_person_id(self, identity_id: str) -> str | None:
-        now = datetime.now(UTC)
         stmt = (
-            select(IdentityRecord.person_id)
+            select(IdentityRecord)
             .join(Person, Person.id == IdentityRecord.person_id)
             .where(
                 IdentityRecord.id == identity_id,
@@ -68,18 +67,22 @@ class AccountRepository(IdentityRepositoryBase[Account]):
                 IdentityRecord.identity_type.notin_(
                     [IdentityType.machine.value, IdentityType.enterprise.value]
                 ),
-                or_(
-                    IdentityRecord.expires_at.is_(None),
-                    IdentityRecord.expires_at > now,
-                ),
                 Person.is_active.is_(True),
                 Person.is_deceased.is_(False),
             )
-            # Serialize human-account creation for this canonical person.
+            # Serialize account creation and identity revocation for this person.
             .with_for_update(of=(IdentityRecord, Person))
         )
         result = await self.session.execute(stmt)
-        return cast(str | None, result.scalar_one_or_none())
+        identity = result.scalar_one_or_none()
+        if identity is None:
+            return None
+        if (
+            identity.expires_at is not None
+            and to_utc_datetime(identity.expires_at) <= datetime.now(UTC)
+        ):
+            return None
+        return cast(str, identity.person_id)
 
     async def validate_nonhuman_identity(
         self, identity_id: str, account_type: AccountType
@@ -96,19 +99,24 @@ class AccountRepository(IdentityRepositoryBase[Account]):
         if not allowed_types:
             return False
 
-        now = datetime.now(UTC)
-        stmt = select(IdentityRecord.id).where(
-            IdentityRecord.id == identity_id,
-            IdentityRecord.identity_type.in_(allowed_types),
-            IdentityRecord.status == "active",
-            IdentityRecord.is_active.is_(True),
-            or_(
-                IdentityRecord.expires_at.is_(None),
-                IdentityRecord.expires_at > now,
-            ),
+        stmt = (
+            select(IdentityRecord)
+            .where(
+                IdentityRecord.id == identity_id,
+                IdentityRecord.identity_type.in_(allowed_types),
+                IdentityRecord.status == "active",
+                IdentityRecord.is_active.is_(True),
+            )
+            .with_for_update(of=IdentityRecord)
         )
         result = await self.session.execute(stmt)
-        return result.scalar_one_or_none() is not None
+        identity = result.scalar_one_or_none()
+        if identity is None:
+            return False
+        return (
+            identity.expires_at is None
+            or to_utc_datetime(identity.expires_at) > datetime.now(UTC)
+        )
 
     async def find_human_by_person_id(self, person_id: str) -> Account | None:
         stmt = (
