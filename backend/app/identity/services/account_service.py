@@ -54,6 +54,10 @@ class AccountService:
                 raise DuplicateHumanAccountError(
                     "This person already has a canonical human account; recover or link the existing account"
                 )
+        elif not await self.repo.validate_nonhuman_identity(identity_id, account_type):
+            raise ValueError(
+                "A non-human account requires an active identity of the matching machine or enterprise type"
+            )
 
         password_hash = None
         if password:
