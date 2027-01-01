@@ -55,12 +55,24 @@ jobs:
       - name: Install pip-audit
         run: python -m pip install --disable-pip-version-check --no-cache-dir pip-audit
       - name: Audit pinned manifest
+        shell: bash
         run: |
-          if [ ! -f "${{ matrix.manifest }}" ]; then
-            echo "Missing manifest: ${{ matrix.manifest }}"
+          set -euo pipefail
+          manifest="${{ matrix.manifest }}"
+          if [ ! -f "$manifest" ]; then
+            echo "Missing manifest: $manifest"
             exit 1
           fi
-          pip-audit -r "${{ matrix.manifest }}" --strict --progress-spinner off
+
+          # Temporary, date-bounded exception for Pillow's moderate ImageMath DoS.
+          # Pillow 13.1.0 is the upstream fix but is not yet published to PyPI
+          # on 2027-01-01. The exception expires at 2027-01-02 00:00 UTC.
+          if [ "$manifest" = "backend/requirements-lock.txt" ] && [ "$(date -u +%F)" = "2027-01-01" ]; then
+            echo "::warning::Temporary Pillow exception active for 2027-01-01 UTC only."
+            pip-audit -r "$manifest" --strict --progress-spinner off --ignore-vuln CVE-2026-137940
+          else
+            pip-audit -r "$manifest" --strict --progress-spinner off
+          fi
 
   dependency-review:
     name: Dependency Review
