@@ -323,3 +323,54 @@ def test_critical_acknowledgement_records_separate_clinician_and_signature(monke
     assert signature.resource_type == "result"
     assert signature.resource_id == 92
     assert signature.user_id == 29
+
+
+def test_critical_result_acknowledgement_requires_matching_non_revoked_signature() -> None:
+    class Query:
+        def __init__(self, value):
+            self.value = value
+
+        def filter(self, *_args: object) -> Query:
+            return self
+
+        def with_for_update(self) -> Query:
+            return self
+
+        def order_by(self, *_args: object) -> Query:
+            return self
+
+        def first(self):
+            return self.value
+
+    acknowledgement = SimpleNamespace(
+        validated_by=29,
+        signature_data="a" * 64,
+    )
+
+    class FakeDB:
+        def query(self, model):
+            if model is Specimen:
+                return Query(SimpleNamespace(status="verified"))
+            if model is ResultValidation:
+                return Query(acknowledgement)
+            if model is ElectronicSignature:
+                return Query(None)
+            raise AssertionError(f"Unexpected query model: {model!r}")
+
+    result = SimpleNamespace(
+        id=93,
+        validation_status="flagged",
+        specimen_id=32,
+        lab_id=7,
+        value_numeric=12.0,
+        ref_range_low=10.0,
+        ref_range_high=11.0,
+        ref_range_text=None,
+        is_critical=True,
+        is_panic=False,
+    )
+
+    with pytest.raises(ValueError, match="signature record is missing"):
+        ResultService.validate_manually(
+            FakeDB(), result, user_id=17, signature_data="validation-signature"
+        )
