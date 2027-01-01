@@ -285,7 +285,7 @@ def process_critical_result(
 
     from .models import Result, ResultValidation
 
-    result_obj = (
+    result_obj: Any = (
         db.query(Result)
         .filter(
             Result.id == result_id,
