@@ -506,7 +506,7 @@ class ResultService:
             user_id,
             "clinician",
             lab_id=result.lab_id,
-            details="Critical result acknowledged with a clinical note and electronic signature",
+            details="Critical result acknowledged after clinician password reauthentication; server HMAC recorded",
         )
         db.flush()
         return result
