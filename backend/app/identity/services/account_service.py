@@ -101,15 +101,18 @@ class AccountService:
             return None
 
         password_is_valid = verify_password(password, account.password_hash or _DUMMY_HASH)
+        now = datetime.now(UTC)
+
+        # A future lock expiry denies login even if legacy state flags disagree.
+        if account.locked_until is not None and account.locked_until > now:
+            return None
 
         if account.is_locked or account.status == AccountStatus.locked.value:
-            now = datetime.now(UTC)
             # No expiry means an administrative/permanent lock. Only finite
             # lockouts created by failed-login policy may auto-expire.
             if (
                 account.status != AccountStatus.locked.value
                 or account.locked_until is None
-                or account.locked_until > now
             ):
                 # Inconsistent state, an indefinite administrative lock, or an
                 # unexpired lock all fail closed. Only a finite elapsed lock
@@ -134,6 +137,8 @@ class AccountService:
             return None
 
         account.failed_login_attempts = 0
+        account.locked_until = None
+        account.lock_reason = None
         account.last_login = datetime.now(UTC)
         await self.repo.session.flush()
         return account
