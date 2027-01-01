@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from typing import cast
 
@@ -77,6 +76,8 @@ class AccountRepository(IdentityRepositoryBase[Account]):
                 Person.is_active.is_(True),
                 Person.is_deceased.is_(False),
             )
+            # Serialize human-account creation for this canonical person.
+            .with_for_update(of=Person)
         )
         result = await self.session.execute(stmt)
         return cast(str | None, result.scalar_one_or_none())
