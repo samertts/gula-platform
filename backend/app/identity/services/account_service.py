@@ -18,6 +18,10 @@ ACCOUNT_LOCKOUT_DURATION_MINUTES = 30
 PASSWORD_EXPIRY_DAYS = 90
 
 
+class DuplicateHumanAccountError(ValueError):
+    """Raised when a natural person already has a canonical human account."""
+
+
 class AccountService:
 
     def __init__(self, session: AsyncSession) -> None:
@@ -40,6 +44,17 @@ class AccountService:
         if password is not None and len(password) < PASSWORD_MIN_LENGTH:
             raise ValueError(f"Password must contain at least {PASSWORD_MIN_LENGTH} characters")
 
+        person_id: str | None = None
+        if account_type == AccountType.human:
+            person_id = await self.repo.resolve_person_id(identity_id)
+            if not person_id:
+                raise ValueError("A human account requires an active canonical person identity")
+            existing = await self.repo.find_human_by_person_id(person_id)
+            if existing:
+                raise DuplicateHumanAccountError(
+                    "This person already has a canonical human account; recover or link the existing account"
+                )
+
         password_hash = None
         if password:
             password_hash = hash_password(password)
@@ -47,6 +62,7 @@ class AccountService:
         account = Account(
             uuid=str(uuid.uuid4()),
             identity_id=identity_id,
+            person_id=person_id,
             account_type=account_type.value,
             status=AccountStatus.pending_verification.value,
             email=email,
