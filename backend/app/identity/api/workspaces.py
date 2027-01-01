@@ -5,7 +5,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
@@ -60,8 +60,6 @@ def get_current_niam_actor_sync(
             Account.is_locked.is_(False),
             UserSession.token_jti == payload["jti"],
             UserSession.is_active.is_(True),
-            UserSession.expires_at > now,
-            or_(Account.locked_until.is_(None), Account.locked_until <= now),
         )
         .first()
     )
@@ -103,8 +101,6 @@ async def get_current_niam_actor(
             Account.is_locked.is_(False),
             UserSession.token_jti == payload["jti"],
             UserSession.is_active.is_(True),
-            UserSession.expires_at > now,
-            or_(Account.locked_until.is_(None), Account.locked_until <= now),
         ),
     )
     actor = result.first()
