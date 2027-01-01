@@ -132,6 +132,7 @@ class WorkspaceService:
             or account.status != AccountStatus.active.value
             or not account.is_active
             or account.is_locked
+            or is_lockout_active(account)
             or not await self._professional_eligible(account.id, professional_type)
         ):
             return None
@@ -201,6 +202,7 @@ class WorkspaceService:
             account.status != AccountStatus.active.value
             or not account.is_active
             or account.is_locked
+            or is_lockout_active(account)
         ):
             return []
         direct = select(Workspace).where(
