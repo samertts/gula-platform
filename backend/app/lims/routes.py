@@ -111,6 +111,11 @@ class ResultValidateRequest(BaseModel):
     action: str = "validate"   # validate, reject, flag
 
 
+class CriticalAcknowledgementRequest(BaseModel):
+    notes: str
+    signature_hash: str
+
+
 class IQCRunRequest(BaseModel):
     program_id: int
     test_code: str
@@ -2214,10 +2219,89 @@ def process_critical_alert(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Process a critical result alert."""
+    """Record a critical escalation; external notification delivery is not implied."""
     _require_phase1_capability("phase1.lims.critical_alerts", current_user, db)
     from .workflows import process_critical_result
-    return process_critical_result(db, result_id, _lab_id(current_user), current_user.id)
+    response = process_critical_result(db, result_id, _lab_id(current_user), current_user.id)
+    if response.get("status") == "escalated":
+        db.commit()
+    return response
+
+
+@router.post("/results/{result_id}/critical-acknowledgement")
+def acknowledge_critical_result(
+    result_id: int,
+    data: CriticalAcknowledgementRequest,
+    current_user: LabUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    if_match: str | None = Header(None, alias="If-Match"),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+):
+    """Record a separately signed clinician acknowledgement for a critical result."""
+    _require_phase1_capability("phase1.lims.critical_alerts", current_user, db)
+    if current_user.role not in {"doctor", "pathologist"}:
+        raise HTTPException(403, detail="A treating clinician or pathologist must acknowledge critical results")
+
+    result = db.query(lims_models.Result).filter(
+        lims_models.Result.id == result_id,
+        lims_models.Result.lab_id == _lab_id(current_user),
+        lims_models.Result.is_deleted.is_(False),
+    ).with_for_update().first()
+    if not result:
+        raise HTTPException(404, detail="Result not found")
+
+    guard = ClinicalCommandGuard(
+        db,
+        actor_user_id=current_user.id,
+        lab_id=_lab_id(current_user),
+        actor_role=current_user.role,
+    )
+    version_before = result.version
+    state_before = result.validation_status
+    guard.require_expected_version(if_match, current_version=version_before, resource_name="result")
+    key = guard.require_idempotency_key(idempotency_key)
+    receipt = guard.claim(
+        operation="result.critical_acknowledgement",
+        resource_type="lims_result",
+        resource_id=result.id,
+        idempotency_key=key,
+        payload=data.model_dump(),
+    )
+    try:
+        result = ResultService.acknowledge_critical(
+            db,
+            result,
+            current_user.id,
+            data.notes,
+            data.signature_hash,
+        )
+        guard.complete(
+            receipt,
+            resource_type="lims_result",
+            resource_id=result.id,
+            state_before=state_before,
+            state_after=result.validation_status,
+            version_before=version_before,
+            version_after=result.version,
+            reason="Signed clinician acknowledgement for critical result",
+        )
+        db.commit()
+    except (HTTPException, ValueError) as exc:
+        db.rollback()
+        guard.reject(
+            operation="result.critical_acknowledgement",
+            resource_type="lims_result",
+            resource_id=result_id,
+            state_before=state_before,
+            version_before=version_before,
+            reason=str(getattr(exc, "detail", exc)),
+        )
+        db.commit()
+        if isinstance(exc, HTTPException):
+            raise
+        raise HTTPException(422, detail=str(exc)) from exc
+    db.refresh(result)
+    return {"status": "acknowledged", "result_id": result.id, "version": result.version}
 
 
 # ===========================================================================
