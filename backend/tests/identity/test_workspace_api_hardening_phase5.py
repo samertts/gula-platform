@@ -56,6 +56,9 @@ class _WorkspaceService:
     def __init__(self, db):
         self.db = db
 
+    async def ensure_verified_professional_workspaces(self, account):
+        return []
+
     async def switch(self, account, session_id, workspace_id):
         if self.error:
             raise self.error
