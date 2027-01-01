@@ -2352,9 +2352,6 @@ def acknowledge_critical_result(
 # ===========================================================================
 
 
-=================================================
-
-
 @router.post("/electronic-signatures", status_code=201)
 def create_electronic_signature(
     data: dict,
