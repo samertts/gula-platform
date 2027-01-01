@@ -26,6 +26,10 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             frontend-v3/package-lock.json
+      - name: Upgrade root Vitest packages to patched minor release
+        run: npm install --save-dev vitest@^4.1.12 @vitest/ui@^4.1.12 @vitest/coverage-v8@^4.1.12 --no-fund --no-progress
+      - name: Upgrade frontend jsdom across major to patched release
+        run: npm --prefix frontend-v3 install --save-dev jsdom@^31.3.0 --no-fund --no-progress
       - name: Apply only compatible security fixes at root
         shell: bash
         run: |
