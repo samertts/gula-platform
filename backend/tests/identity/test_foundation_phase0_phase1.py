@@ -111,6 +111,35 @@ def test_phase0_audit_vocabulary_covers_foundation_security_events():
 
 
 @pytest.mark.asyncio
+async def test_human_account_creation_rejects_unresolved_person(monkeypatch):
+    class UnresolvedIdentityRepository(_AccountRepository):
+        async def resolve_person_id(self, identity_id):
+            return None
+
+    monkeypatch.setattr(
+        account_service_module, "AccountRepository", UnresolvedIdentityRepository
+    )
+    with pytest.raises(ValueError, match="canonical person identity"):
+        await AccountService(SimpleNamespace()).create_account(
+            identity_id="inactive-or-expired-identity",
+            email="person@example.com",
+            password="correct horse battery staple",
+        )
+
+
+@pytest.mark.asyncio
+async def test_non_human_account_does_not_claim_a_person_record(monkeypatch):
+    monkeypatch.setattr(account_service_module, "AccountRepository", _AccountRepository)
+    result = await AccountService(SimpleNamespace()).create_account(
+        identity_id="service-identity",
+        account_type=AccountType.service,
+        username="instrument-gateway",
+    )
+    assert result.person_id is None
+    assert result.account_type == AccountType.service.value
+
+
+@pytest.mark.asyncio
 async def test_account_creation_rejects_second_human_account_for_same_person(monkeypatch):
     class ExistingAccountRepository(_AccountRepository):
         async def find_human_by_person_id(self, person_id):
