@@ -7,7 +7,12 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from app.lims.models import ElectronicSignature, ReferenceRangeDef, ResultValidation, Specimen
+from app.lims.models import (
+    ElectronicSignature,
+    ReferenceRangeDef,
+    ResultValidation,
+    Specimen,
+)
 from app.lims.services import ResultService
 from app.lims.workflows import auto_validate_result
 
@@ -253,11 +258,8 @@ def test_critical_result_requires_separate_signed_acknowledgement_before_validat
 
 
 def test_critical_acknowledgement_records_separate_clinician_and_signature(monkeypatch) -> None:
-    # Import order is enforced by the changed-files Ruff gate.
     # The persisted acknowledgement is bound to a distinct clinician.
     # The test pins the audit and signature records for a separate clinician.
-    from app.lims.models import ElectronicSignature
-
     monkeypatch.setattr("app.lims.services.log_action", lambda *_args, **_kwargs: None)
 
     class Query:
@@ -503,7 +505,7 @@ def test_critical_result_accepts_valid_server_hmac_with_matching_signature() -> 
 
     signed_at = datetime.now(UTC)
     notes = "Critical result reviewed and escalated."
-    payload = "\\n".join(
+    payload = "\n".join(
         (
             "GULA-CRITICAL-ACK-V1",
             "7",
