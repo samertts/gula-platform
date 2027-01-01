@@ -81,6 +81,35 @@ class AccountRepository(IdentityRepositoryBase[Account]):
         result = await self.session.execute(stmt)
         return cast(str | None, result.scalar_one_or_none())
 
+    async def validate_nonhuman_identity(
+        self, identity_id: str, account_type: AccountType
+    ) -> bool:
+        expected_types = {
+            AccountType.machine: (IdentityType.machine.value,),
+            AccountType.service: (IdentityType.enterprise.value,),
+            AccountType.system: (
+                IdentityType.machine.value,
+                IdentityType.enterprise.value,
+            ),
+        }
+        allowed_types = expected_types.get(account_type)
+        if not allowed_types:
+            return False
+
+        now = datetime.now(UTC)
+        stmt = select(IdentityRecord.id).where(
+            IdentityRecord.id == identity_id,
+            IdentityRecord.identity_type.in_(allowed_types),
+            IdentityRecord.status == "active",
+            IdentityRecord.is_active.is_(True),
+            or_(
+                IdentityRecord.expires_at.is_(None),
+                IdentityRecord.expires_at > now,
+            ),
+        )
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none() is not None
+
     async def find_human_by_person_id(self, person_id: str) -> Account | None:
         stmt = (
             select(self.model_class)
