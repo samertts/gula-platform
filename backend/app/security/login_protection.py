@@ -24,7 +24,7 @@ def is_locked(user: Any, now: datetime | None = None) -> bool:
 
 def register_failed_login(user: Any, now: datetime | None = None) -> bool:
     """Increment failures and return whether the account is now locked."""
-    current = _as_utc(now or datetime.now(UTC))
+    current = to_utc_datetime(now or datetime.now(UTC))
     attempts = int(getattr(user, "failed_login_attempts", 0) or 0) + 1
     user.failed_login_attempts = attempts
     if attempts >= MAX_FAILED_LOGIN_ATTEMPTS:
