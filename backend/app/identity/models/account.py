@@ -1,6 +1,15 @@
 from __future__ import annotations
 
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 
 from app._compat import StrEnum
 from app.identity.base import IdentityBaseEntity
@@ -33,9 +42,19 @@ class Account(IdentityBaseEntity):
     )
 
     uuid = Column(String(36), unique=True, nullable=False, index=True)
-    identity_id = Column(String(26), ForeignKey("niam_identities.id", ondelete="CASCADE"), nullable=False, index=True)
+    identity_id = Column(
+        String(26),
+        ForeignKey("niam_identities.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     # Only human accounts bind to a natural person; NULL is reserved for non-human principals.
-    person_id = Column(String(26), ForeignKey("niam_persons.id", ondelete="RESTRICT"), nullable=True, index=True)
+    person_id = Column(
+        String(26),
+        ForeignKey("niam_persons.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
 
     account_type = Column(String(20), default="human", nullable=False)
     status = Column(String(30), default="pending_verification", nullable=False, index=True)
