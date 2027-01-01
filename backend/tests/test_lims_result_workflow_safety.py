@@ -219,6 +219,7 @@ def test_critical_result_requires_separate_signed_acknowledgement_before_validat
 
 
 def test_critical_acknowledgement_records_separate_clinician_and_signature(monkeypatch) -> None:
+    # The test pins the audit and signature records for a separate clinician.
     from app.lims.models import ElectronicSignature
 
     monkeypatch.setattr("app.lims.services.log_action", lambda *_args, **_kwargs: None)
