@@ -79,23 +79,26 @@ def call(method: str, path: str, token: str | None = None, body=None, raw=False,
         status = exc.code
         content_type = exc.headers.get("content-type", "") if exc.headers else ""
     if expect is not None and status != expect:
-        raise AssertionError(f"{method} {path}: expected {expect}, got {status}: {payload[:400]!r}")
+        # Never include response bodies in assertion output; they may contain credentials or patient data.
+        raise AssertionError(f"{method} {path}: expected HTTP {expect}, got HTTP {status}; response body omitted")
     if raw:
-        return status, payload, content_type
+        return status, (payload, content_type)
     try:
         return status, json.loads(payload or b"{}")
     except json.JSONDecodeError:
         return status, {"_raw": payload[:500].decode(errors="replace")}
 
 
-def record(name: str, status: int, detail: str, ok: bool):
-    results.append({"step": name, "status": status, "detail": detail, "ok": bool(ok)})
-    log(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+def record(name: str, status: int, _detail: str, ok: bool):
+    # Keep operational evidence free of response data, identifiers, and patient details.
+    results.append({"step": name, "status": status, "ok": bool(ok)})
+    log(f"[{'PASS' if ok else 'FAIL'}] {name} (HTTP {status})")
 
 
 def login(email: str, password: str) -> dict:
     _, body = call("POST", "/login", body={"email": email, "password": password}, expect=200)
-    assert body.get("access_token"), body
+    if not body.get("access_token"):
+        raise AssertionError("Login response did not include an access token")
     return body
 
 
@@ -269,7 +272,7 @@ def main() -> int:
     )
 
     # ── 10. PDF issuance with real content and RTL text ─────────────────────
-    status, pdf, content_type = call("GET", f"/r/{token_a}/pdf", raw=True, expect=200)
+    status, (pdf, content_type) = call("GET", f"/r/{token_a}/pdf", raw=True, expect=200)
     pdf_path = OUT / "pilot_result.pdf"
     pdf_path.write_bytes(pdf)
     pdf_sha = hashlib.sha256(pdf).hexdigest()
@@ -418,12 +421,8 @@ def main() -> int:
     )
 
     summary_payload = {
-        "base": BASE,
-        "lab_id": lab_id,
         "patient_registered": True,
         "health_id_generated": True,
-        "orders": {"reviewed": order_a_id, "assigned_doctor": order_b_id},
-        "pdf_sha256": pdf_sha,
         "steps": results,
         "passed": sum(1 for item in results if item["ok"]),
         "failed": sum(1 for item in results if not item["ok"]),
