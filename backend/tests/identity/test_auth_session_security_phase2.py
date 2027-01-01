@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import pytest
 from app._compat import UTC
+from app.identity.models.account import AccountStatus
 from app.identity.services import authentication_service as authentication_module
 from app.security import auth as security_auth
 from app.security.rate_limit import RateLimiter, _raise_429
@@ -73,12 +74,20 @@ class _SessionRepository:
             self.session_record.is_active = False
 
 
-def _build_service(monkeypatch, *, active_account: bool = True):
+def _build_service(
+    monkeypatch,
+    *,
+    active_account: bool = True,
+    account_status: str = AccountStatus.active.value,
+    locked_account: bool = False,
+):
     account = SimpleNamespace(
         id="account-1",
         uuid="account-uuid-1",
         identity_id="identity-1",
         is_active=active_account,
+        status=account_status,
+        is_locked=locked_account,
     )
     old_session = SimpleNamespace(
         id="session-1",
@@ -158,6 +167,27 @@ async def test_refresh_replay_is_rejected_after_rotation(monkeypatch):
 @pytest.mark.asyncio
 async def test_refresh_is_rejected_for_inactive_account_without_blacklisting(monkeypatch):
     service, old_session, blacklisted = _build_service(monkeypatch, active_account=False)
+
+    assert await service.refresh_session("old-token") is None
+    assert old_session.is_active is True
+    assert blacklisted == []
+
+
+@pytest.mark.asyncio
+async def test_refresh_rejected_for_locked_account_without_blacklisting(monkeypatch):
+    service, old_session, blacklisted = _build_service(monkeypatch, locked_account=True)
+
+    assert await service.refresh_session("old-token") is None
+    assert old_session.is_active is True
+    assert blacklisted == []
+
+
+@pytest.mark.asyncio
+async def test_refresh_rejected_for_suspended_account_without_blacklisting(monkeypatch):
+    service, old_session, blacklisted = _build_service(
+        monkeypatch,
+        account_status=AccountStatus.suspended.value,
+    )
 
     assert await service.refresh_session("old-token") is None
     assert old_session.is_active is True
