@@ -38,6 +38,11 @@ def _has_index(name: str) -> bool:
     return any(item.get("name") == name for item in inspector.get_indexes(_TABLE))
 
 
+def _has_check_constraint(name: str) -> bool:
+    inspector = sa.inspect(op.get_bind())
+    return any(item.get("name") == name for item in inspector.get_check_constraints(_TABLE))
+
+
 def upgrade() -> None:
     inspector = sa.inspect(op.get_bind())
     if _TABLE not in inspector.get_table_names():
@@ -123,18 +128,29 @@ def upgrade() -> None:
             f"Refusing canonical-account migration: {duplicates} Person record(s) have multiple human accounts; manual reconciliation required"
         )
 
-    if not _has_unique_constraint(_INDEX):
+    if not _has_unique_constraint(_INDEX) or not _has_check_constraint(
+        "ck_niam_accounts_human_person_required"
+    ):
         with op.batch_alter_table(_TABLE) as batch_op:
-            batch_op.create_unique_constraint(_INDEX, ["person_id"])
+            if not _has_unique_constraint(_INDEX):
+                batch_op.create_unique_constraint(_INDEX, ["person_id"])
+            if not _has_check_constraint("ck_niam_accounts_human_person_required"):
+                batch_op.create_check_constraint(
+                    "ck_niam_accounts_human_person_required",
+                    "account_type != 'human' OR person_id IS NOT NULL",
+                )
 
 
 def downgrade() -> None:
-    if _INDEX in {
-        item.get("name")
-        for item in sa.inspect(op.get_bind()).get_unique_constraints(_TABLE)
-    }:
+    inspector = sa.inspect(op.get_bind())
+    unique_names = {item.get("name") for item in inspector.get_unique_constraints(_TABLE)}
+    check_names = {item.get("name") for item in inspector.get_check_constraints(_TABLE)}
+    if _INDEX in unique_names or "ck_niam_accounts_human_person_required" in check_names:
         with op.batch_alter_table(_TABLE) as batch_op:
-            batch_op.drop_constraint(_INDEX, type_="unique")
+            if _INDEX in unique_names:
+                batch_op.drop_constraint(_INDEX, type_="unique")
+            if "ck_niam_accounts_human_person_required" in check_names:
+                batch_op.drop_constraint("ck_niam_accounts_human_person_required", type_="check")
     if _has_column(_TABLE, "person_id"):
         if _has_index("ix_niam_accounts_person_id"):
             op.drop_index("ix_niam_accounts_person_id", table_name=_TABLE)
