@@ -57,6 +57,7 @@ def account(account_id="account-1", identity_id="identity-1"):
         status=AccountStatus.active.value,
         is_active=True,
         is_locked=False,
+        locked_until=None,
     )
 
 
@@ -161,6 +162,30 @@ async def test_professional_workspace_requires_verified_record_before_lookup():
     assert result is None
     assert session.added == []
 
+
+
+@pytest.mark.asyncio
+async def test_locked_until_future_denies_workspace_list_before_any_query():
+    user = account()
+    user.locked_until = datetime.now(UTC) + timedelta(minutes=5)
+    session = _AsyncSession([])
+
+    result = await WorkspaceService(session).list_eligible(user)
+
+    assert result == []
+    assert session.results == []
+
+
+@pytest.mark.asyncio
+async def test_locked_until_future_denies_citizen_workspace_provisioning():
+    user = account()
+    user.locked_until = datetime.now(UTC) + timedelta(minutes=5)
+    session = _AsyncSession([])
+
+    result = await WorkspaceService(session).ensure_citizen_workspace(user)
+
+    assert result is None
+    assert session.results == []
 
 
 @pytest.mark.asyncio
