@@ -142,8 +142,12 @@ def auto_validate_result(
             result["flags"].append("low")
 
         # Critical check
-        is_critical_high = ref_range.critical_high is not None and result_value > ref_range.critical_high
-        is_critical_low = ref_range.critical_low is not None and result_value < ref_range.critical_low
+        is_critical_high = (
+            ref_range.critical_high is not None and result_value > ref_range.critical_high
+        )
+        is_critical_low = (
+            ref_range.critical_low is not None and result_value < ref_range.critical_low
+        )
 
         if is_critical_high:
             result["flags"].append("critical_high")
@@ -160,14 +164,22 @@ def auto_validate_result(
 
     # Step 2: Delta check
     if previous_value is not None and previous_days is not None:
-        delta_rule = db.query(DeltaCheckRule).filter(
-            DeltaCheckRule.test_code == test_code,
-            DeltaCheckRule.is_active,
-            DeltaCheckRule.window_days >= previous_days,
-        ).first()
+        delta_rule = (
+            db.query(DeltaCheckRule)
+            .filter(
+                DeltaCheckRule.test_code == test_code,
+                DeltaCheckRule.is_active,
+                DeltaCheckRule.window_days >= previous_days,
+            )
+            .first()
+        )
 
         if delta_rule:
-            delta_pct = abs(result_value - previous_value) / abs(previous_value) * 100 if previous_value != 0 else 0
+            delta_pct = (
+                abs(result_value - previous_value) / abs(previous_value) * 100
+                if previous_value != 0
+                else 0
+            )
             delta_abs = abs(result_value - previous_value)
 
             delta_failed = False
@@ -237,7 +249,9 @@ def _evaluate_rule_conditions(conditions: dict, value: float, result: dict) -> b
         elif op == "neq":
             results_list.append(actual != threshold)
         elif op == "between":
-            results_list.append(conditions.get("min", 0) <= actual <= conditions.get("max", float("inf")))
+            results_list.append(
+                conditions.get("min", 0) <= actual <= conditions.get("max", float("inf"))
+            )
         else:
             results_list.append(True)
 
@@ -269,11 +283,15 @@ def process_critical_result(
 
     from .models import Result, ResultValidation
 
-    result_obj = db.query(Result).filter(
-        Result.id == result_id,
-        Result.lab_id == lab_id,
-        Result.is_deleted.is_(False),
-    ).first()
+    result_obj = (
+        db.query(Result)
+        .filter(
+            Result.id == result_id,
+            Result.lab_id == lab_id,
+            Result.is_deleted.is_(False),
+        )
+        .first()
+    )
 
     if not result_obj:
         return {"status": "error", "message": "Result not found"}
@@ -300,7 +318,11 @@ def process_critical_result(
         )
         db.add(escalation)
         if result_obj.validation_status not in {
-            "validated", "auto_validated", "released", "rejected", "corrected"
+            "validated",
+            "auto_validated",
+            "released",
+            "rejected",
+            "corrected",
         }:
             result_obj.validation_status = "flagged"
             result_obj.updated_at = now
@@ -321,7 +343,11 @@ def process_critical_result(
     # Determine clinical response urgency; delivery must be provided by a real notification adapter.
     is_panic = bool(result_obj.is_panic)
     is_finalized = result_obj.validation_status in {
-        "validated", "auto_validated", "released", "rejected", "corrected"
+        "validated",
+        "auto_validated",
+        "released",
+        "rejected",
+        "corrected",
     }
     return {
         "status": "incident_review_required" if is_finalized else "escalated",
@@ -330,10 +356,13 @@ def process_critical_result(
         "is_panic": is_panic,
         "notification_window": "15 minutes" if is_panic else "60 minutes",
         "acknowledgement_required": True,
-        "acknowledged": db.query(ResultValidation).filter(
+        "acknowledged": db.query(ResultValidation)
+        .filter(
             ResultValidation.result_id == result_id,
             ResultValidation.action == "critical_acknowledged",
-        ).first() is not None,
+        )
+        .first()
+        is not None,
         "notification_dispatch": "not_configured",
         "previously_finalized": is_finalized,
     }
@@ -366,7 +395,9 @@ def determine_reflex_tests(
             continue
         condition_met = False
         cond = rule.get("condition")
-        if (cond == "above" and value > rule.get("threshold", float("inf"))) or (cond == "below" and value < rule.get("threshold", 0)):
+        if (cond == "above" and value > rule.get("threshold", float("inf"))) or (
+            cond == "below" and value < rule.get("threshold", 0)
+        ):
             condition_met = True
         elif cond == "range":
             min_v = rule.get("threshold_min", float("-inf"))
@@ -375,11 +406,13 @@ def determine_reflex_tests(
                 condition_met = True
 
         if condition_met:
-            triggered.append({
-                "reflex_test_code": rule.get("reflex_test_code"),
-                "reason": rule.get("description", "Reflex triggered"),
-                "priority": rule.get("priority", "routine"),
-            })
+            triggered.append(
+                {
+                    "reflex_test_code": rule.get("reflex_test_code"),
+                    "reason": rule.get("description", "Reflex triggered"),
+                    "priority": rule.get("priority", "routine"),
+                }
+            )
 
     return triggered
 
@@ -404,10 +437,14 @@ def execute_result_correction(
     """
     from .models import Result, ResultValidation
 
-    result_obj = db.query(Result).filter(
-        Result.id == result_id,
-        Result.lab_id == lab_id,
-    ).first()
+    result_obj = (
+        db.query(Result)
+        .filter(
+            Result.id == result_id,
+            Result.lab_id == lab_id,
+        )
+        .first()
+    )
 
     if not result_obj:
         return {"status": "error", "message": "Result not found"}

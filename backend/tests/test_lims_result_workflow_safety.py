@@ -70,9 +70,7 @@ def test_reference_range_is_not_applied_to_wrong_unit_or_instrument() -> None:
     )
     db.commit()
 
-    wrong_unit = auto_validate_result(
-        db, 99.0, "SYNTH", lab_id=7, instrument_id=11, unit="mg/dL"
-    )
+    wrong_unit = auto_validate_result(db, 99.0, "SYNTH", lab_id=7, instrument_id=11, unit="mg/dL")
     wrong_instrument = auto_validate_result(
         db, 99.0, "SYNTH", lab_id=7, instrument_id=12, unit="mmol/L"
     )
@@ -125,16 +123,32 @@ def test_reference_range_prefers_patient_specific_gender_and_age_range() -> None
     db.add_all(
         [
             ReferenceRangeDef(
-                test_code="SYNTH", lab_id=7, instrument_id=11, method=None,
-                unit="mmol/L", ref_range_low=1.0, ref_range_high=9.0,
-                gender=None, age_min_days=None, age_max_days=None,
-                is_active=True, is_deleted=False,
+                test_code="SYNTH",
+                lab_id=7,
+                instrument_id=11,
+                method=None,
+                unit="mmol/L",
+                ref_range_low=1.0,
+                ref_range_high=9.0,
+                gender=None,
+                age_min_days=None,
+                age_max_days=None,
+                is_active=True,
+                is_deleted=False,
             ),
             ReferenceRangeDef(
-                test_code="SYNTH", lab_id=7, instrument_id=11, method=None,
-                unit="mmol/L", ref_range_low=3.5, ref_range_high=5.5,
-                gender="M", age_min_days=0, age_max_days=365,
-                is_active=True, is_deleted=False,
+                test_code="SYNTH",
+                lab_id=7,
+                instrument_id=11,
+                method=None,
+                unit="mmol/L",
+                ref_range_low=3.5,
+                ref_range_high=5.5,
+                gender="M",
+                age_min_days=0,
+                age_max_days=365,
+                is_active=True,
+                is_deleted=False,
                 effective_from=today - timedelta(days=1),
             ),
         ]
@@ -142,8 +156,14 @@ def test_reference_range_prefers_patient_specific_gender_and_age_range() -> None
     db.commit()
 
     selected = auto_validate_result(
-        db, 6.0, "SYNTH", patient_age_days=120, patient_gender="M",
-        lab_id=7, instrument_id=11, unit="mmol/L",
+        db,
+        6.0,
+        "SYNTH",
+        patient_age_days=120,
+        patient_gender="M",
+        lab_id=7,
+        instrument_id=11,
+        unit="mmol/L",
     )
 
     assert selected["range_found"] is True
@@ -157,17 +177,31 @@ def test_reference_range_with_year_bounds_matches_patient_age_in_days() -> None:
     db = _session()
     db.add(
         ReferenceRangeDef(
-            test_code="SYNTH", lab_id=7, instrument_id=11, method=None,
-            unit="mmol/L", ref_range_low=2.0, ref_range_high=8.0,
-            gender=None, age_min_years=1.0, age_max_years=5.0,
-            is_active=True, is_deleted=False,
+            test_code="SYNTH",
+            lab_id=7,
+            instrument_id=11,
+            method=None,
+            unit="mmol/L",
+            ref_range_low=2.0,
+            ref_range_high=8.0,
+            gender=None,
+            age_min_years=1.0,
+            age_max_years=5.0,
+            is_active=True,
+            is_deleted=False,
         )
     )
     db.commit()
 
     selected = auto_validate_result(
-        db, 4.0, "SYNTH", patient_age_days=730, patient_gender="M",
-        lab_id=7, instrument_id=11, unit="mmol/L",
+        db,
+        4.0,
+        "SYNTH",
+        patient_age_days=730,
+        patient_gender="M",
+        lab_id=7,
+        instrument_id=11,
+        unit="mmol/L",
     )
 
     assert selected["range_found"] is True

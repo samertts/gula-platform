@@ -428,7 +428,6 @@ class ResultService:
         db.flush()
         return result
 
-
     @staticmethod
     def acknowledge_critical(
         db: Session,

@@ -113,7 +113,7 @@ class ResultCreateRequest(BaseModel):
 class ResultValidateRequest(BaseModel):
     notes: str | None = None
     signature_hash: str | None = None
-    action: str = "validate"   # validate, reject, flag
+    action: str = "validate"  # validate, reject, flag
 
 
 class CriticalAcknowledgementRequest(BaseModel):
@@ -215,7 +215,14 @@ def _require_phase1_capability(
 
 
 def _list_to_dict(qs, exclude: set | None = None) -> list[dict]:
-    return [{k: v for k, v in row.__dict__.items() if not k.startswith("_") and (exclude is None or k not in exclude)} for row in qs]
+    return [
+        {
+            k: v
+            for k, v in row.__dict__.items()
+            if not k.startswith("_") and (exclude is None or k not in exclude)
+        }
+        for row in qs
+    ]
 
 
 # ===========================================================================
@@ -327,10 +334,15 @@ def list_departments(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    depts = db.query(lims_models.Department).filter(
-        lims_models.Department.lab_id == _lab_id(current_user),
-        not lims_models.Department.is_deleted,
-    ).order_by(lims_models.Department.sort_order).all()
+    depts = (
+        db.query(lims_models.Department)
+        .filter(
+            lims_models.Department.lab_id == _lab_id(current_user),
+            not lims_models.Department.is_deleted,
+        )
+        .order_by(lims_models.Department.sort_order)
+        .all()
+    )
     return {"departments": _list_to_dict(depts)}
 
 
@@ -351,7 +363,15 @@ def create_department(
     )
     db.add(dept)
     db.flush()
-    log_action(db, "create", "lims_department", dept.id, current_user.id, current_user.role, f"Department {dept.code} created")
+    log_action(
+        db,
+        "create",
+        "lims_department",
+        dept.id,
+        current_user.id,
+        current_user.role,
+        f"Department {dept.code} created",
+    )
     db.commit()
     db.refresh(dept)
     return dept
@@ -444,10 +464,14 @@ def create_instrument(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    existing = db.query(lims_models.Instrument).filter(
-        lims_models.Instrument.lab_id == _lab_id(current_user),
-        lims_models.Instrument.instrument_code == data.instrument_code,
-    ).first()
+    existing = (
+        db.query(lims_models.Instrument)
+        .filter(
+            lims_models.Instrument.lab_id == _lab_id(current_user),
+            lims_models.Instrument.instrument_code == data.instrument_code,
+        )
+        .first()
+    )
     if existing:
         raise HTTPException(409, detail="Instrument code already exists")
 
@@ -496,10 +520,14 @@ def get_instrument(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    inst = db.query(lims_models.Instrument).filter(
-        lims_models.Instrument.id == instrument_id,
-        lims_models.Instrument.lab_id == _lab_id(current_user),
-    ).first()
+    inst = (
+        db.query(lims_models.Instrument)
+        .filter(
+            lims_models.Instrument.id == instrument_id,
+            lims_models.Instrument.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not inst:
         raise HTTPException(404, detail="Instrument not found")
     return inst
@@ -539,15 +567,22 @@ def record_maintenance(
     db: Session = Depends(get_db),
 ):
     # Verify instrument belongs to lab
-    inst = db.query(lims_models.Instrument).filter(
-        lims_models.Instrument.id == instrument_id,
-        lims_models.Instrument.lab_id == _lab_id(current_user),
-    ).first()
+    inst = (
+        db.query(lims_models.Instrument)
+        .filter(
+            lims_models.Instrument.id == instrument_id,
+            lims_models.Instrument.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not inst:
         raise HTTPException(404, detail="Instrument not found")
 
     maint = InstrumentService.record_maintenance(
-        db, instrument_id, data.maintenance_type, data.title,
+        db,
+        instrument_id,
+        data.maintenance_type,
+        data.title,
         performed_by=current_user.id,
         description=data.description,
         cost=data.cost,
@@ -565,15 +600,21 @@ def record_calibration(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    inst = db.query(lims_models.Instrument).filter(
-        lims_models.Instrument.id == instrument_id,
-        lims_models.Instrument.lab_id == _lab_id(current_user),
-    ).first()
+    inst = (
+        db.query(lims_models.Instrument)
+        .filter(
+            lims_models.Instrument.id == instrument_id,
+            lims_models.Instrument.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not inst:
         raise HTTPException(404, detail="Instrument not found")
 
     cal = InstrumentService.record_calibration(
-        db, instrument_id, data.calibration_type,
+        db,
+        instrument_id,
+        data.calibration_type,
         performed_by=current_user.id,
         passed=data.passed,
         calibrator_lot=data.calibrator_lot,
@@ -590,10 +631,14 @@ def instrument_fhir(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    inst = db.query(lims_models.Instrument).filter(
-        lims_models.Instrument.id == instrument_id,
-        lims_models.Instrument.lab_id == _lab_id(current_user),
-    ).first()
+    inst = (
+        db.query(lims_models.Instrument)
+        .filter(
+            lims_models.Instrument.id == instrument_id,
+            lims_models.Instrument.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not inst:
         raise HTTPException(404, detail="Instrument not found")
     return instrument_to_fhir_device(inst)
@@ -609,9 +654,14 @@ def list_manufacturers(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    mfrs = db.query(lims_models.Manufacturer).filter(
-        not lims_models.Manufacturer.is_deleted,
-    ).order_by(lims_models.Manufacturer.name).all()
+    mfrs = (
+        db.query(lims_models.Manufacturer)
+        .filter(
+            not lims_models.Manufacturer.is_deleted,
+        )
+        .order_by(lims_models.Manufacturer.name)
+        .all()
+    )
     return {"manufacturers": _list_to_dict(mfrs)}
 
 
@@ -669,8 +719,12 @@ def register_specimen(
     _require_phase1_capability("phase1.lims.sample_tracking", current_user, db)
     try:
         specimen = SpecimenService.register(
-            db, data.order_id, _lab_id(current_user),
-            data.specimen_type, data.barcode, current_user.id,
+            db,
+            data.order_id,
+            _lab_id(current_user),
+            data.specimen_type,
+            data.barcode,
+            current_user.id,
             container_type=data.container_type,
             volume_ml=data.volume_ml,
             clinical_info=data.clinical_info,
@@ -712,10 +766,14 @@ def get_specimen_by_barcode(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    specimen = db.query(lims_models.Specimen).filter(
-        lims_models.Specimen.barcode == barcode,
-        lims_models.Specimen.lab_id == _lab_id(current_user),
-    ).first()
+    specimen = (
+        db.query(lims_models.Specimen)
+        .filter(
+            lims_models.Specimen.barcode == barcode,
+            lims_models.Specimen.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not specimen:
         raise HTTPException(404, detail="Specimen not found")
     return specimen
@@ -732,10 +790,15 @@ def transition_specimen(
 ):
     """Transition a specimen through its state machine with hard safety guards."""
     _require_phase1_capability("phase1.lims.sample_tracking", current_user, db)
-    specimen = db.query(lims_models.Specimen).filter(
-        lims_models.Specimen.id == specimen_id,
-        lims_models.Specimen.lab_id == _lab_id(current_user),
-    ).with_for_update().first()
+    specimen = (
+        db.query(lims_models.Specimen)
+        .filter(
+            lims_models.Specimen.id == specimen_id,
+            lims_models.Specimen.lab_id == _lab_id(current_user),
+        )
+        .with_for_update()
+        .first()
+    )
     if not specimen:
         raise HTTPException(404, detail="Specimen not found")
 
@@ -748,11 +811,15 @@ def transition_specimen(
     )
     version_before = specimen.version
     state_before = specimen.status
-    guard.require_expected_version(if_match, current_version=version_before, resource_name="specimen")
+    guard.require_expected_version(
+        if_match, current_version=version_before, resource_name="specimen"
+    )
     key = guard.require_idempotency_key(idempotency_key)
 
     if data.target_status in {"verified", "validated", "released"} and current_user.role not in {
-        "master_admin", "admin", "lab_admin",
+        "master_admin",
+        "admin",
+        "lab_admin",
     }:
         guard.reject(
             operation="specimen.transition",
@@ -763,7 +830,9 @@ def transition_specimen(
             reason="senior_authority_required",
         )
         db.commit()
-        raise HTTPException(403, detail="Senior laboratory authority is required for this specimen transition")
+        raise HTTPException(
+            403, detail="Senior laboratory authority is required for this specimen transition"
+        )
 
     receipt = guard.claim(
         operation="specimen.transition",
@@ -776,7 +845,9 @@ def transition_specimen(
         if data.rejection_reason:
             specimen = SpecimenService.reject(db, specimen, data.rejection_reason, current_user.id)
         else:
-            specimen = SpecimenService.transition(db, specimen, data.target_status, current_user.id, data.notes)
+            specimen = SpecimenService.transition(
+                db, specimen, data.target_status, current_user.id, data.notes
+            )
         specimen.version = version_before + 1
         guard.complete(
             receipt,
@@ -824,10 +895,14 @@ def specimen_fhir(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    specimen = db.query(lims_models.Specimen).filter(
-        lims_models.Specimen.id == specimen_id,
-        lims_models.Specimen.lab_id == _lab_id(current_user),
-    ).first()
+    specimen = (
+        db.query(lims_models.Specimen)
+        .filter(
+            lims_models.Specimen.id == specimen_id,
+            lims_models.Specimen.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not specimen:
         raise HTTPException(404, detail="Specimen not found")
     return specimen_to_fhir(specimen)
@@ -846,17 +921,25 @@ def create_lims_order(
 ):
     _require_phase1_capability("phase1.lims.orders", current_user, db)
     # Verify base order exists
-    base_order = db.query(LabOrder).filter(
-        LabOrder.id == data.order_id,
-        LabOrder.lab_id == _lab_id(current_user),
-    ).first()
+    base_order = (
+        db.query(LabOrder)
+        .filter(
+            LabOrder.id == data.order_id,
+            LabOrder.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not base_order:
         raise HTTPException(404, detail="Base order not found")
 
     try:
         lims_order = OrderService.create_lims_order(
-            db, data.order_id, _lab_id(current_user), current_user.id,
-            data.accession_number, data.priority,
+            db,
+            data.order_id,
+            _lab_id(current_user),
+            current_user.id,
+            data.accession_number,
+            data.priority,
             clinical_note=data.clinical_note,
             diagnosis_code=data.diagnosis_code,
         )
@@ -894,10 +977,14 @@ def get_lims_order(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    lims_order = db.query(lims_models.Order).filter(
-        lims_models.Order.id == order_id,
-        lims_models.Order.lab_id == _lab_id(current_user),
-    ).first()
+    lims_order = (
+        db.query(lims_models.Order)
+        .filter(
+            lims_models.Order.id == order_id,
+            lims_models.Order.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not lims_order:
         raise HTTPException(404, detail="LIMS order not found")
     return lims_order
@@ -911,10 +998,14 @@ def transition_order(
     db: Session = Depends(get_db),
 ):
     _require_phase1_capability("phase1.lims.orders", current_user, db)
-    lims_order = db.query(lims_models.Order).filter(
-        lims_models.Order.id == order_id,
-        lims_models.Order.lab_id == _lab_id(current_user),
-    ).first()
+    lims_order = (
+        db.query(lims_models.Order)
+        .filter(
+            lims_models.Order.id == order_id,
+            lims_models.Order.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not lims_order:
         raise HTTPException(404, detail="LIMS order not found")
 
@@ -936,10 +1027,14 @@ def order_fhir(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    lims_order = db.query(lims_models.Order).filter(
-        lims_models.Order.id == order_id,
-        lims_models.Order.lab_id == _lab_id(current_user),
-    ).first()
+    lims_order = (
+        db.query(lims_models.Order)
+        .filter(
+            lims_models.Order.id == order_id,
+            lims_models.Order.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not lims_order:
         raise HTTPException(404, detail="LIMS order not found")
     return order_to_fhir_service_request(lims_order)
@@ -963,30 +1058,44 @@ def order_fhir_bundle(
     service, preventing accidental PHI duplication in laboratory exports.
     """
     lab_id = _lab_id(current_user)
-    lims_order = db.query(lims_models.Order).filter(
-        lims_models.Order.id == order_id,
-        lims_models.Order.lab_id == lab_id,
-        lims_models.Order.is_deleted.is_(False),
-    ).first()
+    lims_order = (
+        db.query(lims_models.Order)
+        .filter(
+            lims_models.Order.id == order_id,
+            lims_models.Order.lab_id == lab_id,
+            lims_models.Order.is_deleted.is_(False),
+        )
+        .first()
+    )
     if not lims_order:
         raise HTTPException(404, detail="LIMS order not found")
 
     service_request = order_to_fhir_service_request(lims_order)
     service_request.pop("subject", None)
     resources = [service_request]
-    specimens = db.query(lims_models.Specimen).filter(
-        lims_models.Specimen.order_id == lims_order.order_id,
-        lims_models.Specimen.lab_id == lab_id,
-        lims_models.Specimen.is_deleted.is_(False),
-    ).order_by(lims_models.Specimen.id).all()
+    specimens = (
+        db.query(lims_models.Specimen)
+        .filter(
+            lims_models.Specimen.order_id == lims_order.order_id,
+            lims_models.Specimen.lab_id == lab_id,
+            lims_models.Specimen.is_deleted.is_(False),
+        )
+        .order_by(lims_models.Specimen.id)
+        .all()
+    )
     for specimen in specimens:
         resources.append(specimen_to_fhir(specimen))
 
-    results = db.query(lims_models.Result).filter(
-        lims_models.Result.order_id == lims_order.order_id,
-        lims_models.Result.lab_id == lab_id,
-        lims_models.Result.is_deleted.is_(False),
-    ).order_by(lims_models.Result.id).all()
+    results = (
+        db.query(lims_models.Result)
+        .filter(
+            lims_models.Result.order_id == lims_order.order_id,
+            lims_models.Result.lab_id == lab_id,
+            lims_models.Result.is_deleted.is_(False),
+        )
+        .order_by(lims_models.Result.id)
+        .all()
+    )
     for result in results:
         observation = result_to_fhir(result)
         observation.pop("subject", None)
@@ -1035,9 +1144,14 @@ def list_panels(
     result = []
     for p in panels:
         d = {k: v for k, v in p.__dict__.items() if not k.startswith("_")}
-        tests = db.query(lims_models.PanelTest).filter(
-            lims_models.PanelTest.panel_id == p.id,
-        ).order_by(lims_models.PanelTest.display_order).all()
+        tests = (
+            db.query(lims_models.PanelTest)
+            .filter(
+                lims_models.PanelTest.panel_id == p.id,
+            )
+            .order_by(lims_models.PanelTest.display_order)
+            .all()
+        )
         d["tests"] = [{"test_code": t.test_code, "display_order": t.display_order} for t in tests]
         result.append(d)
     return {"panels": result}
@@ -1092,10 +1206,15 @@ def create_result(
 ):
     """Enter a result only for a verified specimen and a current record version."""
     _require_phase1_capability("phase1.lims.result_entry", current_user, db)
-    specimen = db.query(lims_models.Specimen).filter(
-        lims_models.Specimen.id == data.specimen_id,
-        lims_models.Specimen.lab_id == _lab_id(current_user),
-    ).with_for_update().first()
+    specimen = (
+        db.query(lims_models.Specimen)
+        .filter(
+            lims_models.Specimen.id == data.specimen_id,
+            lims_models.Specimen.lab_id == _lab_id(current_user),
+        )
+        .with_for_update()
+        .first()
+    )
     if not specimen:
         raise HTTPException(404, detail="Specimen not found")
 
@@ -1108,14 +1227,20 @@ def create_result(
     )
     version_before = specimen.version
     state_before = specimen.status
-    guard.require_expected_version(if_match, current_version=version_before, resource_name="specimen")
+    guard.require_expected_version(
+        if_match, current_version=version_before, resource_name="specimen"
+    )
     key = guard.require_idempotency_key(idempotency_key)
     if data.instrument_id is not None:
-        instrument = db.query(lims_models.Instrument).filter(
-            lims_models.Instrument.id == data.instrument_id,
-            lims_models.Instrument.lab_id == lab_id,
-            lims_models.Instrument.is_deleted.is_(False),
-        ).first()
+        instrument = (
+            db.query(lims_models.Instrument)
+            .filter(
+                lims_models.Instrument.id == data.instrument_id,
+                lims_models.Instrument.lab_id == lab_id,
+                lims_models.Instrument.is_deleted.is_(False),
+            )
+            .first()
+        )
         if instrument is None:
             guard.reject(
                 operation="result.create",
@@ -1148,8 +1273,12 @@ def create_result(
     )
     try:
         result = ResultService.create_result(
-            db, data.specimen_id, specimen.order_id,
-            lab_id, data.test_code, data.test_name,
+            db,
+            data.specimen_id,
+            specimen.order_id,
+            lab_id,
+            data.test_code,
+            data.test_name,
             current_user.id,
             value_numeric=data.value_numeric,
             value_text=data.value_text,
@@ -1219,10 +1348,14 @@ def get_result(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    result = db.query(lims_models.Result).filter(
-        lims_models.Result.id == result_id,
-        lims_models.Result.lab_id == _lab_id(current_user),
-    ).first()
+    result = (
+        db.query(lims_models.Result)
+        .filter(
+            lims_models.Result.id == result_id,
+            lims_models.Result.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not result:
         raise HTTPException(404, detail="Result not found")
     return result
@@ -1239,10 +1372,15 @@ def validate_result(
 ):
     """Validate, reject, or flag a result through an auditable, versioned command."""
     _require_phase1_capability("phase1.lims.result_approval", current_user, db)
-    result = db.query(lims_models.Result).filter(
-        lims_models.Result.id == result_id,
-        lims_models.Result.lab_id == _lab_id(current_user),
-    ).with_for_update().first()
+    result = (
+        db.query(lims_models.Result)
+        .filter(
+            lims_models.Result.id == result_id,
+            lims_models.Result.lab_id == _lab_id(current_user),
+        )
+        .with_for_update()
+        .first()
+    )
     if not result:
         raise HTTPException(404, detail="Result not found")
     if data.action not in {"validate", "reject", "flag"}:
@@ -1259,7 +1397,11 @@ def validate_result(
     state_before = result.validation_status
     guard.require_expected_version(if_match, current_version=version_before, resource_name="result")
     key = guard.require_idempotency_key(idempotency_key)
-    if data.action == "validate" and current_user.role not in {"master_admin", "admin", "lab_admin"}:
+    if data.action == "validate" and current_user.role not in {
+        "master_admin",
+        "admin",
+        "lab_admin",
+    }:
         guard.reject(
             operation="result.validate",
             resource_type="lims_result",
@@ -1269,7 +1411,9 @@ def validate_result(
             reason="senior_authority_required",
         )
         db.commit()
-        raise HTTPException(403, detail="Senior laboratory authority is required to validate a result")
+        raise HTTPException(
+            403, detail="Senior laboratory authority is required to validate a result"
+        )
 
     receipt = guard.claim(
         operation=f"result.{data.action}",
@@ -1281,7 +1425,11 @@ def validate_result(
     try:
         if data.action == "validate":
             result = ResultService.validate_manually(
-                db, result, current_user.id, data.notes, data.signature_hash,
+                db,
+                result,
+                current_user.id,
+                data.notes,
+                data.signature_hash,
             )
         else:
             result.validation_status = "rejected" if data.action == "reject" else "flagged"
@@ -1327,10 +1475,15 @@ def release_result(
 ):
     """Release a validated result only after all linked results are safe to release."""
     _require_phase1_capability("phase1.lims.result_approval", current_user, db)
-    result = db.query(lims_models.Result).filter(
-        lims_models.Result.id == result_id,
-        lims_models.Result.lab_id == _lab_id(current_user),
-    ).with_for_update().first()
+    result = (
+        db.query(lims_models.Result)
+        .filter(
+            lims_models.Result.id == result_id,
+            lims_models.Result.lab_id == _lab_id(current_user),
+        )
+        .with_for_update()
+        .first()
+    )
     if not result:
         raise HTTPException(404, detail="Result not found")
 
@@ -1355,12 +1508,19 @@ def release_result(
             reason="senior_authority_required",
         )
         db.commit()
-        raise HTTPException(403, detail="Senior laboratory authority is required to release a result")
+        raise HTTPException(
+            403, detail="Senior laboratory authority is required to release a result"
+        )
 
-    specimen = db.query(lims_models.Specimen).filter(
-        lims_models.Specimen.id == result.specimen_id,
-        lims_models.Specimen.lab_id == lab_id,
-    ).with_for_update().first()
+    specimen = (
+        db.query(lims_models.Specimen)
+        .filter(
+            lims_models.Specimen.id == result.specimen_id,
+            lims_models.Specimen.lab_id == lab_id,
+        )
+        .with_for_update()
+        .first()
+    )
     if not specimen or specimen.status != "verified":
         guard.reject(
             operation="result.release",
@@ -1373,12 +1533,18 @@ def release_result(
         db.commit()
         raise HTTPException(422, detail="A result can only be released from a verified specimen")
 
-    remaining_unvalidated = db.query(lims_models.Result).filter(
-        lims_models.Result.specimen_id == specimen.id,
-        lims_models.Result.id != result.id,
-        lims_models.Result.validation_status.notin_(["validated", "auto_validated", "released"]),
-        lims_models.Result.is_deleted.is_(False),
-    ).count()
+    remaining_unvalidated = (
+        db.query(lims_models.Result)
+        .filter(
+            lims_models.Result.specimen_id == specimen.id,
+            lims_models.Result.id != result.id,
+            lims_models.Result.validation_status.notin_(
+                ["validated", "auto_validated", "released"]
+            ),
+            lims_models.Result.is_deleted.is_(False),
+        )
+        .count()
+    )
     if remaining_unvalidated:
         guard.reject(
             operation="result.release",
@@ -1389,7 +1555,9 @@ def release_result(
             reason="linked_results_not_validated",
         )
         db.commit()
-        raise HTTPException(422, detail="All results for the specimen must be validated before release")
+        raise HTTPException(
+            422, detail="All results for the specimen must be validated before release"
+        )
 
     receipt = guard.claim(
         operation="result.release",
@@ -1436,10 +1604,14 @@ def result_fhir(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    result = db.query(lims_models.Result).filter(
-        lims_models.Result.id == result_id,
-        lims_models.Result.lab_id == _lab_id(current_user),
-    ).first()
+    result = (
+        db.query(lims_models.Result)
+        .filter(
+            lims_models.Result.id == result_id,
+            lims_models.Result.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not result:
         raise HTTPException(404, detail="Result not found")
     return result_to_fhir(result)
@@ -1457,10 +1629,18 @@ def run_iqc(
     db: Session = Depends(get_db),
 ):
     result = QCService.run_iqc(
-        db, _lab_id(current_user), data.program_id, data.test_code,
-        data.measured_value, data.expected_value, data.sd,
-        current_user.id, data.level, data.lot_number,
-        data.instrument_id, data.notes,
+        db,
+        _lab_id(current_user),
+        data.program_id,
+        data.test_code,
+        data.measured_value,
+        data.expected_value,
+        data.sd,
+        current_user.id,
+        data.level,
+        data.lot_number,
+        data.instrument_id,
+        data.notes,
     )
     db.commit()
     return result
@@ -1494,10 +1674,14 @@ def list_qc_programs(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    programs = db.query(lims_models.QCProgram).filter(
-        lims_models.QCProgram.lab_id == _lab_id(current_user),
-        not lims_models.QCProgram.is_deleted,
-    ).all()
+    programs = (
+        db.query(lims_models.QCProgram)
+        .filter(
+            lims_models.QCProgram.lab_id == _lab_id(current_user),
+            not lims_models.QCProgram.is_deleted,
+        )
+        .all()
+    )
     return {"programs": _list_to_dict(programs)}
 
 
@@ -1537,6 +1721,7 @@ def qc_statistics(
     db: Session = Depends(get_db),
 ):
     from datetime import timedelta
+
     cutoff = datetime.now(UTC) - timedelta(days=days)
 
     q = db.query(lims_models.IQC).filter(
@@ -1551,6 +1736,7 @@ def qc_statistics(
     values = [r.measured_value for r in iqc_results if r.measured_value is not None]
 
     from .quality import calculate_lj_limits, calculate_lj_statistics
+
     stats = calculate_lj_statistics(values)
     limits = calculate_lj_limits(stats["mean"], stats["sd"]) if stats["n"] > 1 else {}
 
@@ -1559,7 +1745,11 @@ def qc_statistics(
         "statistics": stats,
         "limits": limits,
         "data_points": [
-            {"value": r.measured_value, "performed_at": r.performed_at.isoformat(), "status": r.status}
+            {
+                "value": r.measured_value,
+                "performed_at": r.performed_at.isoformat(),
+                "status": r.status,
+            }
             for r in iqc_results
         ],
     }
@@ -1575,12 +1765,8 @@ def list_quality_indicators():
     from .quality import CAP_INDICATORS, ISO_15189_INDICATORS
 
     return {
-        "iso_15189": [
-            {"id": k, **v} for k, v in ISO_15189_INDICATORS.items()
-        ],
-        "cap": [
-            {"id": k, **v} for k, v in CAP_INDICATORS.items()
-        ],
+        "iso_15189": [{"id": k, **v} for k, v in ISO_15189_INDICATORS.items()],
+        "cap": [{"id": k, **v} for k, v in CAP_INDICATORS.items()],
     }
 
 
@@ -1590,6 +1776,7 @@ def evaluate_indicator(
     value: float = Query(...),
 ):
     from .quality import evaluate_iso_15189_indicator
+
     try:
         return evaluate_iso_15189_indicator(indicator_id, value)
     except ValueError as e:
@@ -1649,10 +1836,14 @@ def update_reagent_stock(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    reagent = db.query(lims_models.Reagent).filter(
-        lims_models.Reagent.id == reagent_id,
-        lims_models.Reagent.lab_id == _lab_id(current_user),
-    ).first()
+    reagent = (
+        db.query(lims_models.Reagent)
+        .filter(
+            lims_models.Reagent.id == reagent_id,
+            lims_models.Reagent.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not reagent:
         raise HTTPException(404, detail="Reagent not found")
 
@@ -1675,7 +1866,9 @@ def list_consumables(
         not lims_models.Consumable.is_deleted,
     )
     if low_stock:
-        q = q.filter(lims_models.Consumable.current_quantity <= lims_models.Consumable.minimum_quantity)
+        q = q.filter(
+            lims_models.Consumable.current_quantity <= lims_models.Consumable.minimum_quantity
+        )
     return {"consumables": _list_to_dict(q.all())}
 
 
@@ -1687,6 +1880,7 @@ def list_lots(
     db: Session = Depends(get_db),
 ):
     from datetime import timedelta
+
     q = db.query(lims_models.Lot).filter(
         lims_models.Lot.lab_id == _lab_id(current_user),
         not lims_models.Lot.is_deleted,
@@ -1695,7 +1889,10 @@ def list_lots(
         q = q.filter(lims_models.Lot.item_type == item_type)
     if expiring_within_days:
         cutoff = datetime.now(UTC).date() + timedelta(days=expiring_within_days)
-        q = q.filter(lims_models.Lot.expiry_at <= cutoff, lims_models.Lot.expiry_at >= datetime.now(UTC).date())
+        q = q.filter(
+            lims_models.Lot.expiry_at <= cutoff,
+            lims_models.Lot.expiry_at >= datetime.now(UTC).date(),
+        )
 
     return {"lots": _list_to_dict(q.all())}
 
@@ -1705,10 +1902,14 @@ def list_suppliers(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    suppliers = db.query(lims_models.Supplier).filter(
-        lims_models.Supplier.lab_id == _lab_id(current_user),
-        not lims_models.Supplier.is_deleted,
-    ).all()
+    suppliers = (
+        db.query(lims_models.Supplier)
+        .filter(
+            lims_models.Supplier.lab_id == _lab_id(current_user),
+            not lims_models.Supplier.is_deleted,
+        )
+        .all()
+    )
     return {"suppliers": _list_to_dict(suppliers)}
 
 
@@ -1717,10 +1918,14 @@ def list_storage(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    storage = db.query(lims_models.Storage).filter(
-        lims_models.Storage.lab_id == _lab_id(current_user),
-        not lims_models.Storage.is_deleted,
-    ).all()
+    storage = (
+        db.query(lims_models.Storage)
+        .filter(
+            lims_models.Storage.lab_id == _lab_id(current_user),
+            not lims_models.Storage.is_deleted,
+        )
+        .all()
+    )
     return {"storage": _list_to_dict(storage)}
 
 
@@ -1834,10 +2039,14 @@ def list_delta_check_rules(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    rules = db.query(lims_models.DeltaCheckRule).filter(
-        lims_models.DeltaCheckRule.lab_id == _lab_id(current_user),
-        not lims_models.DeltaCheckRule.is_deleted,
-    ).all()
+    rules = (
+        db.query(lims_models.DeltaCheckRule)
+        .filter(
+            lims_models.DeltaCheckRule.lab_id == _lab_id(current_user),
+            not lims_models.DeltaCheckRule.is_deleted,
+        )
+        .all()
+    )
     return {"rules": _list_to_dict(rules)}
 
 
@@ -1855,46 +2064,77 @@ def generate_report(
     idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
 ):
     lab_id = _lab_id(current_user)
-    order = db.query(lims_models.Order).filter(
-        lims_models.Order.order_id == data.order_id,
-        lims_models.Order.lab_id == lab_id,
-        lims_models.Order.is_deleted.is_(False),
-    ).with_for_update().first()
+    order = (
+        db.query(lims_models.Order)
+        .filter(
+            lims_models.Order.order_id == data.order_id,
+            lims_models.Order.lab_id == lab_id,
+            lims_models.Order.is_deleted.is_(False),
+        )
+        .with_for_update()
+        .first()
+    )
     if not order:
         raise HTTPException(404, detail="LIMS order not found")
     guard = ClinicalCommandGuard(
-        db, actor_user_id=current_user.id, lab_id=lab_id, actor_role=current_user.role,
+        db,
+        actor_user_id=current_user.id,
+        lab_id=lab_id,
+        actor_role=current_user.role,
     )
     version_before = order.version
-    guard.require_expected_version(if_match, current_version=version_before, resource_name="LIMS order")
+    guard.require_expected_version(
+        if_match, current_version=version_before, resource_name="LIMS order"
+    )
     key = guard.require_idempotency_key(idempotency_key)
     receipt = guard.claim(
-        operation="report.generate", resource_type="lims_order", resource_id=order.id,
-        idempotency_key=key, payload=data.model_dump(),
+        operation="report.generate",
+        resource_type="lims_order",
+        resource_id=order.id,
+        idempotency_key=key,
+        payload=data.model_dump(),
     )
     try:
-        existing = db.query(lims_models.LabReport).filter(
-            lims_models.LabReport.lab_id == lab_id,
-            lims_models.LabReport.report_number == data.report_number,
-            lims_models.LabReport.is_deleted.is_(False),
-        ).first()
+        existing = (
+            db.query(lims_models.LabReport)
+            .filter(
+                lims_models.LabReport.lab_id == lab_id,
+                lims_models.LabReport.report_number == data.report_number,
+                lims_models.LabReport.is_deleted.is_(False),
+            )
+            .first()
+        )
         if existing:
             raise HTTPException(409, detail="Report number already exists")
         report = ReportService.generate_report(
-            db, data.order_id, lab_id, data.report_number, current_user.id, data.locale,
-            title=data.title, title_ar=data.title_ar,
+            db,
+            data.order_id,
+            lab_id,
+            data.report_number,
+            current_user.id,
+            data.locale,
+            title=data.title,
+            title_ar=data.title_ar,
         )
         guard.complete(
-            receipt, resource_type="lims_report", resource_id=report.id,
-            state_before=order.order_status, state_after="draft",
-            version_before=version_before, version_after=order.version,
+            receipt,
+            resource_type="lims_report",
+            resource_id=report.id,
+            state_before=order.order_status,
+            state_after="draft",
+            version_before=version_before,
+            version_after=order.version,
         )
         db.commit()
     except Exception as exc:
         db.rollback()
         guard.reject(
-            operation="report.generate", resource_type="lims_order", resource_id=order.id,
-            state_before=order.order_status, version_before=version_before, reason=str(exc),
+            operation="report.generate",
+            resource_type="lims_order",
+            resource_id=order.id,
+            state_before=order.order_status,
+            version_before=version_before,
+            reason=str(exc),
         )
         db.commit()
         if isinstance(exc, HTTPException):
@@ -1928,10 +2168,14 @@ def get_report(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    report = db.query(lims_models.LabReport).filter(
-        lims_models.LabReport.id == report_id,
-        lims_models.LabReport.lab_id == _lab_id(current_user),
-    ).first()
+    report = (
+        db.query(lims_models.LabReport)
+        .filter(
+            lims_models.LabReport.id == report_id,
+            lims_models.LabReport.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not report:
         raise HTTPException(404, detail="Report not found")
     return report
@@ -1946,44 +2190,71 @@ def finalize_report(
     idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
 ):
     lab_id = _lab_id(current_user)
-    report = db.query(lims_models.LabReport).filter(
-        lims_models.LabReport.id == report_id,
-        lims_models.LabReport.lab_id == lab_id,
-        lims_models.LabReport.is_deleted.is_(False),
-    ).with_for_update().first()
+    report = (
+        db.query(lims_models.LabReport)
+        .filter(
+            lims_models.LabReport.id == report_id,
+            lims_models.LabReport.lab_id == lab_id,
+            lims_models.LabReport.is_deleted.is_(False),
+        )
+        .with_for_update()
+        .first()
+    )
     if not report:
         raise HTTPException(404, detail="Report not found")
     guard = ClinicalCommandGuard(
-        db, actor_user_id=current_user.id, lab_id=lab_id, actor_role=current_user.role,
+        db,
+        actor_user_id=current_user.id,
+        lab_id=lab_id,
+        actor_role=current_user.role,
     )
     version_before = report.version
     state_before = report.status
-    guard.require_expected_version(if_match, current_version=version_before, resource_name="laboratory report")
+    guard.require_expected_version(
+        if_match, current_version=version_before, resource_name="laboratory report"
+    )
     key = guard.require_idempotency_key(idempotency_key)
     if current_user.role not in {"master_admin", "admin", "lab_admin"}:
         guard.reject(
-            operation="report.finalize", resource_type="lims_report", resource_id=report.id,
-            state_before=state_before, version_before=version_before, reason="senior_authority_required",
+            operation="report.finalize",
+            resource_type="lims_report",
+            resource_id=report.id,
+            state_before=state_before,
+            version_before=version_before,
+            reason="senior_authority_required",
         )
         db.commit()
-        raise HTTPException(403, detail="Senior laboratory authority is required to finalize a report")
+        raise HTTPException(
+            403, detail="Senior laboratory authority is required to finalize a report"
+        )
     receipt = guard.claim(
-        operation="report.finalize", resource_type="lims_report", resource_id=report.id,
-        idempotency_key=key, payload={"report_id": report_id},
+        operation="report.finalize",
+        resource_type="lims_report",
+        resource_id=report.id,
+        idempotency_key=key,
+        payload={"report_id": report_id},
     )
     try:
         report = ReportService.finalize(db, report, current_user.id)
         guard.complete(
-            receipt, resource_type="lims_report", resource_id=report.id,
-            state_before=state_before, state_after=report.status,
-            version_before=version_before, version_after=report.version,
+            receipt,
+            resource_type="lims_report",
+            resource_id=report.id,
+            state_before=state_before,
+            state_after=report.status,
+            version_before=version_before,
+            version_after=report.version,
         )
         db.commit()
     except Exception as exc:
         db.rollback()
         guard.reject(
-            operation="report.finalize", resource_type="lims_report", resource_id=report_id,
-            state_before=state_before, version_before=version_before, reason=str(exc),
+            operation="report.finalize",
+            resource_type="lims_report",
+            resource_id=report_id,
+            state_before=state_before,
+            version_before=version_before,
+            reason=str(exc),
         )
         db.commit()
         raise HTTPException(422, detail=str(exc)) from exc
@@ -2001,45 +2272,72 @@ def correct_report(
     idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
 ):
     lab_id = _lab_id(current_user)
-    report = db.query(lims_models.LabReport).filter(
-        lims_models.LabReport.id == report_id,
-        lims_models.LabReport.lab_id == lab_id,
-        lims_models.LabReport.is_deleted.is_(False),
-    ).with_for_update().first()
+    report = (
+        db.query(lims_models.LabReport)
+        .filter(
+            lims_models.LabReport.id == report_id,
+            lims_models.LabReport.lab_id == lab_id,
+            lims_models.LabReport.is_deleted.is_(False),
+        )
+        .with_for_update()
+        .first()
+    )
     if not report:
         raise HTTPException(404, detail="Report not found")
     guard = ClinicalCommandGuard(
-        db, actor_user_id=current_user.id, lab_id=lab_id, actor_role=current_user.role,
+        db,
+        actor_user_id=current_user.id,
+        lab_id=lab_id,
+        actor_role=current_user.role,
     )
     version_before = report.version
     state_before = report.status
-    guard.require_expected_version(if_match, current_version=version_before, resource_name="laboratory report")
+    guard.require_expected_version(
+        if_match, current_version=version_before, resource_name="laboratory report"
+    )
     key = guard.require_idempotency_key(idempotency_key)
     if current_user.role not in {"master_admin", "admin", "lab_admin"}:
         guard.reject(
-            operation="report.correct", resource_type="lims_report", resource_id=report.id,
-            state_before=state_before, version_before=version_before, reason="senior_authority_required",
+            operation="report.correct",
+            resource_type="lims_report",
+            resource_id=report.id,
+            state_before=state_before,
+            version_before=version_before,
+            reason="senior_authority_required",
         )
         db.commit()
-        raise HTTPException(403, detail="Senior laboratory authority is required to correct a report")
+        raise HTTPException(
+            403, detail="Senior laboratory authority is required to correct a report"
+        )
     receipt = guard.claim(
-        operation="report.correct", resource_type="lims_report", resource_id=report.id,
-        idempotency_key=key, payload=data,
+        operation="report.correct",
+        resource_type="lims_report",
+        resource_id=report.id,
+        idempotency_key=key,
+        payload=data,
     )
     try:
         report = ReportService.correct(db, report, str(data.get("reason", "")), current_user.id)
         guard.complete(
-            receipt, resource_type="lims_report", resource_id=report.id,
-            state_before=state_before, state_after=report.status,
-            version_before=version_before, version_after=report.version,
+            receipt,
+            resource_type="lims_report",
+            resource_id=report.id,
+            state_before=state_before,
+            state_after=report.status,
+            version_before=version_before,
+            version_after=report.version,
             reason=report.correction_reason,
         )
         db.commit()
     except Exception as exc:
         db.rollback()
         guard.reject(
-            operation="report.correct", resource_type="lims_report", resource_id=report_id,
-            state_before=state_before, version_before=version_before, reason=str(exc),
+            operation="report.correct",
+            resource_type="lims_report",
+            resource_id=report_id,
+            state_before=state_before,
+            version_before=version_before,
+            reason=str(exc),
         )
         db.commit()
         raise HTTPException(422, detail=str(exc)) from exc
@@ -2053,18 +2351,26 @@ def report_fhir(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    report = db.query(lims_models.LabReport).filter(
-        lims_models.LabReport.id == report_id,
-        lims_models.LabReport.lab_id == _lab_id(current_user),
-    ).first()
+    report = (
+        db.query(lims_models.LabReport)
+        .filter(
+            lims_models.LabReport.id == report_id,
+            lims_models.LabReport.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not report:
         raise HTTPException(404, detail="Report not found")
 
     # Get associated results
-    results = db.query(lims_models.Result).filter(
-        lims_models.Result.order_id == report.order_id,
-        lims_models.Result.lab_id == _lab_id(current_user),
-    ).all()
+    results = (
+        db.query(lims_models.Result)
+        .filter(
+            lims_models.Result.order_id == report.order_id,
+            lims_models.Result.lab_id == _lab_id(current_user),
+        )
+        .all()
+    )
 
     return report_to_fhir_diagnostic(report, results)
 
@@ -2081,18 +2387,27 @@ def receive_astm(
     db: Session = Depends(get_db),
 ):
     """Receive and parse an ASTM E1394 message from an instrument."""
-    inst = db.query(lims_models.Instrument).filter(
-        lims_models.Instrument.id == data.instrument_id,
-        lims_models.Instrument.lab_id == _lab_id(current_user),
-    ).first()
+    inst = (
+        db.query(lims_models.Instrument)
+        .filter(
+            lims_models.Instrument.id == data.instrument_id,
+            lims_models.Instrument.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not inst:
         raise HTTPException(404, detail="Instrument not found")
 
     results = parse_astm_message(data.raw_message)
     return {
         "parsed_results": [
-            {"specimen_id": r.specimen_id, "test_code": r.test_code,
-             "value": r.value, "unit": r.unit, "flag": r.flag}
+            {
+                "specimen_id": r.specimen_id,
+                "test_code": r.test_code,
+                "value": r.value,
+                "unit": r.unit,
+                "flag": r.flag,
+            }
             for r in results
         ],
         "count": len(results),
@@ -2106,18 +2421,27 @@ def receive_hl7(
     db: Session = Depends(get_db),
 ):
     """Receive and parse an HL7 ORU^R01 message from an instrument."""
-    inst = db.query(lims_models.Instrument).filter(
-        lims_models.Instrument.id == data.instrument_id,
-        lims_models.Instrument.lab_id == _lab_id(current_user),
-    ).first()
+    inst = (
+        db.query(lims_models.Instrument)
+        .filter(
+            lims_models.Instrument.id == data.instrument_id,
+            lims_models.Instrument.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not inst:
         raise HTTPException(404, detail="Instrument not found")
 
     results = parse_oru_message(data.raw_message)
     return {
         "parsed_results": [
-            {"specimen_id": r.specimen_id, "test_code": r.test_code,
-             "value": r.value, "unit": r.unit, "abnormal_flag": r.abnormal_flag}
+            {
+                "specimen_id": r.specimen_id,
+                "test_code": r.test_code,
+                "value": r.value,
+                "unit": r.unit,
+                "abnormal_flag": r.abnormal_flag,
+            }
             for r in results
         ],
         "count": len(results),
@@ -2134,10 +2458,14 @@ def simulate_device_message(
     db: Session = Depends(get_db),
 ):
     """Simulate a device message for testing."""
-    inst = db.query(lims_models.Instrument).filter(
-        lims_models.Instrument.id == instrument_id,
-        lims_models.Instrument.lab_id == _lab_id(current_user),
-    ).first()
+    inst = (
+        db.query(lims_models.Instrument)
+        .filter(
+            lims_models.Instrument.id == instrument_id,
+            lims_models.Instrument.lab_id == _lab_id(current_user),
+        )
+        .first()
+    )
     if not inst:
         raise HTTPException(404, detail="Instrument not found")
 
@@ -2158,8 +2486,13 @@ def simulate_device_message(
         "protocol": protocol,
         "raw_message": raw,
         "parsed": [
-            {"specimen_id": r.specimen_id if hasattr(r, "specimen_id") else getattr(r, "specimen_id", ""),
-             "test_code": r.test_code, "value": r.value}
+            {
+                "specimen_id": r.specimen_id
+                if hasattr(r, "specimen_id")
+                else getattr(r, "specimen_id", ""),
+                "test_code": r.test_code,
+                "value": r.value,
+            }
             for r in parsed
         ],
     }
@@ -2180,10 +2513,15 @@ def run_auto_validation(
 ):
     """Reject automatic clinical validation until a governed policy is approved."""
     _require_phase1_capability("phase1.lims.result_approval", current_user, db)
-    result = db.query(lims_models.Result).filter(
-        lims_models.Result.id == result_id,
-        lims_models.Result.lab_id == _lab_id(current_user),
-    ).with_for_update().first()
+    result = (
+        db.query(lims_models.Result)
+        .filter(
+            lims_models.Result.id == result_id,
+            lims_models.Result.lab_id == _lab_id(current_user),
+        )
+        .with_for_update()
+        .first()
+    )
     if not result:
         raise HTTPException(404, detail="Result not found")
 
@@ -2227,6 +2565,7 @@ def process_critical_alert(
     """Record a critical escalation; external notification delivery is not implied."""
     _require_phase1_capability("phase1.lims.critical_alerts", current_user, db)
     from .workflows import process_critical_result
+
     response = process_critical_result(db, result_id, _lab_id(current_user), current_user.id)
     if response.get("status") in {"escalated", "incident_review_required"}:
         db.commit()
@@ -2248,21 +2587,27 @@ def acknowledge_critical_result(
     if not isinstance(current_user, LabUser) or current_user.lab_id is None:
         raise HTTPException(403, detail="An institutional clinician account is required")
     if current_user.role not in {"doctor", "pathologist"}:
-        raise HTTPException(403, detail="A treating clinician or pathologist must acknowledge critical results")
+        raise HTTPException(
+            403, detail="A treating clinician or pathologist must acknowledge critical results"
+        )
     rate_limit_user(request, current_user.id, max_per_minute=5)
 
-    result = db.query(lims_models.Result).filter(
-        lims_models.Result.id == result_id,
-        lims_models.Result.lab_id == _lab_id(current_user),
-        lims_models.Result.is_deleted.is_(False),
-    ).with_for_update().first()
+    result = (
+        db.query(lims_models.Result)
+        .filter(
+            lims_models.Result.id == result_id,
+            lims_models.Result.lab_id == _lab_id(current_user),
+            lims_models.Result.is_deleted.is_(False),
+        )
+        .with_for_update()
+        .first()
+    )
     if not result:
         raise HTTPException(404, detail="Result not found")
 
     try:
-        password_valid = (
-            len(data.password.encode("utf-8")) <= 72
-            and verify_password(data.password, current_user.password_hash)
+        password_valid = len(data.password.encode("utf-8")) <= 72 and verify_password(
+            data.password, current_user.password_hash
         )
     except (TypeError, ValueError):
         password_valid = False
@@ -2412,47 +2757,79 @@ def lims_dashboard(
 ):
     lab_id = _lab_id(current_user)
 
-    specimens_total = db.query(lims_models.Specimen).filter(
-        lims_models.Specimen.lab_id == lab_id,
-        not lims_models.Specimen.is_deleted,
-    ).count()
+    specimens_total = (
+        db.query(lims_models.Specimen)
+        .filter(
+            lims_models.Specimen.lab_id == lab_id,
+            not lims_models.Specimen.is_deleted,
+        )
+        .count()
+    )
 
     specimens_by_status = {}
     for status_val in ["collected", "received", "processing", "analyzing", "analyzed", "released"]:
-        specimens_by_status[status_val] = db.query(lims_models.Specimen).filter(
-            lims_models.Specimen.lab_id == lab_id,
-            lims_models.Specimen.status == status_val,
-        ).count()
+        specimens_by_status[status_val] = (
+            db.query(lims_models.Specimen)
+            .filter(
+                lims_models.Specimen.lab_id == lab_id,
+                lims_models.Specimen.status == status_val,
+            )
+            .count()
+        )
 
-    results_pending_validation = db.query(lims_models.Result).filter(
-        lims_models.Result.lab_id == lab_id,
-        lims_models.Result.validation_status == "pending",
-    ).count()
+    results_pending_validation = (
+        db.query(lims_models.Result)
+        .filter(
+            lims_models.Result.lab_id == lab_id,
+            lims_models.Result.validation_status == "pending",
+        )
+        .count()
+    )
 
-    results_critical = db.query(lims_models.Result).filter(
-        lims_models.Result.lab_id == lab_id,
-        lims_models.Result.is_critical,
-    ).count()
+    results_critical = (
+        db.query(lims_models.Result)
+        .filter(
+            lims_models.Result.lab_id == lab_id,
+            lims_models.Result.is_critical,
+        )
+        .count()
+    )
 
-    instruments_online = db.query(lims_models.Instrument).filter(
-        lims_models.Instrument.lab_id == lab_id,
-        lims_models.Instrument.status == "online",
-    ).count()
+    instruments_online = (
+        db.query(lims_models.Instrument)
+        .filter(
+            lims_models.Instrument.lab_id == lab_id,
+            lims_models.Instrument.status == "online",
+        )
+        .count()
+    )
 
-    instruments_total = db.query(lims_models.Instrument).filter(
-        lims_models.Instrument.lab_id == lab_id,
-        not lims_models.Instrument.is_deleted,
-    ).count()
+    instruments_total = (
+        db.query(lims_models.Instrument)
+        .filter(
+            lims_models.Instrument.lab_id == lab_id,
+            not lims_models.Instrument.is_deleted,
+        )
+        .count()
+    )
 
-    qc_warnings = db.query(lims_models.IQC).filter(
-        lims_models.IQC.lab_id == lab_id,
-        lims_models.IQC.status.in_(["warning", "out_of_control"]),
-    ).count()
+    qc_warnings = (
+        db.query(lims_models.IQC)
+        .filter(
+            lims_models.IQC.lab_id == lab_id,
+            lims_models.IQC.status.in_(["warning", "out_of_control"]),
+        )
+        .count()
+    )
 
-    low_stock = db.query(lims_models.Reagent).filter(
-        lims_models.Reagent.lab_id == lab_id,
-        lims_models.Reagent.current_quantity <= lims_models.Reagent.minimum_quantity,
-    ).count()
+    low_stock = (
+        db.query(lims_models.Reagent)
+        .filter(
+            lims_models.Reagent.lab_id == lab_id,
+            lims_models.Reagent.current_quantity <= lims_models.Reagent.minimum_quantity,
+        )
+        .count()
+    )
 
     return {
         "specimens": {
