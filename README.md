@@ -25,9 +25,7 @@ from order entry and specimen tracking to result reporting and instrument
 integration — with Arabic-first UX, offline capability, and enterprise-grade
 security.
 
-The platform has evolved from a single-laboratory LIMS into a national-scale
-healthcare ecosystem supporting EHR, pharmacy, radiology, nursing, hospital
-operations, clinical decision support, data intelligence, and citizen health services.
+GULA began with laboratory operations and is being developed toward a connected national healthcare platform. EHR, pharmacy, radiology, nursing, hospital operations, public health, insurance, and citizen services are target domains at different maturity levels. Their presence in the repository does not mean the workflows are complete or approved for production.
 
 ## Problem Statement
 
@@ -49,7 +47,10 @@ offline-capable, self-hosted design.
 
 ## Features
 
-### Primary Product — GULA LIS
+> **Maturity note:** The capability groups below mix implemented, partially implemented, and planned domains. They are not a certification that every workflow is live or production-ready. Current maturity must be checked against the national product scope and release evidence before operational use.
+
+
+### First Operational Anchor — GULA LIS
 - Unified account with role- and organization-scoped access for patients, laboratory staff, physicians, institution administrators, and system administrators
 - Arabic-first web interface with English switching and complete RTL/LTR support
 - Real-time operational dashboard for orders, samples, pending results, critical alerts, and audited activity
@@ -67,7 +68,7 @@ offline-capable, self-hosted design.
 - Medication management and CPOE
 - Clinical decision support
 
-### National Platform Modules
+### Target National Platform Domains
 - **Hospital Desktop** — ADT, ward rounds, resource management
 - **Nursing Platform** — Clinical care, medication administration, handover
 - **Pharmacy Platform** — Drug catalog, e-prescription, inventory
