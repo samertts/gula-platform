@@ -127,6 +127,24 @@ async def test_lock_account_creates_permanent_lock_that_authentication_cannot_cl
 
 
 @pytest.mark.asyncio
+async def test_future_lock_expiry_denies_login_even_if_lock_flags_are_inconsistent(monkeypatch):
+    account = _account(locked_until=datetime.now(UTC) + timedelta(minutes=2), is_locked=False)
+    account.status = AccountStatus.active.value
+    repository = _Repository(account)
+    monkeypatch.setattr(account_service_module, "AccountRepository", lambda session: repository)
+    monkeypatch.setattr(account_service_module, "verify_password", lambda password, hashed: True)
+
+    result = await AccountService(SimpleNamespace()).authenticate(
+        "person@example.com", "valid-password"
+    )
+
+    assert result is None
+    assert account.status == AccountStatus.active.value
+    assert account.is_locked is False
+    repository.session.flush.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_inconsistent_active_but_locked_account_fails_closed(monkeypatch):
     account = _account(locked_until=datetime.now(UTC) - timedelta(seconds=1), is_locked=True)
     account.status = AccountStatus.active.value
