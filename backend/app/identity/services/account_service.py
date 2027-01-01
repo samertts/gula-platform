@@ -103,9 +103,13 @@ class AccountService:
         password_is_valid = verify_password(password, account.password_hash or _DUMMY_HASH)
 
         if account.is_locked or account.status == AccountStatus.locked.value:
-            if account.locked_until and account.locked_until > datetime.now(UTC):
+            now = datetime.now(UTC)
+            # No expiry means an administrative/permanent lock. Only finite
+            # lockouts created by failed-login policy may auto-expire.
+            if account.locked_until is None or account.locked_until > now:
                 return None
             AccountLifecycleService.transition(account, AccountStatus.active)
+            account.lock_reason = None
             account.failed_login_attempts = 0
             await self.repo.session.flush()
 
