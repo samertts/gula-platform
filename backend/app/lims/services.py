@@ -492,6 +492,14 @@ class ResultService:
             .first()
         )
         if existing is not None:
+            if existing.validated_by != user_id:
+                raise ValueError(
+                    "This critical result has already been acknowledged by another clinician"
+                )
+            if existing.signature_data != signature_hash.strip():
+                raise ValueError(
+                    "The existing critical acknowledgement cannot be replaced or altered"
+                )
             return result
 
         now = datetime.now(UTC)
