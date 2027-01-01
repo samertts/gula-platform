@@ -10,6 +10,8 @@ All routes are prefixed with /lims and follow existing GULA patterns:
 from __future__ import annotations
 
 from datetime import datetime
+import hashlib
+import hmac
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
@@ -17,6 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app._compat import UTC
+from app.config import SECRET_KEY
 from app.clinical.command_guard import ClinicalCommandGuard
 from app.core.release_capabilities import (
     phase1_policy_from_environment,
@@ -25,6 +28,7 @@ from app.core.release_capabilities import (
 from app.database import get_db
 from app.models.lab_order import LabOrder
 from app.models.lab_user import LabUser
+from app.security.auth import verify_password
 from app.security.dependencies import get_current_user, require_permission
 from app.services.audit_service import log_action
 
@@ -113,7 +117,7 @@ class ResultValidateRequest(BaseModel):
 
 class CriticalAcknowledgementRequest(BaseModel):
     notes: str
-    signature_hash: str
+    password: str
 
 
 class IQCRunRequest(BaseModel):
@@ -2250,6 +2254,9 @@ def acknowledge_critical_result(
     if not result:
         raise HTTPException(404, detail="Result not found")
 
+    if not verify_password(data.password, current_user.password_hash):
+        raise HTTPException(403, detail="Clinician reauthentication failed")
+
     guard = ClinicalCommandGuard(
         db,
         actor_user_id=current_user.id,
@@ -2268,12 +2275,30 @@ def acknowledge_critical_result(
         payload=data.model_dump(),
     )
     try:
+        # Bind the reauthenticated clinician, result version, and acknowledgement note.
+        # The server HMAC records this exact acknowledgement context; it is not a
+        # third-party qualified electronic certificate or a claim of non-repudiation.
+        signature_payload = "\\n".join(
+            (
+                "GULA-CRITICAL-ACK-V1",
+                str(_lab_id(current_user)),
+                str(current_user.id),
+                str(result.id),
+                str(version_before),
+                data.notes.strip(),
+            ),
+        )
+        signature_hash = hmac.new(
+            SECRET_KEY.encode("utf-8"),
+            signature_payload.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
         result = ResultService.acknowledge_critical(
             db,
             result,
             current_user.id,
             data.notes,
-            data.signature_hash,
+            signature_hash,
         )
         guard.complete(
             receipt,
@@ -2301,7 +2326,13 @@ def acknowledge_critical_result(
             raise
         raise HTTPException(422, detail=str(exc)) from exc
     db.refresh(result)
-    return {"status": "acknowledged", "result_id": result.id, "version": result.version}
+    return {
+        "status": "acknowledged",
+        "result_id": result.id,
+        "version": result.version,
+        "clinician_reauthenticated": True,
+        "signature_record": "server_hmac_sha256",
+    }
 
 
 # ===========================================================================
