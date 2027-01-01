@@ -11,6 +11,7 @@ from app.identity.models.account import Account, AccountStatus, AccountType
 from app.identity.repositories.account_repository import AccountRepository
 from app.identity.services.account_lifecycle_service import AccountLifecycleService
 from app.security.auth import _DUMMY_HASH, hash_password, verify_password
+from app.security.login_protection import is_locked as is_lockout_active
 
 PASSWORD_MIN_LENGTH = 12
 ACCOUNT_LOCKOUT_THRESHOLD = 5
@@ -104,7 +105,7 @@ class AccountService:
         now = datetime.now(UTC)
 
         # A future lock expiry denies login even if legacy state flags disagree.
-        if account.locked_until is not None and account.locked_until > now:
+        if is_lockout_active(account, now=now):
             return None
 
         if account.is_locked or account.status == AccountStatus.locked.value:
