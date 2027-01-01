@@ -11,7 +11,6 @@ from app.identity.repositories.base import IdentityRepositoryBase
 
 
 class AccountRepository(IdentityRepositoryBase[Account]):
-
     model_class = Account
 
     async def find_by_login(self, login: str) -> Account | None:
@@ -83,9 +82,12 @@ class AccountRepository(IdentityRepositoryBase[Account]):
         return cast(str | None, result.scalar_one_or_none())
 
     async def find_human_by_person_id(self, person_id: str) -> Account | None:
-        stmt = select(self.model_class).where(
-            self.model_class.person_id == person_id,
-            self.model_class.account_type == AccountType.human.value,
+        stmt = (
+            select(self.model_class)
+            .where(
+                self.model_class.person_id == person_id,
+                self.model_class.account_type == AccountType.human.value,
+            )
         )
         result = await self.session.execute(stmt)
         # The database unique constraint is the invariant. scalar_one_or_none also
