@@ -26,6 +26,9 @@ class _AccountRepository:
     async def find_human_by_person_id(self, person_id):
         return None
 
+    async def validate_nonhuman_identity(self, identity_id, account_type):
+        return True
+
     async def create(self, account):
         return account
 
@@ -137,6 +140,42 @@ async def test_non_human_account_does_not_claim_a_person_record(monkeypatch):
     )
     assert result.person_id is None
     assert result.account_type == AccountType.service.value
+
+
+@pytest.mark.asyncio
+async def test_nonhuman_account_rejects_citizen_or_unverified_identity(monkeypatch):
+    class InvalidNonhumanIdentityRepository(_AccountRepository):
+        async def validate_nonhuman_identity(self, identity_id, account_type):
+            return False
+
+    monkeypatch.setattr(
+        account_service_module, "AccountRepository", InvalidNonhumanIdentityRepository
+    )
+    with pytest.raises(ValueError, match="matching machine or enterprise type"):
+        await AccountService(SimpleNamespace()).create_account(
+            identity_id="citizen-identity",
+            account_type=AccountType.service,
+            username="integration-service",
+        )
+
+
+@pytest.mark.asyncio
+async def test_nonhuman_account_accepts_matching_verified_identity(monkeypatch):
+    class ValidNonhumanIdentityRepository(_AccountRepository):
+        async def validate_nonhuman_identity(self, identity_id, account_type):
+            return identity_id == "machine-identity" and account_type == AccountType.machine
+
+    monkeypatch.setattr(
+        account_service_module, "AccountRepository", ValidNonhumanIdentityRepository
+    )
+    result = await AccountService(SimpleNamespace()).create_account(
+        identity_id="machine-identity",
+        account_type=AccountType.machine,
+        username="analyzer-agent",
+    )
+
+    assert result.account_type == AccountType.machine.value
+    assert result.person_id is None
 
 
 @pytest.mark.asyncio
