@@ -36,10 +36,32 @@ class WorkspaceStateError(ValueError):
 
 
 LEGAL_WORKSPACE_TRANSITIONS: dict[str, frozenset[str]] = {
-    WorkspaceStatus.provisioning.value: frozenset({WorkspaceStatus.active.value, WorkspaceStatus.deactivated.value}),
-    WorkspaceStatus.active.value: frozenset({WorkspaceStatus.restricted.value, WorkspaceStatus.suspended.value, WorkspaceStatus.archived.value, WorkspaceStatus.deactivated.value}),
-    WorkspaceStatus.restricted.value: frozenset({WorkspaceStatus.active.value, WorkspaceStatus.suspended.value, WorkspaceStatus.archived.value, WorkspaceStatus.deactivated.value}),
-    WorkspaceStatus.suspended.value: frozenset({WorkspaceStatus.active.value, WorkspaceStatus.archived.value, WorkspaceStatus.deactivated.value}),
+    WorkspaceStatus.provisioning.value: frozenset(
+        {WorkspaceStatus.active.value, WorkspaceStatus.deactivated.value}
+    ),
+    WorkspaceStatus.active.value: frozenset(
+        {
+            WorkspaceStatus.restricted.value,
+            WorkspaceStatus.suspended.value,
+            WorkspaceStatus.archived.value,
+            WorkspaceStatus.deactivated.value,
+        }
+    ),
+    WorkspaceStatus.restricted.value: frozenset(
+        {
+            WorkspaceStatus.active.value,
+            WorkspaceStatus.suspended.value,
+            WorkspaceStatus.archived.value,
+            WorkspaceStatus.deactivated.value,
+        }
+    ),
+    WorkspaceStatus.suspended.value: frozenset(
+        {
+            WorkspaceStatus.active.value,
+            WorkspaceStatus.archived.value,
+            WorkspaceStatus.deactivated.value,
+        }
+    ),
     WorkspaceStatus.archived.value: frozenset(),
     WorkspaceStatus.deactivated.value: frozenset(),
 }
@@ -66,7 +88,9 @@ class WorkspaceService:
         ):
             return None
         key = self.citizen_key(account.id)
-        result = await self.session.execute(select(Workspace).where(Workspace.workspace_key == key))
+        result = await self.session.execute(
+            select(Workspace).where(Workspace.workspace_key == key)
+        )
         existing = result.scalar_one_or_none()
         if existing:
             return existing
@@ -97,7 +121,9 @@ class WorkspaceService:
         )
         return workspace
 
-    async def ensure_professional_workspace(self, account: Account, professional_type: str) -> Workspace | None:
+    async def ensure_professional_workspace(
+        self, account: Account, professional_type: str
+    ) -> Workspace | None:
         if (
             account.account_type != AccountType.human.value
             or account.status != AccountStatus.active.value
@@ -107,7 +133,9 @@ class WorkspaceService:
         ):
             return None
         key = self.professional_key(account.id, professional_type)
-        result = await self.session.execute(select(Workspace).where(Workspace.workspace_key == key))
+        result = await self.session.execute(
+            select(Workspace).where(Workspace.workspace_key == key)
+        )
         existing = result.scalar_one_or_none()
         if existing:
             return existing
@@ -128,7 +156,9 @@ class WorkspaceService:
         await self.session.flush()
         return workspace
 
-    async def ensure_verified_professional_workspaces(self, account: Account) -> list[Workspace]:
+    async def ensure_verified_professional_workspaces(
+        self, account: Account
+    ) -> list[Workspace]:
         if (
             account.account_type != AccountType.human.value
             or account.status != AccountStatus.active.value
@@ -203,14 +233,18 @@ class WorkspaceService:
         organization_result = await self.session.execute(
             select(Workspace).where(
                 Workspace.organization_id.in_(organization_ids.union(ownership_ids)),
-                Workspace.status.in_([WorkspaceStatus.active.value, WorkspaceStatus.restricted.value]),
+                Workspace.status.in_(
+                    [WorkspaceStatus.active.value, WorkspaceStatus.restricted.value]
+                ),
             ),
         )
         for workspace in organization_result.scalars().all():
             workspaces[workspace.id] = workspace
         return list(workspaces.values())
 
-    async def switch(self, account: Account, session_id: str, workspace_id: str) -> WorkspaceSessionContext:
+    async def switch(
+        self, account: Account, session_id: str, workspace_id: str
+    ) -> WorkspaceSessionContext:
         if (
             account.status != AccountStatus.active.value
             or not account.is_active
@@ -246,14 +280,19 @@ class WorkspaceService:
 
     async def _professional_eligible(self, account_id: str, professional_type: str) -> bool:
         result = await self.session.execute(
-            select(VerificationRecord.id).where(
+            select(VerificationRecord.id)
+            .where(
                 VerificationRecord.account_id == account_id,
                 VerificationRecord.record_type == VerificationRecordType.professional.value,
                 VerificationRecord.professional_type == professional_type,
                 VerificationRecord.status == VerificationRecordStatus.verified.value,
-                or_(VerificationRecord.expires_at.is_(None), VerificationRecord.expires_at > datetime.now(UTC)),
+                or_(
+                    VerificationRecord.expires_at.is_(None),
+                    VerificationRecord.expires_at > datetime.now(UTC),
+                ),
                 VerificationRecord.is_active.is_(True),
-            ).limit(1),
+            )
+            .limit(1),
         )
         return result.scalar_one_or_none() is not None
 
