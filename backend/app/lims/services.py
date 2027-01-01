@@ -6,6 +6,8 @@ emit outbox events for async consumers, and enforce state machine rules.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 from datetime import datetime
 from typing import Any
 
@@ -13,6 +15,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app._compat import UTC
+from app.config import AUDIT_ANCHOR_KEY
 from app.models.lab_order import LabOrder
 from app.models.patient import Patient
 from app.services.audit_service import log_action
@@ -417,6 +420,25 @@ class ResultService:
                     "Critical-result acknowledgement signature record is missing, revoked, "
                     "expired, or does not match the acknowledgement"
                 )
+            if acknowledgement.validated_at is None or not acknowledgement.notes:
+                raise ValueError("Critical-result acknowledgement is missing signed context")
+            signature_payload = "\n".join(
+                (
+                    "GULA-CRITICAL-ACK-V1",
+                    str(result.lab_id),
+                    str(acknowledgement.validated_by),
+                    str(result.id),
+                    acknowledgement.validated_at.isoformat(),
+                    acknowledgement.notes.strip(),
+                ),
+            )
+            expected_signature = hmac.new(
+                AUDIT_ANCHOR_KEY.encode("utf-8"),
+                signature_payload.encode("utf-8"),
+                hashlib.sha256,
+            ).hexdigest()
+            if not hmac.compare_digest(expected_signature, acknowledgement.signature_data):
+                raise ValueError("Critical-result acknowledgement HMAC verification failed")
         if not signature_data:
             raise ValueError("A validation signature is required")
         now = datetime.now(UTC)
@@ -458,6 +480,7 @@ class ResultService:
         user_id: int,
         notes: str,
         signature_hash: str,
+        acknowledged_at: datetime | None = None,
     ) -> Result:
         """Persist a separate clinician acknowledgement for a critical result."""
         if not (result.is_critical or result.is_panic):
@@ -502,7 +525,7 @@ class ResultService:
                 )
             return result
 
-        now = datetime.now(UTC)
+        now = acknowledged_at or datetime.now(UTC)
         db.add(
             ResultValidation(
                 result_id=result.id,
