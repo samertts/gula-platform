@@ -96,6 +96,149 @@ updates:
       - dependency-type: "production"
         update-types: ["version-update:semver-patch"]
 
+  # Additional Node.js projects with committed lockfiles. Keep security fixes
+  # as separate PRs so each change can be validated and rolled back safely.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Baghdad"
+    open-pull-requests-limit: 10
+    labels: ["dependencies", "automated", "javascript", "root"]
+    reviewers: ["samertts"]
+
+  - package-ecosystem: "npm"
+    directory: "/mobile-expo/"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Baghdad"
+    open-pull-requests-limit: 10
+    labels: ["dependencies", "automated", "javascript", "mobile-expo"]
+    reviewers: ["samertts"]
+
+  - package-ecosystem: "npm"
+    directory: "/apps/gula-platform-ui-refresh/"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Baghdad"
+    open-pull-requests-limit: 10
+    labels: ["dependencies", "automated", "javascript", "ui-refresh"]
+    reviewers: ["samertts"]
+
+  - package-ecosystem: "npm"
+    directory: "/apps/gula-web-suite/"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Baghdad"
+    open-pull-requests-limit: 10
+    labels: ["dependencies", "automated", "javascript", "web-suite"]
+    reviewers: ["samertts"]
+
+  - package-ecosystem: "npm"
+    directory: "/contracts/sdk/typescript/"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Baghdad"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "automated", "javascript", "typescript-sdk"]
+    reviewers: ["samertts"]
+
+  - package-ecosystem: "npm"
+    directory: "/platform/ui/"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Baghdad"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "automated", "javascript", "platform-ui"]
+    reviewers: ["samertts"]
+
+  - package-ecosystem: "npm"
+    directory: "/platform/apps/pharmacy/"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Baghdad"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "automated", "javascript", "pharmacy"]
+    reviewers: ["samertts"]
+
+  # Python lock/manifests not covered by the existing backend entry.
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Baghdad"
+    open-pull-requests-limit: 10
+    labels: ["dependencies", "automated", "python"]
+    reviewers: ["samertts"]
+
+  - package-ecosystem: "pip"
+    directory: "/edge_agent/"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Baghdad"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "automated", "python", "edge-agent"]
+    reviewers: ["samertts"]
+
+  - package-ecosystem: "pip"
+    directory: "/hospital_desktop/"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Baghdad"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "automated", "python", "desktop"]
+    reviewers: ["samertts"]
+
+  - package-ecosystem: "pip"
+    directory: "/nhop-platform/"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Baghdad"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "automated", "python", "nhop"]
+    reviewers: ["samertts"]
+
+  - package-ecosystem: "pip"
+    directory: "/platform/"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Baghdad"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "automated", "python", "platform"]
+    reviewers: ["samertts"]
+
+  - package-ecosystem: "pip"
+    directory: "/services/device_bridge/"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Baghdad"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "automated", "python", "device-bridge"]
+    reviewers: ["samertts"]
+
+  - package-ecosystem: "pip"
+    directory: "/shared/"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Baghdad"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "automated", "python", "shared"]
+    reviewers: ["samertts"]
+
   # ============================================================================
   # Docker — Backend image
   # ============================================================================

@@ -171,7 +171,7 @@ services:
       sentinel parallel-syncs gula-redis 1' > /tmp/sentinel.conf
       && redis-sentinel /tmp/sentinel.conf"
     ports:
-      - "26379:26379"
+      - "127.0.0.1:26379:26379"
     depends_on:
       - redis
       - redis-replica
@@ -188,8 +188,8 @@ services:
     container_name: gula-clickhouse
     restart: always
     ports:
-      - "8123:8123"
-      - "9001:9000"
+      - "127.0.0.1:8123:8123"
+      - "127.0.0.1:9001:9000"
     volumes:
       - clickhouse-data:/var/lib/clickhouse
       - ./config/clickhouse/init.sql:/docker-entrypoint-initdb.d/init.sql
@@ -352,8 +352,8 @@ services:
       MINIO_PROMETHEUS_AUTH_TYPE: public
       MINIO_UPDATE: "off"
     ports:
-      - "9003:9000"
-      - "9002:9002"
+      - "127.0.0.1:9003:9000"
+      - "127.0.0.1:9002:9002"
     volumes:
       - minio-data:/data
     networks:
@@ -402,7 +402,7 @@ services:
       KC_HOSTNAME_STRICT: "false"
       KC_HTTP_ENABLED: "true"
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
     depends_on:
       postgres-primary:
         condition: service_healthy
@@ -425,7 +425,7 @@ services:
       VAULT_ADDR: http://0.0.0.0:8200
       VAULT_LOG_LEVEL: warn
     ports:
-      - "8200:8200"
+      - "127.0.0.1:8200:8200"
     volumes:
       - vault-data:/vault/data
       - ./config/vault/vault.hcl:/vault/config/vault.hcl
@@ -452,7 +452,7 @@ services:
       - '--storage.tsdb.retention.time=30d'
       - '--web.enable-lifecycle'
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
       - prometheus-data:/prometheus
@@ -468,7 +468,7 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
       GF_INSTALL_PLUGINS: grafana-piechart-panel,grafana-worldmap-panel
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - grafana-data:/var/lib/grafana
       - ./config/grafana/provisioning:/etc/grafana/provisioning
@@ -484,7 +484,7 @@ services:
     restart: always
     command: -config.file=/etc/loki/local-config.yaml
     ports:
-      - "3100:3100"
+      - "127.0.0.1:3100:3100"
     volumes:
       - ./config/loki/loki-config.yml:/etc/loki/local-config.yaml
       - loki-data:/loki
@@ -510,10 +510,10 @@ services:
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
     ports:
-      - "16686:16686"
-      - "14268:14268"
-      - "4317:4317"
-      - "4318:4318"
+      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:14268:14268"
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
     networks:
       - gula-net
 
@@ -832,4 +832,3 @@ networks:
     ipam:
       config:
         - subnet: 172.20.0.0/16
-

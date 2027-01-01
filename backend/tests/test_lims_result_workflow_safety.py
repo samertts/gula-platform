@@ -1,0 +1,119 @@
+from __future__ import annotations
+
+from datetime import date, timedelta
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from app.lims.models import ReferenceRangeDef
+from app.lims.services import ResultService
+from app.lims.workflows import auto_validate_result
+
+
+def _session() -> Session:
+    engine = create_engine("sqlite:///:memory:")
+    ReferenceRangeDef.__table__.create(engine)
+    return Session(engine)
+
+
+def test_valid_reference_range_flags_critical_value_but_never_auto_validates() -> None:
+    db = _session()
+    db.add(
+        ReferenceRangeDef(
+            test_code="SYNTH",
+            lab_id=7,
+            instrument_id=11,
+            method=None,
+            unit="mmol/L",
+            ref_range_low=3.5,
+            ref_range_high=5.5,
+            critical_high=7.0,
+            is_active=True,
+            is_deleted=False,
+            effective_from=date.today() - timedelta(days=1),
+        )
+    )
+    db.commit()
+
+    result = auto_validate_result(
+        db,
+        7.5,
+        "SYNTH",
+        lab_id=7,
+        instrument_id=11,
+        unit="mmol/L",
+    )
+
+    assert result["range_found"] is True
+    assert result["flags"] == ["high", "critical_high"]
+    assert result["validation_status"] == "flagged"
+    assert result["auto_validated"] is False
+    db.close()
+
+
+def test_reference_range_is_not_applied_to_wrong_unit_or_instrument() -> None:
+    db = _session()
+    db.add(
+        ReferenceRangeDef(
+            test_code="SYNTH",
+            lab_id=7,
+            instrument_id=11,
+            method=None,
+            unit="mmol/L",
+            ref_range_low=3.5,
+            ref_range_high=5.5,
+            is_active=True,
+            is_deleted=False,
+        )
+    )
+    db.commit()
+
+    wrong_unit = auto_validate_result(
+        db, 99.0, "SYNTH", lab_id=7, instrument_id=11, unit="mg/dL"
+    )
+    wrong_instrument = auto_validate_result(
+        db, 99.0, "SYNTH", lab_id=7, instrument_id=12, unit="mmol/L"
+    )
+
+    assert wrong_unit["range_found"] is False
+    assert wrong_unit["flags"] == []
+    assert wrong_instrument["range_found"] is False
+    assert wrong_instrument["flags"] == []
+    assert wrong_unit["auto_validated"] is False
+    assert wrong_instrument["auto_validated"] is False
+    db.close()
+
+
+def test_manual_validation_fails_closed_without_applicable_reference_range() -> None:
+    class Query:
+        def filter(self, *_args: object) -> Query:
+            return self
+
+        def with_for_update(self) -> Query:
+            return self
+
+        def first(self) -> SimpleNamespace:
+            return SimpleNamespace(status="verified")
+
+    class FakeDB:
+        def query(self, *_args: object) -> Query:
+            return Query()
+
+    result = SimpleNamespace(
+        validation_status="pending",
+        specimen_id=31,
+        lab_id=7,
+        value_numeric=12.0,
+        ref_range_low=None,
+        ref_range_high=None,
+        ref_range_text=None,
+        is_critical=False,
+        is_panic=False,
+    )
+
+    with pytest.raises(ValueError, match="reference range"):
+        ResultService.validate_manually(
+            FakeDB(), result, user_id=17, signature_data="test-signature"
+        )

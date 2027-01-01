@@ -10,13 +10,13 @@ services:
     container_name: tempo-minio
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER must be set in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set in .env}
     volumes:
       - tempo-minio-data:/data
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     networks:
       - gula-net
 
@@ -25,12 +25,14 @@ services:
     depends_on:
       minio:
         condition: service_started
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER must be set in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set in .env}
     entrypoint: >
       /bin/sh -c "
       sleep 5;
-      /usr/bin/mc alias set tempo http://minio:9000 minioadmin minioadmin;
+      /usr/bin/mc alias set tempo http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}";
       /usr/bin/mc mb tempo/tempo-traces;
-      /usr/bin/mc policy set public tempo/tempo-traces;
       exit 0;
       "
     networks:
@@ -44,11 +46,11 @@ services:
       - ./config/tempo/tempo-config.yml:/etc/tempo.yml:ro
       - tempo-data:/tmp/tempo
     ports:
-      - "3200:3200"   # HTTP
-      - "9095:9095"   # gRPC
-      - "14250:14250" # Jaeger gRPC
-      - "4317:4317"   # OTLP gRPC
-      - "4318:4318"   # OTLP HTTP
+      - "127.0.0.1:3200:3200"   # HTTP
+      - "127.0.0.1:9095:9095"   # gRPC
+      - "127.0.0.1:14250:14250" # Jaeger gRPC
+      - "127.0.0.1:4317:4317"   # OTLP gRPC
+      - "127.0.0.1:4318:4318"   # OTLP HTTP
     depends_on:
       minio-init:
         condition: service_completed_successfully
@@ -62,7 +64,7 @@ services:
     volumes:
       - ./config/tempo/tempo-config.yml:/etc/tempo.yml:ro
     ports:
-      - "3201:3200"
+      - "127.0.0.1:3201:3200"
     depends_on:
       - tempo
     networks:
