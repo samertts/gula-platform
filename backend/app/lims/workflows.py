@@ -69,28 +69,38 @@ def auto_validate_result(
         range_query = range_query.filter(ReferenceRangeDef.lab_id == lab_id)
     else:
         result["warnings"].append("A tenant-scoped reference range is required")
-    range_query = range_query.filter(ReferenceRangeDef.instrument_id == instrument_id)
+
+    # Prefer an instrument-specific range, but permit an explicitly generic range.
+    range_query = range_query.filter(
+        (ReferenceRangeDef.instrument_id == instrument_id)
+        | ReferenceRangeDef.instrument_id.is_(None)
+    )
     # Method-specific ranges cannot be selected until method context is supplied.
     range_query = range_query.filter(ReferenceRangeDef.method.is_(None))
     if unit:
         range_query = range_query.filter(ReferenceRangeDef.unit == unit)
     else:
         result["warnings"].append("A result unit is required to resolve its reference range")
+
     if patient_gender is not None:
-        range_query = range_query.filter(ReferenceRangeDef.gender == patient_gender)
+        range_query = range_query.filter(
+            (ReferenceRangeDef.gender == patient_gender)
+            | ReferenceRangeDef.gender.is_(None)
+        )
     else:
         range_query = range_query.filter(ReferenceRangeDef.gender.is_(None))
+
     if patient_age_days is not None:
+        age_years = patient_age_days / 365.2425
         range_query = range_query.filter(
-            ReferenceRangeDef.age_min_years.is_(None),
-            ReferenceRangeDef.age_max_years.is_(None),
-            (
-                (ReferenceRangeDef.age_min_days.is_(None)) |
-                (ReferenceRangeDef.age_min_days <= patient_age_days)
-            ) & (
-                (ReferenceRangeDef.age_max_days.is_(None)) |
-                (ReferenceRangeDef.age_max_days >= patient_age_days)
-            ),
+            (ReferenceRangeDef.age_min_days.is_(None))
+            | (ReferenceRangeDef.age_min_days <= patient_age_days),
+            (ReferenceRangeDef.age_max_days.is_(None))
+            | (ReferenceRangeDef.age_max_days >= patient_age_days),
+            (ReferenceRangeDef.age_min_years.is_(None))
+            | (ReferenceRangeDef.age_min_years <= age_years),
+            (ReferenceRangeDef.age_max_years.is_(None))
+            | (ReferenceRangeDef.age_max_years >= age_years),
         )
     else:
         range_query = range_query.filter(
@@ -99,6 +109,14 @@ def auto_validate_result(
             ReferenceRangeDef.age_min_days.is_(None),
             ReferenceRangeDef.age_max_days.is_(None),
         )
+
+    # Select the narrowest available demographic/instrument definition first.
+    range_query = range_query.order_by(
+        ReferenceRangeDef.instrument_id.is_(None),
+        ReferenceRangeDef.gender.is_(None),
+        ReferenceRangeDef.age_min_days.is_(None),
+        ReferenceRangeDef.age_min_years.is_(None),
+    )
 
     ref_range = None
     if lab_id is not None and unit:
