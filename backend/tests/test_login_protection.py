@@ -86,3 +86,17 @@ def test_register_failed_login_normalizes_naive_sqlite_time() -> None:
 
     assert register_failed_login(user, now=now) is True
     assert user.locked_until == now.replace(tzinfo=UTC) + timedelta(minutes=LOCKOUT_MINUTES)
+
+
+def test_successful_login_helper_does_not_clear_permanent_administrative_lock() -> None:
+    user = SimpleNamespace(
+        failed_login_attempts=4,
+        locked_until=None,
+        is_locked=True,
+    )
+
+    register_successful_login(user)
+
+    assert user.failed_login_attempts == 0
+    assert user.locked_until is None
+    assert user.is_locked is True
