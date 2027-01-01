@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from app.lims.models import ReferenceRangeDef
+from app.lims.models import ReferenceRangeDef, ResultValidation
 from app.lims.services import ResultService
 from app.lims.workflows import auto_validate_result
 
@@ -174,3 +174,45 @@ def test_reference_range_with_year_bounds_matches_patient_age_in_days() -> None:
     assert selected["reference_range"]["low"] == 2.0
     assert selected["reference_range"]["high"] == 8.0
     db.close()
+
+
+def test_critical_result_requires_separate_signed_acknowledgement_before_validation() -> None:
+    class Query:
+        def __init__(self, first_value):
+            self.first_value = first_value
+
+        def filter(self, *_args: object) -> Query:
+            return self
+
+        def with_for_update(self) -> Query:
+            return self
+
+        def order_by(self, *_args: object) -> Query:
+            return self
+
+        def first(self):
+            return self.first_value
+
+    class FakeDB:
+        def query(self, model):
+            if model is ResultValidation:
+                return Query(None)
+            return Query(SimpleNamespace(status="verified"))
+
+    result = SimpleNamespace(
+        id=91,
+        validation_status="flagged",
+        specimen_id=31,
+        lab_id=7,
+        value_numeric=12.0,
+        ref_range_low=10.0,
+        ref_range_high=11.0,
+        ref_range_text=None,
+        is_critical=True,
+        is_panic=False,
+    )
+
+    with pytest.raises(ValueError, match="separate clinician"):
+        ResultService.validate_manually(
+            FakeDB(), result, user_id=17, signature_data="test-signature"
+        )
