@@ -283,6 +283,7 @@ def test_critical_acknowledgement_records_separate_clinician_and_signature(monke
     assert validation.validated_by == 29
     assert validation.is_electronic_signature is True
     assert validation.signature_data == "a" * 64
+    assert validation.notes == "Reviewed and escalated to the treating clinician."
     assert signature.signature_type == "critical_acknowledgement"
     assert signature.resource_type == "result"
     assert signature.resource_id == 92
