@@ -211,7 +211,7 @@ def main() -> int:
     # ── 6. Issuance is fail-closed before validation ────────────────────────
     status, _ = call("GET", f"/r/{token_a}")
     record("public issuance blocked before review", status, "expected 403", status == 403)
-    status, _, _ = call("GET", f"/r/{token_a}/pdf", raw=True)
+    status, _ = call("GET", f"/r/{token_a}/pdf", raw=True)
     record("PDF issuance blocked before review", status, "expected 403", status == 403)
 
     # ── 7. Separation of duties: maker cannot approve ───────────────────────
