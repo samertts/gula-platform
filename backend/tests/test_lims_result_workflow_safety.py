@@ -493,3 +493,109 @@ def test_critical_result_rejects_a_tampered_server_hmac() -> None:
         ResultService.validate_manually(
             FakeDB(), result, user_id=17, signature_data="validation-signature"
         )
+
+
+def test_critical_result_accepts_valid_server_hmac_with_matching_signature() -> None:
+    import hashlib
+    import hmac
+    from datetime import datetime, timezone
+
+    from app.config import AUDIT_ANCHOR_KEY
+
+    signed_at = datetime.now(timezone.utc)
+    notes = "Critical result reviewed and escalated."
+    payload = "\\n".join(
+        (
+            "GULA-CRITICAL-ACK-V1",
+            "7",
+            "29",
+            "96",
+            signed_at.isoformat(),
+            notes,
+        ),
+    )
+    signature_hash = hmac.new(
+        AUDIT_ANCHOR_KEY.encode("utf-8"),
+        payload.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    acknowledgement = SimpleNamespace(
+        validated_by=29,
+        signature_data=signature_hash,
+        validated_at=signed_at,
+        notes=notes,
+    )
+    signature_record = SimpleNamespace(
+        lab_id=7,
+        user_id=29,
+        signature_type="critical_acknowledgement",
+        resource_type="result",
+        resource_id=96,
+        signature_hash=signature_hash,
+        is_revoked=False,
+        expires_at=None,
+    )
+
+    class Query:
+        def __init__(self, value):
+            self.value = value
+
+        def filter(self, *_args: object) -> Query:
+            return self
+
+        def with_for_update(self) -> Query:
+            return self
+
+        def order_by(self, *_args: object) -> Query:
+            return self
+
+        def first(self):
+            return self.value
+
+    class FakeDB:
+        def __init__(self):
+            self.added = []
+
+        def query(self, model):
+            if model is Specimen:
+                return Query(SimpleNamespace(status="verified"))
+            if model is ResultValidation:
+                return Query(acknowledgement)
+            if model is ElectronicSignature:
+                return Query(signature_record)
+            raise AssertionError(f"Unexpected query model: {model!r}")
+
+        def add(self, value) -> None:
+            self.added.append(value)
+
+        def flush(self) -> None:
+            return None
+
+    db = FakeDB()
+    result = SimpleNamespace(
+        id=96,
+        validation_status="flagged",
+        specimen_id=34,
+        lab_id=7,
+        value_numeric=12.0,
+        ref_range_low=10.0,
+        ref_range_high=11.0,
+        ref_range_text=None,
+        is_critical=True,
+        is_panic=False,
+        version=6,
+        updated_by=None,
+        updated_at=None,
+    )
+
+    validated = ResultService.validate_manually(
+        db, result, user_id=17, signature_data="validator-signature"
+    )
+
+    assert validated.validation_status == "validated"
+    assert validated.validated_by == 17
+    assert result.version == 7
+    assert any(
+        isinstance(item, ResultValidation) and item.action == "manual_validated"
+        for item in db.added
+    )
