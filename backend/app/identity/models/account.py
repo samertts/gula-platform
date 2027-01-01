@@ -36,8 +36,9 @@ class Account(IdentityBaseEntity):
     __table_args__ = (
         UniqueConstraint("person_id", name="uq_niam_accounts_person_id"),
         CheckConstraint(
-            "account_type != 'human' OR person_id IS NOT NULL",
-            name="ck_niam_accounts_human_person_required",
+            "(account_type = 'human' AND person_id IS NOT NULL) "
+            "OR (account_type <> 'human' AND person_id IS NULL)",
+            name="ck_niam_accounts_person_type_consistency",
         ),
     )
 
@@ -53,7 +54,7 @@ class Account(IdentityBaseEntity):
         String(26),
         ForeignKey("niam_persons.id", ondelete="RESTRICT"),
         nullable=True,
-        index=True,
+        index=False,
     )
 
     account_type = Column(String(20), default="human", nullable=False)
