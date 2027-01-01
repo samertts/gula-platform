@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app._compat import UTC
@@ -393,6 +394,28 @@ class ResultService:
                 raise ValueError(
                     "Critical or panic results require a digitally signed acknowledgement "
                     "from a separate clinician before laboratory validation"
+                )
+            signature_record = (
+                db.query(ElectronicSignature)
+                .filter(
+                    ElectronicSignature.lab_id == result.lab_id,
+                    ElectronicSignature.user_id == acknowledgement.validated_by,
+                    ElectronicSignature.signature_type == "critical_acknowledgement",
+                    ElectronicSignature.resource_type == "result",
+                    ElectronicSignature.resource_id == result.id,
+                    ElectronicSignature.signature_hash == acknowledgement.signature_data,
+                    ElectronicSignature.is_revoked.is_(False),
+                    or_(
+                        ElectronicSignature.expires_at.is_(None),
+                        ElectronicSignature.expires_at > datetime.now(UTC),
+                    ),
+                )
+                .first()
+            )
+            if signature_record is None:
+                raise ValueError(
+                    "Critical-result acknowledgement signature record is missing, revoked, "
+                    "expired, or does not match the acknowledgement"
                 )
         if not signature_data:
             raise ValueError("A validation signature is required")
