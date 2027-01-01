@@ -15,7 +15,7 @@ per-result operations that complement the order-centric /orders API:
 from __future__ import annotations
 
 import secrets
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -330,14 +330,26 @@ def list_test_results(
             raise HTTPException(status_code=422, detail="date_from must be ISO-8601") from exc
     if date_to:
         try:
-            q = q.filter(LabResult.created_at <= datetime.fromisoformat(date_to))
+            end_value = datetime.fromisoformat(date_to)
+            if len(date_to) == 10:
+                # A date-only upper bound includes the entire requested calendar day.
+                q = q.filter(LabResult.created_at < end_value + timedelta(days=1))
+            else:
+                q = q.filter(LabResult.created_at <= end_value)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail="date_to must be ISO-8601") from exc
 
-    rows = q.order_by(LabResult.created_at.desc()).offset(skip).limit(limit).all()
+    if is_abnormal is True:
+        q = q.filter(LabResult.flag.in_(("critical", "H", "L")))
+    elif is_abnormal is False:
+        q = q.filter(
+            sa.or_(
+                LabResult.flag.is_(None),
+                LabResult.flag.notin_(("critical", "H", "L")),
+            )
+        )
 
-    if is_abnormal is not None:
-        rows = [r for r in rows if (r.flag in ("critical", "H", "L")) is bool(is_abnormal)]
+    rows = q.order_by(LabResult.created_at.desc()).offset(skip).limit(limit).all()
 
     return [_result_dict(r) for r in rows]
 
