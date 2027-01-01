@@ -374,3 +374,56 @@ def test_critical_result_acknowledgement_requires_matching_non_revoked_signature
         ResultService.validate_manually(
             FakeDB(), result, user_id=17, signature_data="validation-signature"
         )
+
+
+def test_critical_acknowledgement_cannot_be_replaced_by_second_clinician() -> None:
+    class Query:
+        def __init__(self, value):
+            self.value = value
+
+        def filter(self, *_args: object) -> Query:
+            return self
+
+        def order_by(self, *_args: object) -> Query:
+            return self
+
+        def first(self):
+            return self.value
+
+    existing_acknowledgement = SimpleNamespace(
+        validated_by=29,
+        signature_data="a" * 64,
+    )
+
+    class FakeDB:
+        def __init__(self):
+            self.validation_queries = 0
+
+        def query(self, model):
+            if model is not ResultValidation:
+                raise AssertionError(f"Unexpected query model: {model!r}")
+            self.validation_queries += 1
+            if self.validation_queries == 1:
+                return Query(object())
+            return Query(existing_acknowledgement)
+
+    result = SimpleNamespace(
+        id=94,
+        is_critical=True,
+        is_panic=False,
+        validation_status="flagged",
+        created_by=17,
+        lab_id=7,
+        version=5,
+        updated_by=None,
+        updated_at=None,
+    )
+
+    with pytest.raises(ValueError, match="already been acknowledged by another clinician"):
+        ResultService.acknowledge_critical(
+            FakeDB(),
+            result,
+            user_id=31,
+            notes="Second clinician attempted acknowledgement.",
+            signature_hash="b" * 64,
+        )
