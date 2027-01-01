@@ -30,6 +30,7 @@ from app.models.lab_order import LabOrder
 from app.models.lab_user import LabUser
 from app.security.auth import verify_password
 from app.security.dependencies import get_current_user, require_permission
+from app.security.rate_limit import rate_limit_user
 from app.services.audit_service import log_action
 
 from . import models as lims_models
@@ -2227,24 +2228,21 @@ def process_critical_alert(
     _require_phase1_capability("phase1.lims.critical_alerts", current_user, db)
     from .workflows import process_critical_result
     response = process_critical_result(db, result_id, _lab_id(current_user), current_user.id)
-    if response.get("status") in {"escalated", "incident_review_required"}:
-        db.commit()
-    return response
-
-
-@router.post("/results/{result_id}/critical-acknowledgement")
+    if response.get("status") in {"escalated", "incident_review_re@router.post("/results/{result_id}/critical-acknowledgement")
 def acknowledge_critical_result(
     result_id: int,
     data: CriticalAcknowledgementRequest,
+    request: Request,
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
     if_match: str | None = Header(None, alias="If-Match"),
     idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
 ):
-    """Record a separately signed clinician acknowledgement for a critical result."""
+    """Record a critical acknowledgement after clinician password reauthentication."""
     _require_phase1_capability("phase1.lims.critical_alerts", current_user, db)
     if current_user.role not in {"doctor", "pathologist"}:
         raise HTTPException(403, detail="A treating clinician or pathologist must acknowledge critical results")
+    rate_limit_user(request, current_user.id, max_per_minute=5)
 
     result = db.query(lims_models.Result).filter(
         lims_models.Result.id == result_id,
@@ -2272,13 +2270,13 @@ def acknowledge_critical_result(
         resource_type="lims_result",
         resource_id=result.id,
         idempotency_key=key,
-        payload=data.model_dump(),
+        payload={"notes": data.notes.strip()},
     )
     try:
         # Bind the reauthenticated clinician, result version, and acknowledgement note.
         # The server HMAC records this exact acknowledgement context; it is not a
         # third-party qualified electronic certificate or a claim of non-repudiation.
-        signature_payload = "\\n".join(
+        signature_payload = "\n".join(
             (
                 "GULA-CRITICAL-ACK-V1",
                 str(_lab_id(current_user)),
@@ -2308,7 +2306,7 @@ def acknowledge_critical_result(
             state_after=result.validation_status,
             version_before=version_before,
             version_after=result.version,
-            reason="Signed clinician acknowledgement for critical result",
+            reason="Clinician password reauthenticated; critical-result acknowledgement recorded",
         )
         db.commit()
     except (HTTPException, ValueError) as exc:
@@ -2338,6 +2336,9 @@ def acknowledge_critical_result(
 # ===========================================================================
 # ELECTRONIC SIGNATURES
 # ===========================================================================
+
+
+=================================================
 
 
 @router.post("/electronic-signatures", status_code=201)
