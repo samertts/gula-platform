@@ -14,8 +14,6 @@ from app.identity.models.administrative_structure import (
     OwnershipStatus,
     RepresentativeStatus,
 )
-from app.security.login_protection import is_locked as is_lockout_active
-
 from app.identity.models.verification_record import (
     VerificationRecord,
     VerificationRecordStatus,
@@ -27,6 +25,7 @@ from app.identity.models.workspace import (
     WorkspaceStatus,
     WorkspaceType,
 )
+from app.security.login_protection import is_locked as is_lockout_active
 
 
 class WorkspaceAccessDenied(PermissionError):
