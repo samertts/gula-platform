@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app._compat import UTC
-from app.identity.models.account import Account
+from app.identity.models.account import Account, AccountStatus
 from app.identity.models.session import UserSession
 from app.identity.repositories.account_repository import AccountRepository
 from app.identity.repositories.session_repository import SessionRepository
@@ -119,7 +119,12 @@ class AuthenticationService:
             return None
 
         account = await self.account_repo.get_by_id(session.account_id)
-        if not account or not account.is_active:
+        if (
+            not account
+            or not account.is_active
+            or account.is_locked
+            or account.status != AccountStatus.active.value
+        ):
             return None
 
         remaining_seconds = max(1, int((session.expires_at - datetime.now(UTC)).total_seconds()))
