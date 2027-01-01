@@ -56,6 +56,7 @@ def account(account_id="account-1", identity_id="identity-1"):
         account_type=AccountType.human.value,
         status=AccountStatus.active.value,
         is_active=True,
+        is_locked=False,
     )
 
 
@@ -160,6 +161,46 @@ async def test_professional_workspace_requires_verified_record_before_lookup():
     assert result is None
     assert session.added == []
 
+
+
+@pytest.mark.asyncio
+async def test_professional_workspace_is_hidden_after_verification_is_revoked():
+    revoked_workspace = workspace()
+    revoked_workspace.workspace_type = WorkspaceType.professional.value
+    revoked_workspace.professional_type = "physician"
+    session = _AsyncSession(
+        [
+            _Result(rows=[revoked_workspace]),
+            _Result(rows=[]),
+            _Result(rows=[]),
+            _Result(rows=[]),
+            _Result(rows=[]),
+        ],
+    )
+
+    result = await WorkspaceService(session).list_eligible(account())
+
+    assert result == []
+
+
+@pytest.mark.asyncio
+async def test_professional_workspace_remains_visible_while_verification_is_active():
+    verified_workspace = workspace()
+    verified_workspace.workspace_type = WorkspaceType.professional.value
+    verified_workspace.professional_type = "physician"
+    session = _AsyncSession(
+        [
+            _Result(rows=[verified_workspace]),
+            _Result(rows=["physician"]),
+            _Result(rows=[]),
+            _Result(rows=[]),
+            _Result(rows=[]),
+        ],
+    )
+
+    result = await WorkspaceService(session).list_eligible(account())
+
+    assert result == [verified_workspace]
 
 
 @pytest.mark.asyncio
