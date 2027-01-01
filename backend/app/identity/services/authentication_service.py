@@ -124,6 +124,7 @@ class AuthenticationService:
             or not account.is_active
             or account.is_locked
             or account.status != AccountStatus.active.value
+            or is_lockout_active(account)
         ):
             return None
 
