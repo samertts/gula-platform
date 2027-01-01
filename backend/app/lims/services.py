@@ -422,13 +422,18 @@ class ResultService:
                 )
             if acknowledgement.validated_at is None or not acknowledgement.notes:
                 raise ValueError("Critical-result acknowledgement is missing signed context")
+            signed_at = acknowledgement.validated_at
+            if signed_at.tzinfo is None:
+                signed_at = signed_at.replace(tzinfo=UTC)
+            else:
+                signed_at = signed_at.astimezone(UTC)
             signature_payload = "\n".join(
                 (
                     "GULA-CRITICAL-ACK-V1",
                     str(result.lab_id),
                     str(acknowledgement.validated_by),
                     str(result.id),
-                    acknowledgement.validated_at.isoformat(),
+                    signed_at.isoformat(),
                     acknowledgement.notes.strip(),
                 ),
             )
