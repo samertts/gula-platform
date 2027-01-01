@@ -37,5 +37,3 @@ def register_successful_login(user: Any) -> None:
     """Clear the temporary lockout state after a valid, unlocked login."""
     user.failed_login_attempts = 0
     user.locked_until = None
-    if hasattr(user, "is_locked"):
-        user.is_locked = False
