@@ -78,3 +78,11 @@ def test_naive_sqlite_lock_expiry_is_normalized_to_utc() -> None:
     user = SimpleNamespace(locked_until=naive_expiry, is_locked=False)
 
     assert is_locked(user, now=now) is True
+
+
+def test_register_failed_login_normalizes_naive_sqlite_time() -> None:
+    now = datetime.now(UTC).replace(tzinfo=None)
+    user = SimpleNamespace(failed_login_attempts=MAX_FAILED_LOGIN_ATTEMPTS - 1, locked_until=None)
+
+    assert register_failed_login(user, now=now) is True
+    assert user.locked_until == now.replace(tzinfo=UTC) + timedelta(minutes=LOCKOUT_MINUTES)
