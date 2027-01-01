@@ -56,7 +56,7 @@ def auto_validate_result(
         result["action"] = "skip_non_numeric"
         return result
 
-    # Step 1: Reference range check
+    # Step 1: Reference range check (tenant, instrument, unit, and patient demographics).
     today = datetime.now(UTC).date()
     range_query = db.query(ReferenceRangeDef).filter(
         ReferenceRangeDef.test_code == test_code,
