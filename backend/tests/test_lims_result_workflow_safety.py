@@ -216,3 +216,73 @@ def test_critical_result_requires_separate_signed_acknowledgement_before_validat
         ResultService.validate_manually(
             FakeDB(), result, user_id=17, signature_data="test-signature"
         )
+
+
+def test_critical_acknowledgement_records_separate_clinician_and_signature(monkeypatch) -> None:
+    from app.lims.models import ElectronicSignature
+
+    monkeypatch.setattr("app.lims.services.log_action", lambda *_args, **_kwargs: None)
+
+    class Query:
+        def __init__(self, value):
+            self.value = value
+
+        def filter(self, *_args: object) -> Query:
+            return self
+
+        def order_by(self, *_args: object) -> Query:
+            return self
+
+        def first(self):
+            return self.value
+
+    class FakeDB:
+        def __init__(self):
+            self.validation_queries = 0
+            self.added = []
+
+        def query(self, model):
+            if model is ResultValidation:
+                self.validation_queries += 1
+                return Query(object() if self.validation_queries == 1 else None)
+            raise AssertionError(f"Unexpected query model: {model!r}")
+
+        def add(self, value) -> None:
+            self.added.append(value)
+
+        def flush(self) -> None:
+            return None
+
+    db = FakeDB()
+    result = SimpleNamespace(
+        id=92,
+        is_critical=True,
+        is_panic=False,
+        validation_status="flagged",
+        created_by=17,
+        lab_id=7,
+        version=4,
+        updated_by=None,
+        updated_at=None,
+    )
+
+    acknowledged = ResultService.acknowledge_critical(
+        db,
+        result,
+        user_id=29,
+        notes="Reviewed and escalated to the treating clinician.",
+        signature_hash="a" * 64,
+    )
+
+    validation = next(item for item in db.added if isinstance(item, ResultValidation))
+    signature = next(item for item in db.added if isinstance(item, ElectronicSignature))
+    assert acknowledged is result
+    assert result.version == 5
+    assert validation.action == "critical_acknowledged"
+    assert validation.validated_by == 29
+    assert validation.is_electronic_signature is True
+    assert validation.signature_data == "a" * 64
+    assert signature.signature_type == "critical_acknowledgement"
+    assert signature.resource_type == "result"
+    assert signature.resource_id == 92
+    assert signature.user_id == 29
