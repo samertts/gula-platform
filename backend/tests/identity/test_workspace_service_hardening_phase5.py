@@ -218,7 +218,7 @@ async def test_professional_workspace_remains_visible_while_verification_is_acti
     session = _AsyncSession(
         [
             _Result(rows=[verified_workspace]),
-            _Result(rows=["physician"]),
+            _Result(rows=[SimpleNamespace(professional_type="physician", expires_at=None)]),
             _Result(rows=[]),
             _Result(rows=[]),
             _Result(rows=[]),
@@ -234,8 +234,8 @@ async def test_professional_workspace_remains_visible_while_verification_is_acti
 async def test_verified_profession_automatically_provisions_one_professional_workspace():
     session = _AsyncSession(
         [
-            _Result(rows=["physician"]),
-            _Result(scalar="verified-record-1"),
+            _Result(rows=[SimpleNamespace(professional_type="physician", expires_at=None)]),
+            _Result(rows=[SimpleNamespace(expires_at=None)]),
             _Result(scalar=None),
         ],
     )
