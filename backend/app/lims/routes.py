@@ -19,8 +19,8 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app._compat import UTC
-from app.config import AUDIT_ANCHOR_KEY
 from app.clinical.command_guard import ClinicalCommandGuard
+from app.config import AUDIT_ANCHOR_KEY
 from app.core.release_capabilities import (
     phase1_policy_from_environment,
     require_release_capability,
