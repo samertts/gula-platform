@@ -1,0 +1,81 @@
+name: Temporary npm audit diagnostics
+
+on:
+  push:
+    branches:
+      - stabilization/gula-pilot-v1.0.0
+    paths:
+      - package.json
+      - package-lock.json
+      - frontend-v3/package.json
+      - frontend-v3/package-lock.json
+      - .github/workflows/temporary-npm-audit-diagnostics.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-audit-diagnostics-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: root
+            path: .
+          - name: frontend-v3
+            path: frontend-v3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Audit locked dependency tree
+        env:
+          AUDIT_SCOPE: ${{ matrix.name }}
+        shell: bash
+        run: |
+          set +e
+          cd "${{ matrix.path }}"
+          npm audit --json > "$RUNNER_TEMP/npm-audit.json"
+          status=$?
+          cd "$GITHUB_WORKSPACE"
+          node - "$RUNNER_TEMP/npm-audit.json" "$AUDIT_SCOPE" "$status" <<'NODE'
+          const fs = require("node:fs");
+          const [file, scope, code] = process.argv.slice(2);
+          const report = JSON.parse(fs.readFileSync(file, "utf8"));
+          const vulnerabilities = report.vulnerabilities || {};
+          console.log(JSON.stringify({
+            scope,
+            npmAuditExitCode: Number(code),
+            metadata: report.metadata?.vulnerabilities ?? null,
+            vulnerabilities: Object.entries(vulnerabilities).map(([name, item]) => ({
+              name,
+              severity: item.severity,
+              isDirect: item.isDirect,
+              range: item.range,
+              fixAvailable: item.fixAvailable,
+              via: (item.via || []).map(v => typeof v === "string" ? v : ({
+                title: v.title,
+                url: v.url,
+                range: v.range,
+                severity: v.severity,
+              })),
+              effects: item.effects,
+              nodes: item.nodes,
+            })),
+          }, null, 2));
+          NODE
+          cp "$RUNNER_TEMP/npm-audit.json" "$GITHUB_WORKSPACE/npm-audit-${AUDIT_SCOPE}.json"
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: npm-audit-${{ matrix.name }}
+          path: npm-audit-${{ matrix.name }}.json
+          retention-days: 7
