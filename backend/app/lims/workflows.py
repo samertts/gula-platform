@@ -260,38 +260,77 @@ def process_critical_result(
     lab_id: int,
     user_id: int,
 ) -> dict[str, Any]:
-    """Execute critical result notification workflow.
+    """Persist a tenant-scoped critical escalation and require clinician acknowledgement.
 
-    Steps:
-    1. Verify result is critical
-    2. Log critical alert
-    3. Determine notification pathway
-    4. Trigger outbound notification
+    This function records the escalation. It does not claim an external SMS,
+    email, or pager notification was dispatched; that integration remains a
+    separately configured operational dependency.
     """
-    from .models import Result
+    from app.services.audit_service import log_action
+
+    from .models import Result, ResultValidation
 
     result_obj = db.query(Result).filter(
         Result.id == result_id,
         Result.lab_id == lab_id,
+        Result.is_deleted.is_(False),
     ).first()
 
     if not result_obj:
         return {"status": "error", "message": "Result not found"}
 
-    if not result_obj.is_critical:
+    if not (result_obj.is_critical or result_obj.is_panic):
         return {"status": "skipped", "message": "Result is not critical"}
 
-    # Determine notification urgency
-    is_panic = result_obj.is_panic
-    notification_window = "15 minutes" if is_panic else "60 minutes"
+    now = datetime.now(UTC)
+    escalation = (
+        db.query(ResultValidation)
+        .filter(
+            ResultValidation.result_id == result_id,
+            ResultValidation.action == "critical_escalated",
+        )
+        .first()
+    )
+    if escalation is None:
+        escalation = ResultValidation(
+            result_id=result_id,
+            action="critical_escalated",
+            validated_by=user_id,
+            validated_at=now,
+            notes="Critical result escalation initiated; separate clinician acknowledgement required.",
+        )
+        db.add(escalation)
+        if result_obj.validation_status not in {"released", "rejected", "corrected"}:
+            result_obj.validation_status = "flagged"
+            result_obj.updated_at = now
+            result_obj.updated_by = user_id
+            result_obj.version += 1
+        log_action(
+            db,
+            "critical_escalated",
+            "lims_result",
+            result_id,
+            user_id,
+            "lab_user",
+            lab_id=lab_id,
+            details="Critical result escalation recorded; clinician acknowledgement pending",
+        )
+        db.flush()
 
+    # Determine clinical response urgency; delivery must be provided by a real notification adapter.
+    is_panic = bool(result_obj.is_panic)
     return {
-        "status": "alerted",
+        "status": "escalated",
         "result_id": result_id,
         "test_code": result_obj.test_code,
         "is_panic": is_panic,
-        "notification_window": notification_window,
-        "action": "notify_ordering_physician",
+        "notification_window": "15 minutes" if is_panic else "60 minutes",
+        "acknowledgement_required": True,
+        "acknowledged": db.query(ResultValidation).filter(
+            ResultValidation.result_id == result_id,
+            ResultValidation.action == "critical_acknowledged",
+        ).first() is not None,
+        "notification_dispatch": "not_configured",
     }
 
 
