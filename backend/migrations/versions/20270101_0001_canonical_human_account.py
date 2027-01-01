@@ -33,6 +33,11 @@ def _has_unique_constraint(name: str) -> bool:
     return any(item.get("name") == name for item in inspector.get_unique_constraints(_TABLE))
 
 
+def _has_index(name: str) -> bool:
+    inspector = sa.inspect(op.get_bind())
+    return any(item.get("name") == name for item in inspector.get_indexes(_TABLE))
+
+
 def upgrade() -> None:
     inspector = sa.inspect(op.get_bind())
     if _TABLE not in inspector.get_table_names():
@@ -48,6 +53,7 @@ def upgrade() -> None:
                 nullable=True,
             ),
         )
+    if not _has_index("ix_niam_accounts_person_id"):
         op.create_index("ix_niam_accounts_person_id", _TABLE, ["person_id"])
 
     # Backfill only from the existing canonical identity relation.
@@ -130,5 +136,6 @@ def downgrade() -> None:
         with op.batch_alter_table(_TABLE) as batch_op:
             batch_op.drop_constraint(_INDEX, type_="unique")
     if _has_column(_TABLE, "person_id"):
-        op.drop_index("ix_niam_accounts_person_id", table_name=_TABLE)
+        if _has_index("ix_niam_accounts_person_id"):
+            op.drop_index("ix_niam_accounts_person_id", table_name=_TABLE)
         op.drop_column(_TABLE, "person_id")
