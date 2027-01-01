@@ -14,6 +14,30 @@ Account → Identity → Workspace Context → Membership (Phase 6) → Role/Per
 
 A workspace never creates an account and never duplicates an identity.
 
+## Canonical one-human-account principle
+
+A natural person has one human login account for the whole platform, regardless of profession, employer, ownership, or number of workspaces. A doctor who is also a laboratory professional, or who works for a government hospital and a private clinic, does not create two or three accounts.
+
+```text
+Person → one canonical human Identity → one Human Account
+                                  ├─ Citizen Workspace
+                                  ├─ eligible Professional Workspace(s)
+                                  ├─ eligible Organization/Facility/Department context(s)
+                                  └─ eligible Administrative/Regulatory context(s)
+
+Account + active session + verified professional standing + active membership
++ scoped role/permission + purpose → authorized workspace actions
+```
+
+- Person is the human record; Identity is the canonical platform identity; Account is the authentication principal. They are separate data entities, not separate user profiles.
+- Profession, employer and workspace are not new identities or accounts. Professional credentials are verification records; each employment/contract/appointment is an independent membership with organization, facility, department/unit, scope, role, status and validity dates.
+- Citizen Workspace remains available when a professional membership expires or is revoked. Only the relevant professional or organization entitlement is removed.
+- One login/session is used to enter and switch between eligible workspaces. Workspace switching changes server-side context; it must not create another account or bypass authorization.
+- A user with memberships in several facilities selects the applicable institution context after selecting the professional workspace. The backend must bind every clinical action to the active membership and facility scope, not trust a client-supplied organization ID.
+- Machine, service and system accounts are non-human technical principals and do not represent citizens.
+
+The current schema has an `Account.identity_id` reference but the inspected `Account` model does not declare a uniqueness constraint on it, and a database-enforced one-account-per-Person invariant is not yet proven. Therefore the one-account rule is the **required target**, not a claim that duplicate human accounts are already impossible. P4-01 must add a safe database invariant, reconcile historical duplicates through a reviewed process, and test concurrent registration and identity recovery. Do not silently merge ambiguous person records.
+
 ## Workspace types
 
 The type registry is extensible and currently includes `citizen`, `professional`, `organization`, `facility`, `department`, `administrative`, `government`, `audit`, `security` and `support`. These are context categories, not authorization roles. New types can be added without changing the table schema.
@@ -32,7 +56,7 @@ A Professional Workspace requires an active, non-expired, backend-verified profe
 
 The backend extracts `account_uuid` and `jti` from the NIAM access token, verifies the account status, verifies the active `UserSession`, and resolves the internal session ID. `GET /niam/workspaces` returns only workspaces eligible for that account. `POST /niam/workspaces/{id}/switch` validates eligibility and writes a server-authoritative `WorkspaceSessionContext` tied to that session. The frontend cannot switch by changing localStorage alone.
 
-Organization workspace eligibility currently uses active `OrganizationRepresentative` or `OrganizationOwnership` records. Membership and contextual authorization remain Phase 6 and later. Suspended accounts, inactive sessions, suspended workspaces, archived workspaces and unknown IDs are denied or omitted.
+Current organization workspace eligibility uses active `OrganizationRepresentative` or `OrganizationOwnership` records. Membership-based multi-facility eligibility and full contextual authorization remain incomplete and must be completed before the national multi-sector workspace experience is considered ready. Suspended accounts, inactive sessions, suspended workspaces, archived workspaces and unknown IDs are denied or omitted.
 
 ## Database model
 
