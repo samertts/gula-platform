@@ -427,3 +427,69 @@ def test_critical_acknowledgement_cannot_be_replaced_by_second_clinician() -> No
             notes="Second clinician attempted acknowledgement.",
             signature_hash="b" * 64,
         )
+
+
+def test_critical_result_rejects_a_tampered_server_hmac() -> None:
+    from datetime import datetime, timezone
+
+    signed_at = datetime.now(timezone.utc)
+    acknowledgement = SimpleNamespace(
+        validated_by=29,
+        signature_data="b" * 64,
+        validated_at=signed_at,
+        notes="Critical result reviewed and acknowledged.",
+    )
+    signature = SimpleNamespace(
+        lab_id=7,
+        user_id=29,
+        signature_type="critical_acknowledgement",
+        resource_type="result",
+        resource_id=95,
+        signature_hash="b" * 64,
+        is_revoked=False,
+        expires_at=None,
+    )
+
+    class Query:
+        def __init__(self, value):
+            self.value = value
+
+        def filter(self, *_args: object) -> Query:
+            return self
+
+        def with_for_update(self) -> Query:
+            return self
+
+        def order_by(self, *_args: object) -> Query:
+            return self
+
+        def first(self):
+            return self.value
+
+    class FakeDB:
+        def query(self, model):
+            if model is Specimen:
+                return Query(SimpleNamespace(status="verified"))
+            if model is ResultValidation:
+                return Query(acknowledgement)
+            if model is ElectronicSignature:
+                return Query(signature)
+            raise AssertionError(f"Unexpected query model: {model!r}")
+
+    result = SimpleNamespace(
+        id=95,
+        validation_status="flagged",
+        specimen_id=33,
+        lab_id=7,
+        value_numeric=12.0,
+        ref_range_low=10.0,
+        ref_range_high=11.0,
+        ref_range_text=None,
+        is_critical=True,
+        is_panic=False,
+    )
+
+    with pytest.raises(ValueError, match="HMAC verification failed"):
+        ResultService.validate_manually(
+            FakeDB(), result, user_id=17, signature_data="validation-signature"
+        )
