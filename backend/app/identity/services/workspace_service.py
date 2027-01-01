@@ -14,6 +14,8 @@ from app.identity.models.administrative_structure import (
     OwnershipStatus,
     RepresentativeStatus,
 )
+from app.security.login_protection import is_locked as is_lockout_active
+
 from app.identity.models.verification_record import (
     VerificationRecord,
     VerificationRecordStatus,
@@ -85,6 +87,7 @@ class WorkspaceService:
             or account.status != AccountStatus.active.value
             or not account.is_active
             or account.is_locked
+            or is_lockout_active(account)
         ):
             return None
         key = self.citizen_key(account.id)
@@ -164,6 +167,7 @@ class WorkspaceService:
             or account.status != AccountStatus.active.value
             or not account.is_active
             or account.is_locked
+            or is_lockout_active(account)
         ):
             return []
         professional_types = sorted(await self._verified_professional_types(account.id))
@@ -249,6 +253,7 @@ class WorkspaceService:
             account.status != AccountStatus.active.value
             or not account.is_active
             or account.is_locked
+            or is_lockout_active(account)
         ):
             raise WorkspaceAccessDenied("Account is not eligible for workspace access")
         eligible = await self.list_eligible(account)
