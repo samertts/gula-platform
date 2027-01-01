@@ -150,6 +150,36 @@ async def test_valid_token_requires_matching_active_account_and_session(monkeypa
 
 
 @pytest.mark.asyncio
+async def test_naive_unexpired_sqlite_session_resolves_workspace_actor(monkeypatch):
+    monkeypatch.setattr(
+        workspace_api,
+        "decode_token",
+        lambda token: {"jti": "jti-1", "account_uuid": "account-uuid-1"},
+    )
+    account = SimpleNamespace(
+        id="account-1",
+        status=AccountStatus.active.value,
+        is_active=True,
+        is_locked=False,
+        locked_until=None,
+    )
+    session = SimpleNamespace(
+        id="session-1",
+        is_active=True,
+        expires_at=(datetime.now(UTC) + timedelta(hours=1)).replace(tzinfo=None),
+    )
+
+    result = await workspace_api.get_current_niam_actor(
+        request(),
+        _Credentials("valid-token"),
+        _Db(row=(account, session)),
+    )
+
+    assert result.account is account
+    assert result.session is session
+
+
+@pytest.mark.asyncio
 async def test_naive_expired_session_cannot_resolve_workspace_actor(monkeypatch):
     monkeypatch.setattr(
         workspace_api,
