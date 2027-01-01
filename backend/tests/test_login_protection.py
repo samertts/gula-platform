@@ -70,3 +70,11 @@ def test_successful_unlocked_login_clears_finite_lock_flag() -> None:
     assert user.failed_login_attempts == 0
     assert user.locked_until is None
     assert user.is_locked is False
+
+
+def test_naive_sqlite_lock_expiry_is_normalized_to_utc() -> None:
+    now = datetime.now(UTC)
+    naive_expiry = (now + timedelta(minutes=5)).replace(tzinfo=None)
+    user = SimpleNamespace(locked_until=naive_expiry, is_locked=False)
+
+    assert is_locked(user, now=now) is True
