@@ -358,6 +358,8 @@ class ResultService:
     ) -> Result:
         if result.validation_status in {"validated", "auto_validated", "released", "rejected"}:
             raise ValueError("A final or rejected result cannot be validated")
+        if not signature_data:
+            raise ValueError("A validation signature is required")
         specimen = (
             db.query(Specimen)
             .filter(
@@ -444,8 +446,6 @@ class ResultService:
             ).hexdigest()
             if not hmac.compare_digest(expected_signature, acknowledgement.signature_data):
                 raise ValueError("Critical-result acknowledgement HMAC verification failed")
-        if not signature_data:
-            raise ValueError("A validation signature is required")
         now = datetime.now(UTC)
         result.validation_status = "validated"
         result.validated_by = user_id
