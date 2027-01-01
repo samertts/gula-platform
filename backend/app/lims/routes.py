@@ -2635,13 +2635,14 @@ def acknowledge_critical_result(
         # Bind the reauthenticated clinician, result version, and acknowledgement note.
         # The server HMAC records this exact acknowledgement context; it is not a
         # third-party qualified electronic certificate or a claim of non-repudiation.
+        acknowledged_at = datetime.now(UTC)
         signature_payload = "\n".join(
             (
                 "GULA-CRITICAL-ACK-V1",
                 str(_lab_id(current_user)),
                 str(current_user.id),
                 str(result.id),
-                str(version_before),
+                acknowledged_at.isoformat(),
                 data.notes.strip(),
             ),
         )
@@ -2656,6 +2657,7 @@ def acknowledge_critical_result(
             current_user.id,
             data.notes,
             signature_hash,
+            acknowledged_at=acknowledged_at,
         )
         guard.complete(
             receipt,
