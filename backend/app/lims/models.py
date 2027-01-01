@@ -772,7 +772,7 @@ class EquipmentLog(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     instrument_id = Column(Integer, ForeignKey("lims_instruments.id", ondelete="CASCADE"), nullable=False, index=True)
-    event_type = Column(String(30), nullable=False)      # startup, shutdown, error, note, sample_start, sample_end
+    event_type = Column(String(30), nullable=False)      # startup, shutdown, error, note, sample_start, sample_end  # format check
     description = Column(String(500), nullable=True)
     logged_by = Column(Integer, ForeignKey("lab_users.id", ondelete="SET NULL"), nullable=True)
     logged_at = Column(DateTime(timezone=True), nullable=False)
