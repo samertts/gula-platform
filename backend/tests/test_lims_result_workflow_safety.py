@@ -1,14 +1,15 @@
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import UTC, date, timedelta
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
 from app.lims.models import ElectronicSignature, ReferenceRangeDef, ResultValidation, Specimen
 from app.lims.services import ResultService
 from app.lims.workflows import auto_validate_result
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
 
 
 def _session() -> Session:
@@ -432,7 +433,7 @@ def test_critical_acknowledgement_cannot_be_replaced_by_second_clinician() -> No
 def test_critical_result_rejects_a_tampered_server_hmac() -> None:
     from datetime import datetime, timezone
 
-    signed_at = datetime.now(timezone.utc)
+    signed_at = datetime.now(UTC)
     acknowledgement = SimpleNamespace(
         validated_by=29,
         signature_data="b" * 64,
@@ -502,7 +503,7 @@ def test_critical_result_accepts_valid_server_hmac_with_matching_signature() -> 
 
     from app.config import AUDIT_ANCHOR_KEY
 
-    signed_at = datetime.now(timezone.utc)
+    signed_at = datetime.now(UTC)
     notes = "Critical result reviewed and escalated."
     payload = "\\n".join(
         (
