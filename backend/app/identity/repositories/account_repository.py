@@ -1,8 +1,13 @@
 
+from datetime import datetime
+from typing import cast
+
 from sqlalchemy import or_, select
 
+from app._compat import UTC
 from app.identity.models.account import Account, AccountType
-from app.identity.models.identity import IdentityRecord
+from app.identity.models.identity import IdentityRecord, IdentityType
+from app.identity.models.person import Person
 from app.identity.repositories.base import IdentityRepositoryBase
 
 
@@ -54,21 +59,37 @@ class AccountRepository(IdentityRepositoryBase[Account]):
         return result.scalar_one_or_none()
 
     async def resolve_person_id(self, identity_id: str) -> str | None:
-        stmt = select(IdentityRecord.person_id).where(
-            IdentityRecord.id == identity_id,
-            IdentityRecord.is_active.is_(True),
-            IdentityRecord.status == "active",
+        now = datetime.now(UTC)
+        stmt = (
+            select(IdentityRecord.person_id)
+            .join(Person, Person.id == IdentityRecord.person_id)
+            .where(
+                IdentityRecord.id == identity_id,
+                IdentityRecord.is_active.is_(True),
+                IdentityRecord.status == "active",
+                IdentityRecord.identity_type.notin_(
+                    [IdentityType.machine.value, IdentityType.enterprise.value]
+                ),
+                or_(
+                    IdentityRecord.expires_at.is_(None),
+                    IdentityRecord.expires_at > now,
+                ),
+                Person.is_active.is_(True),
+                Person.is_deceased.is_(False),
+            )
         )
         result = await self.session.execute(stmt)
-        return result.scalar_one_or_none()
+        return cast(str | None, result.scalar_one_or_none())
 
     async def find_human_by_person_id(self, person_id: str) -> Account | None:
         stmt = select(self.model_class).where(
             self.model_class.person_id == person_id,
             self.model_class.account_type == AccountType.human.value,
-        ).limit(1)
+        )
         result = await self.session.execute(stmt)
-        return result.scalar_one_or_none()
+        # The database unique constraint is the invariant. scalar_one_or_none also
+        # surfaces legacy corruption instead of silently selecting an arbitrary account.
+        return cast(Account | None, result.scalar_one_or_none())
 
     async def find_locked_accounts(self) -> list[Account]:
         stmt = (
