@@ -29,4 +29,31 @@ async def test_human_person_resolution_checks_status_expiry_and_person_state():
     assert "niam_identities.identity_type not in" in sql
     assert "niam_persons.is_active" in sql
     assert "niam_persons.is_deceased" in sql
-    assert "for update of niam_persons" in sql
+    assert "for update of niam_identities, niam_persons" in sql
+
+
+@pytest.mark.asyncio
+async def test_nonhuman_identity_resolution_is_active_unexpired_and_type_specific():
+    session = SimpleNamespace(
+        execute=AsyncMock(
+            return_value=SimpleNamespace(scalar_one_or_none=lambda: "identity-machine-1")
+        )
+    )
+    repository = AccountRepository(session)
+
+    from app.identity.models.account import AccountType
+
+    valid = await repository.validate_nonhuman_identity(
+        "identity-machine-1",
+        AccountType.machine,
+    )
+
+    assert valid is True
+    statement = session.execute.await_args.args[0]
+    compiled = statement.compile(dialect=postgresql.dialect())
+    sql = str(compiled).lower()
+    assert "niam_identities.identity_type in" in sql
+    assert "niam_identities.status" in sql
+    assert "niam_identities.is_active" in sql
+    assert "niam_identities.expires_at" in sql
+    assert "machine" in {str(value) for value in compiled.params.values()}
