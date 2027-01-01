@@ -106,12 +106,18 @@ class AccountService:
             now = datetime.now(UTC)
             # No expiry means an administrative/permanent lock. Only finite
             # lockouts created by failed-login policy may auto-expire.
-            if account.locked_until is None or account.locked_until > now:
+            if (
+                account.status != AccountStatus.locked.value
+                or account.locked_until is None
+                or account.locked_until > now
+            ):
+                # Inconsistent state, an indefinite administrative lock, or an
+                # unexpired lock all fail closed. Only a finite elapsed lock
+                # created by this service can be cleared automatically.
                 return None
             AccountLifecycleService.transition(account, AccountStatus.active)
             account.lock_reason = None
             account.failed_login_attempts = 0
-            await self.repo.session.flush()
 
         if not account.password_hash or not password_is_valid:
             account.failed_login_attempts += 1
