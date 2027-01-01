@@ -1,0 +1,32 @@
+"""Canonical-person identity resolution tests for NIAM account creation."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from sqlalchemy.dialects import postgresql
+
+from app.identity.repositories.account_repository import AccountRepository
+
+
+@pytest.mark.asyncio
+async def test_human_person_resolution_checks_status_expiry_and_person_state():
+    session = SimpleNamespace(
+        execute=AsyncMock(
+            return_value=SimpleNamespace(scalar_one_or_none=lambda: "person-1")
+        )
+    )
+    repository = AccountRepository(session)
+
+    result = await repository.resolve_person_id("identity-1")
+
+    assert result == "person-1"
+    statement = session.execute.await_args.args[0]
+    sql = str(statement.compile(dialect=postgresql.dialect())).lower()
+    assert "niam_identities.expires_at" in sql
+    assert "niam_identities.identity_type not in" in sql
+    assert "niam_persons.is_active" in sql
+    assert "niam_persons.is_deceased" in sql
+    assert "for update of niam_persons" in sql
