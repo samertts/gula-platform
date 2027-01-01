@@ -2245,6 +2245,8 @@ def acknowledge_critical_result(
 ):
     """Record a critical acknowledgement after clinician password reauthentication."""
     _require_phase1_capability("phase1.lims.critical_alerts", current_user, db)
+    if not isinstance(current_user, LabUser) or current_user.lab_id is None:
+        raise HTTPException(403, detail="An institutional clinician account is required")
     if current_user.role not in {"doctor", "pathologist"}:
         raise HTTPException(403, detail="A treating clinician or pathologist must acknowledge critical results")
     rate_limit_user(request, current_user.id, max_per_minute=5)
@@ -2257,7 +2259,14 @@ def acknowledge_critical_result(
     if not result:
         raise HTTPException(404, detail="Result not found")
 
-    if not verify_password(data.password, current_user.password_hash):
+    try:
+        password_valid = (
+            len(data.password.encode("utf-8")) <= 72
+            and verify_password(data.password, current_user.password_hash)
+        )
+    except (TypeError, ValueError):
+        password_valid = False
+    if not password_valid:
         raise HTTPException(403, detail="Clinician reauthentication failed")
 
     guard = ClinicalCommandGuard(
