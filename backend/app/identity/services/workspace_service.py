@@ -98,7 +98,13 @@ class WorkspaceService:
         return workspace
 
     async def ensure_professional_workspace(self, account: Account, professional_type: str) -> Workspace | None:
-        if not await self._professional_eligible(account.id, professional_type):
+        if (
+            account.account_type != AccountType.human.value
+            or account.status != AccountStatus.active.value
+            or not account.is_active
+            or account.is_locked
+            or not await self._professional_eligible(account.id, professional_type)
+        ):
             return None
         key = self.professional_key(account.id, professional_type)
         result = await self.session.execute(select(Workspace).where(Workspace.workspace_key == key))
