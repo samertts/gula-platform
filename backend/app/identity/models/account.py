@@ -4,6 +4,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    ForeignKeyConstraint,
     DateTime,
     ForeignKey,
     Integer,
@@ -35,6 +36,12 @@ class Account(IdentityBaseEntity):
     __tablename__ = "niam_accounts"
     __table_args__ = (
         UniqueConstraint("person_id", name="uq_niam_accounts_person_id"),
+        ForeignKeyConstraint(
+            ["identity_id", "person_id"],
+            ["niam_identities.id", "niam_identities.person_id"],
+            name="fk_niam_accounts_identity_person",
+            ondelete="CASCADE",
+        ),
         CheckConstraint(
             "(account_type = 'human' AND person_id IS NOT NULL) "
             "OR (account_type <> 'human' AND person_id IS NULL)",
