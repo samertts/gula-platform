@@ -100,3 +100,16 @@ def test_successful_login_helper_does_not_clear_permanent_administrative_lock() 
     assert user.failed_login_attempts == 0
     assert user.locked_until is None
     assert user.is_locked is True
+
+
+def test_failed_login_does_not_convert_permanent_admin_lock_to_timed_lock() -> None:
+    user = SimpleNamespace(
+        failed_login_attempts=1,
+        locked_until=None,
+        is_locked=True,
+    )
+
+    assert register_failed_login(user) is True
+    assert user.failed_login_attempts == 1
+    assert user.locked_until is None
+    assert user.is_locked is True
