@@ -1,7 +1,7 @@
 fastapi>=0.139.2
 uvicorn[standard]>=0.51.0
 gunicorn>=26.0.0
-sqlalchemy>=2.0.51
+sqlalchemy>=2.0.51,<2.1
 greenlet>=3.2.4  # required by SQLAlchemy asyncio extensions used by identity services
 alembic>=1.18.5
 psycopg2-binary>=2.9.12
