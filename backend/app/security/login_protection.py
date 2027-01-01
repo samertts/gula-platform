@@ -15,7 +15,9 @@ LOCKOUT_MINUTES = int(os.getenv("LOGIN_LOCKOUT_MINUTES", "15"))
 def is_locked(user: Any, now: datetime | None = None) -> bool:
     locked_until = getattr(user, "locked_until", None)
     if not isinstance(locked_until, datetime):
-        return False
+        # NIAM administrative locks have no expiry and must remain locked
+        # until an authorized administrator explicitly unlocks the account.
+        return bool(getattr(user, "is_locked", False))
     current = now or datetime.now(UTC)
     return locked_until > current
 
@@ -32,6 +34,8 @@ def register_failed_login(user: Any, now: datetime | None = None) -> bool:
 
 
 def register_successful_login(user: Any) -> None:
-    """Clear the account lockout state after a valid, unlocked login."""
+    """Clear the temporary lockout state after a valid, unlocked login."""
     user.failed_login_attempts = 0
     user.locked_until = None
+    if hasattr(user, "is_locked"):
+        user.is_locked = False
