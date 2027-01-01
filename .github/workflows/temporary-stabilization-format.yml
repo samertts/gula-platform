@@ -12,6 +12,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: stabilization-formatter-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   format:
     if: github.ref == 'refs/heads/stabilization/gula-pilot-v1.0.0' && github.actor != 'github-actions[bot]'
@@ -40,4 +44,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add backend/app/lims/routes.py backend/app/lims/services.py backend/app/lims/workflows.py
           git commit -m "style(lims): apply pinned Ruff formatting"
+          git fetch --no-tags origin "$GITHUB_REF_NAME"
+          git rebase FETCH_HEAD
           git push origin "HEAD:${GITHUB_REF_NAME}"
