@@ -6,12 +6,14 @@ emit outbox events for async consumers, and enforce state machine rules.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
 
 from app._compat import UTC
+from app.models.lab_order import LabOrder
+from app.models.patient import Patient
 from app.services.audit_service import log_action
 
 from .exceptions import (
@@ -274,12 +276,35 @@ class ResultService:
         db.add(result)
         db.flush()
 
+        # Resolve demographic context from the tenant-scoped base order.
+        # Missing demographic data deliberately falls back only to a generic range.
+        patient = (
+            db.query(Patient)
+            .join(LabOrder, LabOrder.patient_id == Patient.id)
+            .filter(
+                LabOrder.id == order_id,
+                LabOrder.lab_id == lab_id,
+                Patient.lab_id == lab_id,
+            )
+            .first()
+        )
+        patient_age_days = None
+        patient_gender = None
+        if patient is not None:
+            patient_gender = patient.gender
+            if patient.birth_date is not None:
+                today = datetime.now(UTC).date()
+                if patient.birth_date <= today:
+                    patient_age_days = (today - patient.birth_date).days
+
         # Evaluate range flags for review, but never validate a clinical result
         # automatically. Manual validation requires an authorized senior user.
         validation = auto_validate_result(
             db,
             value_numeric,
             test_code,
+            patient_age_days=patient_age_days,
+            patient_gender=patient_gender,
             lab_id=lab_id,
             instrument_id=instrument_id,
             unit=unit,
