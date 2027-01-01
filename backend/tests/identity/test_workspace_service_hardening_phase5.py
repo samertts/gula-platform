@@ -159,3 +159,23 @@ async def test_professional_workspace_requires_verified_record_before_lookup():
 
     assert result is None
     assert session.added == []
+
+
+
+@pytest.mark.asyncio
+async def test_verified_profession_automatically_provisions_one_professional_workspace():
+    session = _AsyncSession(
+        [
+            _Result(rows=["physician"]),
+            _Result(scalar="verified-record-1"),
+            _Result(scalar=None),
+        ],
+    )
+
+    result = await WorkspaceService(session).ensure_verified_professional_workspaces(account())
+
+    assert len(result) == 1
+    assert result[0].workspace_type == WorkspaceType.professional.value
+    assert result[0].professional_type == "physician"
+    assert result[0].owner_account_id == "account-1"
+    assert session.flush_count == 2
