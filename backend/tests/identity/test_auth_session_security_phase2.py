@@ -185,6 +185,16 @@ async def test_refresh_rejected_for_locked_account_without_blacklisting(monkeypa
 
 
 @pytest.mark.asyncio
+async def test_refresh_rejects_expired_naive_sqlite_session_without_blacklisting(monkeypatch):
+    service, old_session, blacklisted = _build_service(monkeypatch)
+    old_session.expires_at = (datetime.now(UTC) - timedelta(seconds=1)).replace(tzinfo=None)
+
+    assert await service.refresh_session("old-token") is None
+    assert old_session.is_active is True
+    assert blacklisted == []
+
+
+@pytest.mark.asyncio
 async def test_refresh_rejected_for_future_lock_expiry_without_blacklisting(monkeypatch):
     service, old_session, blacklisted = _build_service(
         monkeypatch,
