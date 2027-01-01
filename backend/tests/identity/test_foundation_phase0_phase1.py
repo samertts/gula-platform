@@ -13,7 +13,7 @@ from app.identity.services.account_lifecycle_service import (
     AccountLifecycleService,
     InvalidAccountTransition,
 )
-from app.identity.services.account_service import AccountService
+from app.identity.services.account_service import AccountService, DuplicateHumanAccountError
 
 
 class _AccountRepository:
@@ -119,8 +119,6 @@ async def test_account_creation_rejects_second_human_account_for_same_person(mon
     monkeypatch.setattr(
         account_service_module, "AccountRepository", ExistingAccountRepository
     )
-    from app.identity.services.account_service import DuplicateHumanAccountError
-
     with pytest.raises(DuplicateHumanAccountError, match="already has"):
         await AccountService(SimpleNamespace()).create_account(
             identity_id="identity-2",
