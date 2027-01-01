@@ -211,6 +211,58 @@ async def test_professional_workspace_is_hidden_after_verification_is_revoked():
 
 
 @pytest.mark.asyncio
+async def test_expired_naive_professional_verification_hides_stored_workspace():
+    expired = (datetime.now(UTC) - timedelta(seconds=2)).replace(tzinfo=None)
+    expired_workspace = workspace()
+    expired_workspace.workspace_type = WorkspaceType.professional.value
+    expired_workspace.professional_type = "physician"
+    session = _AsyncSession(
+        [
+            _Result(rows=[expired_workspace]),
+            _Result(rows=[SimpleNamespace(professional_type="physician", expires_at=expired)]),
+            _Result(rows=[]),
+            _Result(rows=[]),
+            _Result(rows=[]),
+        ],
+    )
+
+    result = await WorkspaceService(session).list_eligible(account())
+
+    assert result == []
+
+
+@pytest.mark.asyncio
+async def test_future_naive_professional_verification_remains_eligible():
+    future = (datetime.now(UTC) + timedelta(minutes=5)).replace(tzinfo=None)
+    session = _AsyncSession(
+        [
+            _Result(rows=[SimpleNamespace(professional_type="physician", expires_at=future)]),
+        ],
+    )
+
+    result = await WorkspaceService(session)._verified_professional_types("account-1")
+
+    assert result == {"physician"}
+
+
+@pytest.mark.asyncio
+async def test_expired_naive_professional_verification_does_not_provision_workspace():
+    expired = (datetime.now(UTC) - timedelta(seconds=2)).replace(tzinfo=None)
+    session = _AsyncSession(
+        [
+            _Result(rows=[SimpleNamespace(expires_at=expired)]),
+        ],
+    )
+
+    result = await WorkspaceService(session).ensure_professional_workspace(
+        account(), "physician"
+    )
+
+    assert result is None
+    assert session.added == []
+
+
+@pytest.mark.asyncio
 async def test_professional_workspace_remains_visible_while_verification_is_active():
     verified_workspace = workspace()
     verified_workspace.workspace_type = WorkspaceType.professional.value
