@@ -7,7 +7,7 @@ unauthorized modification or deletion of clinical audit records.
 
 Usage:
     DATABASE_URL=postgresql://... python scripts/audit_verifier.py
-    AUDIT_VERIFY_LIMIT=100000 python scripts/audit_verifier.py
+    AUDIT_VERIFY_LIMIT=100000 python scripts/audit_verifier.py  # explicit partial check; exits non-zero
 """
 
 from __future__ import annotations
@@ -36,7 +36,18 @@ except ImportError as exc:  # pragma: no cover - CLI boundary
 
 
 def main() -> int:
-    limit = int(os.getenv("AUDIT_VERIFY_LIMIT", "100000"))
+    raw_limit = os.getenv("AUDIT_VERIFY_LIMIT")
+    limit: int | None = None
+    if raw_limit:
+        try:
+            limit = int(raw_limit)
+        except ValueError:
+            print("AUDIT_VERIFY_LIMIT must be a positive integer when provided.")
+            return 2
+        if limit < 1:
+            print("AUDIT_VERIFY_LIMIT must be a positive integer when provided.")
+            return 2
+
     db = SessionLocal()
     try:
         result = verify_audit_chain(db, limit=limit)
@@ -53,7 +64,21 @@ def main() -> int:
             f"terminal hash {result['last_verified_hash']}."
         )
         return 0
-    print(f"[FAIL] {len(result['broken_entries'])} corrupted or tampered records detected.")
+    if result["status"] == "partial":
+        print(
+            f"[FAIL] Partial audit check only: {result['entries_checked']} records checked; "
+            "the full chain was not verified."
+        )
+    elif result["status"] == "legacy_unverified":
+        print(
+            f"[FAIL] {len(result['legacy_entries'])} legacy records lack chain hashes; "
+            f"{result['entries_checked']} records checked."
+        )
+    else:
+        print(
+            f"[FAIL] {len(result['broken_entries'])} corrupted or tampered records detected; "
+            f"{result['entries_checked']} records checked."
+        )
     return 1
 
 
