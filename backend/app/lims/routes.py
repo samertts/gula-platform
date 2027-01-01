@@ -15,7 +15,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app._compat import UTC
@@ -117,8 +117,8 @@ class ResultValidateRequest(BaseModel):
 
 
 class CriticalAcknowledgementRequest(BaseModel):
-    notes: str
-    password: str
+    notes: str = Field(min_length=10, max_length=2000)
+    password: str = Field(min_length=1, max_length=128)
 
 
 class IQCRunRequest(BaseModel):
