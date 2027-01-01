@@ -109,6 +109,7 @@ def serialize_workspace(workspace: Workspace) -> dict[str, object]:
 async def list_workspaces(actor: NiamActor = Depends(get_current_niam_actor), db: AsyncSession = Depends(get_db)):
     service = WorkspaceService(db)
     citizen = await service.ensure_citizen_workspace(actor.account)
+    await service.ensure_verified_professional_workspaces(actor.account)
     workspaces = await service.list_eligible(actor.account)
     if citizen and all(item.id != citizen.id for item in workspaces):
         workspaces.append(citizen)
