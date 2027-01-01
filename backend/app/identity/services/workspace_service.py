@@ -3,10 +3,10 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app._compat import UTC
+from app._compat import UTC, to_utc_datetime
 from app.identity.models.account import Account, AccountStatus, AccountType
 from app.identity.models.administrative_structure import (
     OrganizationOwnership,
@@ -180,21 +180,25 @@ class WorkspaceService:
 
     async def _verified_professional_types(self, account_id: str) -> set[str]:
         result = await self.session.execute(
-            select(VerificationRecord.professional_type)
+            select(VerificationRecord)
             .where(
                 VerificationRecord.account_id == account_id,
                 VerificationRecord.record_type == VerificationRecordType.professional.value,
                 VerificationRecord.status == VerificationRecordStatus.verified.value,
-                or_(
-                    VerificationRecord.expires_at.is_(None),
-                    VerificationRecord.expires_at > datetime.now(UTC),
-                ),
                 VerificationRecord.is_active.is_(True),
                 VerificationRecord.professional_type.is_not(None),
-            )
-            .distinct(),
+            ),
         )
-        return {str(item) for item in result.scalars().all() if item}
+        now = datetime.now(UTC)
+        return {
+            str(record.professional_type)
+            for record in result.scalars().all()
+            if record.professional_type
+            and (
+                record.expires_at is None
+                or to_utc_datetime(record.expires_at) > now
+            )
+        }
 
     async def list_eligible(self, account: Account) -> list[Workspace]:
         if (
@@ -286,21 +290,20 @@ class WorkspaceService:
 
     async def _professional_eligible(self, account_id: str, professional_type: str) -> bool:
         result = await self.session.execute(
-            select(VerificationRecord.id)
+            select(VerificationRecord)
             .where(
                 VerificationRecord.account_id == account_id,
                 VerificationRecord.record_type == VerificationRecordType.professional.value,
                 VerificationRecord.professional_type == professional_type,
                 VerificationRecord.status == VerificationRecordStatus.verified.value,
-                or_(
-                    VerificationRecord.expires_at.is_(None),
-                    VerificationRecord.expires_at > datetime.now(UTC),
-                ),
                 VerificationRecord.is_active.is_(True),
-            )
-            .limit(1),
+            ),
         )
-        return result.scalar_one_or_none() is not None
+        now = datetime.now(UTC)
+        return any(
+            record.expires_at is None or to_utc_datetime(record.expires_at) > now
+            for record in result.scalars().all()
+        )
 
     @staticmethod
     def transition(workspace: Workspace, target: WorkspaceStatus) -> Workspace:
