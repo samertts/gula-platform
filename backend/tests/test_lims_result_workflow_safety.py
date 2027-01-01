@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -431,7 +431,6 @@ def test_critical_acknowledgement_cannot_be_replaced_by_second_clinician() -> No
 
 
 def test_critical_result_rejects_a_tampered_server_hmac() -> None:
-    from datetime import datetime, timezone
 
     signed_at = datetime.now(UTC)
     acknowledgement = SimpleNamespace(
@@ -499,7 +498,6 @@ def test_critical_result_rejects_a_tampered_server_hmac() -> None:
 def test_critical_result_accepts_valid_server_hmac_with_matching_signature() -> None:
     import hashlib
     import hmac
-    from datetime import datetime, timezone
 
     from app.config import AUDIT_ANCHOR_KEY
 
