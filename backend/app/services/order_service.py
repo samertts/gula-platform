@@ -681,7 +681,8 @@ def update_result(
         .update(update_values, synchronize_session="fetch")
     )
     if rows_updated == 0:
-        db.rollback()
+        # No row was changed; do not roll back the caller's entire transaction.
+        # The caller owns transaction boundaries and may have unrelated work pending.
         return {"error": "Result version is stale or its order is locked", "status_code": 409}
 
     log_action(
