@@ -18,6 +18,7 @@ from app.identity.models.workspace import Workspace
 from app.identity.services.audit_service import AuditService
 from app.identity.services.workspace_service import WorkspaceAccessDenied, WorkspaceService
 from app.security.auth import decode_token
+from app.security.login_protection import is_locked as is_lockout_active
 
 router = APIRouter(prefix="/workspaces", tags=["NIAM Workspaces"])
 _bearer = HTTPBearer(auto_error=False)
@@ -48,6 +49,7 @@ def get_current_niam_actor_sync(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid NIAM access token"
         )
+    now = datetime.now(UTC)
     actor = (
         db.query(Account, UserSession)
         .join(UserSession, UserSession.account_id == Account.id)
@@ -58,7 +60,8 @@ def get_current_niam_actor_sync(
             Account.is_locked.is_(False),
             UserSession.token_jti == payload["jti"],
             UserSession.is_active.is_(True),
-            UserSession.expires_at > datetime.now(UTC),
+            UserSession.expires_at > now,
+            or_(Account.locked_until.is_(None), Account.locked_until <= now),
         )
         .first()
     )
@@ -72,7 +75,8 @@ def get_current_niam_actor_sync(
         or not account.is_active
         or account.status != AccountStatus.active.value
         or not session.is_active
-        or session.expires_at <= datetime.now(UTC)
+        or session.expires_at <= now
+        or is_lockout_active(account, now=now)
     ):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or invalid NIAM session")
     return NiamActor(account=account, session=session)
@@ -88,6 +92,7 @@ async def get_current_niam_actor(
     if not payload or not payload.get("account_uuid") or not payload.get("jti"):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid NIAM access token")
 
+    now = datetime.now(UTC)
     result = await db.execute(
         select(Account, UserSession)
         .join(UserSession, UserSession.account_id == Account.id)
@@ -98,7 +103,8 @@ async def get_current_niam_actor(
             Account.is_locked.is_(False),
             UserSession.token_jti == payload["jti"],
             UserSession.is_active.is_(True),
-            UserSession.expires_at > datetime.now(UTC),
+            UserSession.expires_at > now,
+            or_(Account.locked_until.is_(None), Account.locked_until <= now),
         ),
     )
     actor = result.first()
@@ -110,7 +116,8 @@ async def get_current_niam_actor(
         or not account.is_active
         or account.status != AccountStatus.active.value
         or not session.is_active
-        or session.expires_at <= datetime.now(UTC)
+        or session.expires_at <= now
+        or is_lockout_active(account, now=now)
     ):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or invalid NIAM session")
     return NiamActor(account=account, session=session)
