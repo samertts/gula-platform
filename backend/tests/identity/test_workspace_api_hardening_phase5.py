@@ -131,6 +131,7 @@ async def test_valid_token_requires_matching_active_account_and_session(monkeypa
         status=AccountStatus.active.value,
         is_active=True,
         is_locked=False,
+        locked_until=None,
     )
     session = SimpleNamespace(
         id="session-1",
