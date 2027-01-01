@@ -1,7 +1,8 @@
 
 from sqlalchemy import or_, select
 
-from app.identity.models.account import Account
+from app.identity.models.account import Account, AccountType
+from app.identity.models.identity import IdentityRecord
 from app.identity.repositories.base import IdentityRepositoryBase
 
 
@@ -49,6 +50,23 @@ class AccountRepository(IdentityRepositoryBase[Account]):
             self.model_class.identity_id == identity_id,
             self.model_class.is_active.is_(True),
         )
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def resolve_person_id(self, identity_id: str) -> str | None:
+        stmt = select(IdentityRecord.person_id).where(
+            IdentityRecord.id == identity_id,
+            IdentityRecord.is_active.is_(True),
+            IdentityRecord.status == "active",
+        )
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def find_human_by_person_id(self, person_id: str) -> Account | None:
+        stmt = select(self.model_class).where(
+            self.model_class.person_id == person_id,
+            self.model_class.account_type == AccountType.human.value,
+        ).limit(1)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
