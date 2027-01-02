@@ -65,8 +65,22 @@ class _SessionRepository:
     async def get_by_uuid(self, session_uuid: str):
         return self.session_record if self.session_record and self.session_record.uuid == session_uuid else None
 
-    async def terminate_session(self, session_id: str, reason: str, terminated_by: str):
-        if self.session_record and self.session_record.id == session_id:
+    async def terminate_session(
+        self,
+        session_id: str,
+        reason: str,
+        terminated_by: str,
+        account_id: str | None = None,
+    ):
+        if (
+            self.session_record
+            and self.session_record.id == session_id
+            and self.session_record.is_active
+            and (
+                account_id is None
+                or self.session_record.account_id == account_id
+            )
+        ):
             self.session_record.is_active = False
             return True
         return False
