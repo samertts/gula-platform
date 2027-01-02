@@ -7,8 +7,9 @@
 - A Cloudflare Pages project named `gula-platform-preview` has been created. Its Git source configuration points to `samertts/gula-platform`, but the first deployment has not occurred; the Cloudflare Workers & Pages GitHub App installation/authorization still needs verification in the GitHub account.
 - Preview URL: https://gula-platform-preview.pages.dev
 - The build root is `/frontend-v3`; command: `npm ci --prefer-offline --no-audit && npm run build`; output: `dist`.
-- The Pages project is **preview-only**: automatic production deployments from `main` are disabled. Preview builds are enabled for Git branches.
+- The Pages project is **preview-only**: automatic production deployments from `main` are disabled. Preview builds are restricted to `stabilization/*` and `fix/*` branches to conserve the free build quota.
 - No Pages deployment has been confirmed yet. Project creation and repository source configuration are verified; Cloudflare requires the GitHub App to be both installed on the owning GitHub account and authorized by the connecting user before automatic builds work.
+- The preview is currently a static UI build target only. No backend API origin or Pages Function proxy is configured; authentication and live API operations must not be treated as available until the backend host, CSRF/CORS, cookies and proxy are verified.
 - No custom DNS zone is currently connected to this Cloudflare account. The `pages.dev` hostname works without moving a custom domain.
 - No Cloudflare R2 bucket has been enabled for GULA. Existing account resources are not reused unless ownership and purpose are confirmed.
 
@@ -19,6 +20,18 @@
 - لم يثبت نشر أول نسخة بعد. إنشاء المشروع والربط مع GitHub مؤكدان، أما نجاح البناء وإتاحة المعاينة فما زالا قيد التحقق.
 - لا توجد منطقة DNS مخصصة مرتبطة حالياً بحساب Cloudflare، لذلك نستخدم نطاق `pages.dev`.
 - لم يتم تفعيل R2 أو إنشاء مخزن ملفات خاص بـ GULA.
+
+## 1.1 One-time GitHub authorization / تفويض GitHub لمرة واحدة
+
+Cloudflare's Git integration requires two separate GitHub permissions: the Cloudflare Workers & Pages app must be installed on the `samertts` account with access limited to `samertts/gula-platform`, and the user connecting the repository must authorize that app. API project creation does not replace these account-level steps. See the [official Cloudflare GitHub integration guide](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/).
+
+To complete the first preview deployment:
+1. Open GitHub Settings → Applications → Installed GitHub Apps → Cloudflare Workers & Pages → Configure; grant access to **only** `gula-platform`.
+2. Open GitHub Settings → Applications → Authorized GitHub Apps and confirm Cloudflare Workers & Pages is authorized.
+3. In Cloudflare Dashboard → Workers & Pages → Pages → `gula-platform-preview` → Settings → Builds, verify the Git repository connection and reconnect it if the GitHub installation is missing.
+4. Push a change under `frontend-v3/**` on `stabilization/*` or `fix/*`. Cloudflare should then create a preview deployment and PR comment.
+
+لا توجد صلاحية API يمكنها إكمال تثبيت تطبيق GitHub نيابةً عن مالك الحساب. يجب تنفيذ التفويض من حساب GitHub نفسه؛ بعدها يمكن التحقق من أول نشر تلقائي.
 
 ## 2. Free services and limits / الخدمات المجانية وحدودها
 
