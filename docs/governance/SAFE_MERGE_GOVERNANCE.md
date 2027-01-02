@@ -169,6 +169,11 @@ The current workflow inventory also contains overlapping security jobs:
 
 Do not require duplicate checks as separate merge conditions. Consolidate each tool into one authoritative workflow after confirming query coverage, SARIF upload and licensing policy are preserved. Retain the distinct secret scan and pinned-manifest vulnerability audit.
 
+A separate merge-gate defect was found and corrected in this governance branch:
+- The current `Data Preservation Gate` script returns 1 for WARNING, but the old CI shell step printed a warning and exited successfully. That made an unaccepted warning appear green to GitHub.
+- This branch now makes both WARNING (exit code 1) and FAIL (exit code 2) fail the check; only exit code 0 passes. The CI run on this PR must confirm the baseline does not produce warnings before the check is made required.
+- This does not automatically create exceptions. Any accepted exception must be explicit, scoped, time-limited and independently reviewed.
+
 Until Pillow is updated and the dependency audit passes on the resulting PR head, treat the current backend dependency-audit failure as a real security hold. The governance PR itself does not modify Pillow or the dependency lockfile.
 
 ## 10. Operational acceptance criteria | شروط القبول التشغيلي
