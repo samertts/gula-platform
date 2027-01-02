@@ -27,11 +27,18 @@ class SessionService:
             session.last_activity_at = datetime.now(UTC)
             await self.repo.session.flush()
 
-    async def terminate(self, session_id: str, reason: str = "manual") -> None:
-        await self.repo.terminate_session(
+    async def terminate(
+        self,
+        session_id: str,
+        reason: str = "manual",
+        terminated_by: str = "system",
+        account_id: str | None = None,
+    ) -> bool:
+        return await self.repo.terminate_session(
             session_id=session_id,
             reason=reason,
-            terminated_by="system",
+            terminated_by=terminated_by,
+            account_id=account_id,
         )
 
     async def terminate_all(self, account_id: str, reason: str = "manual") -> None:
