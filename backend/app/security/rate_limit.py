@@ -51,17 +51,37 @@ def _is_private_ip(ip: str) -> bool:
         return False
 
 
+def _trusted_edge_client_ip(request: Request) -> str | None:
+    """Return the Pages visitor IP only when its server-side edge token is valid."""
+    from ..config import EDGE_PROXY_SECRET
+
+    if not EDGE_PROXY_SECRET:
+        return None
+
+    supplied_token = request.headers.get("x-gula-edge-token", "")
+    if not supplied_token or not hmac.compare_digest(
+        supplied_token, EDGE_PROXY_SECRET
+    ):
+        return None
+
+    supplied_ip = request.headers.get("x-gula-client-ip", "").strip()
+    try:
+        return str(ipaddress.ip_address(supplied_ip))
+    except ValueError:
+        return None
+
+
 def get_client_ip(request: Request) -> str:
-    """Extract real client IP.
+    """Extract the client IP without trusting public forwarded headers.
 
-    Priority (in order):
-      1. X-Real-IP header   — set by nginx with $remote_addr (the actual client)
-      2. X-Forwarded-For    — first entry (leftmost) when behind a private proxy
-      3. request.client.host — direct connection IP (fallback)
+    Priority:
+      1. Private reverse proxy: X-Real-IP / X-Forwarded-For.
+      2. Cloudflare Pages: X-GULA-Client-IP only with a valid server-side
+         X-GULA-Edge-Token shared by Pages and this backend.
+      3. Direct connection IP.
 
-    We trust these headers only when the direct connection is from a private
-    address (Docker network, loopback) — i.e. only our own nginx can set them.
-    External clients connecting directly cannot spoof them.
+    Public clients cannot spoof the edge headers because the Pages Function
+    overwrites them with its secret and Cloudflare's CF-Connecting-IP value.
     """
     direct_ip = request.client.host if request.client else "unknown"
 
@@ -74,6 +94,10 @@ def get_client_ip(request: Request) -> str:
             first_ip = forwarded.split(",")[0].strip()
             if first_ip:
                 return first_ip
+
+    edge_ip = _trusted_edge_client_ip(request)
+    if edge_ip:
+        return edge_ip
 
     return direct_ip
 
