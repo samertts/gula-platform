@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from datetime import date
 
+from datetime import datetime
+
 from app._compat import UTC
 
 
@@ -16,7 +18,7 @@ class ClinicalPolicyEvaluator:
         facility_resource_id: int,
         today: date | None = None,
     ) -> bool:
-        current_date = today or date.today()
+        current_date = today or datetime.now(UTC).date()
         starts_on = getattr(assignment, "start_date", None)
         ends_on = getattr(assignment, "end_date", None)
         return (
