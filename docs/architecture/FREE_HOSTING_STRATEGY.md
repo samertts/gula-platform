@@ -1,0 +1,95 @@
+# GULA Free Hosting Strategy / استراتيجية الاستضافة المجانية لـ GULA
+
+**Last reviewed / آخر مراجعة:** 2027-01-02
+
+## 1. Current verified state / الحالة المتحققة
+
+- A Cloudflare Pages project named `gula-platform-preview` has been created and connected to the public GitHub repository `samertts/gula-platform`.
+- Preview URL: https://gula-platform-preview.pages.dev
+- The build root is `/frontend-v3`; command: `npm ci --prefer-offline --no-audit && npm run build`; output: `dist`.
+- The Pages project is **preview-only**: automatic production deployments from `main` are disabled. Preview builds are enabled for Git branches.
+- No Pages deployment has been confirmed yet. Project creation and Git integration are verified; a successful build and reachable preview URL still require the first deployment.
+- No custom DNS zone is currently connected to this Cloudflare account. The `pages.dev` hostname works without moving a custom domain.
+- No Cloudflare R2 bucket has been enabled for GULA. Existing account resources are not reused unless ownership and purpose are confirmed.
+
+- تم إنشاء مشروع Cloudflare Pages باسم `gula-platform-preview` وربطه بمستودع GitHub العام.
+- رابط المعاينة: https://gula-platform-preview.pages.dev
+- مجلد البناء `/frontend-v3`، ومخرجاته `dist`.
+- المشروع مخصص للمعاينة فقط؛ نشر فرع `main` الإنتاجي معطل.
+- لم يثبت نشر أول نسخة بعد. إنشاء المشروع والربط مع GitHub مؤكدان، أما نجاح البناء وإتاحة المعاينة فما زالا قيد التحقق.
+- لا توجد منطقة DNS مخصصة مرتبطة حالياً بحساب Cloudflare، لذلك نستخدم نطاق `pages.dev`.
+- لم يتم تفعيل R2 أو إنشاء مخزن ملفات خاص بـ GULA.
+
+## 2. Free services and limits / الخدمات المجانية وحدودها
+
+| Service | Free allowance | GULA use | Decision |
+|---|---|---|---|
+| GitHub Actions (public repo) | Standard hosted runners are free for public repositories | CI, tests, container builds, security checks | Use |
+| Cloudflare Pages | 500 builds/month, one concurrent build, 20-minute build timeout; up to 20,000 files and 25 MiB per asset | Static PWA frontend and preview deployments | Use |
+| Cloudflare Workers Free | 100,000 requests/day, 10 ms CPU per invocation, 128 MB memory | Lightweight edge routing, headers, small non-clinical endpoints | Use selectively; not a FastAPI replacement |
+| Cloudflare Turnstile | Up to 20 widgets and unlimited challenges | Bot mitigation on login/registration after server-side Siteverify integration | Prepare; not enabled yet |
+| Cloudflare R2 Standard | 10 GB-month, 1M Class A, 10M Class B operations/month; free internet egress | Encrypted documents and object backups after activation and quota controls | Not enabled; avoid overage |
+| Cloudflare D1 | 5M rows read/day, 100K rows written/day, 5 GB total storage | Small edge metadata only if a separate use case is proven | Do not use as the clinical source of truth |
+| Neon Free PostgreSQL | 1 GB storage/project, 100 CU-hours/month, 5 GB egress; compute scales to zero after 5 minutes | Optional disposable integration-test database | Not for clinical production |
+| Supabase Free PostgreSQL | 500 MB/project; free projects can pause after a week of low activity | Prototype only | Not selected for critical services |
+| Altare Always Free | 1 app, 4 GiB RAM, 125% shared CPU, 15 GiB app disk; one PostgreSQL service with 256 MiB RAM/1 GiB disk and 3-day backups | Candidate FastAPI + PostgreSQL synthetic-data pilot | Prepare only; account/deployment not yet connected |
+
+Limits are subject to provider policy changes. Usage above free allowances can be billed or suspended depending on provider. A free tier is not an SLA.
+
+## 3. Target architecture / البنية المستهدفة
+
+### Frontend
+- Cloudflare Pages hosts only the built React/Vite PWA.
+- Cloudflare Git integration builds preview deployments from branches and posts preview links to pull requests.
+- Production deployment stays disabled until API routing, authentication cookies, CORS, CSP, domain ownership and smoke tests pass.
+
+### Backend
+- The FastAPI backend remains a conventional Python container. Cloudflare Workers' 10 ms free CPU allowance and 128 MB memory are not a sound replacement for the existing ASGI/Gunicorn service.
+- `backend/Dockerfile.altare` prepares a reproducible Python 3.12 image for a free Altare pilot.
+- Altare is limited to synthetic/test data until its database backup restore, TLS, access controls, region, spend cap and uptime behaviour are verified.
+- No real patient data, national identifiers, laboratory results or credentials may be placed on free shared third-party services.
+
+### Database
+- PostgreSQL remains the canonical transactional database.
+- D1 is SQLite-based and is not a drop-in replacement for GULA's PostgreSQL schema, migrations, locking and transaction behaviour.
+- Neon/Supabase free databases are suitable only for disposable development and integration tests because of small storage quotas, scale-to-zero/pausing and limited recovery guarantees.
+- Real Iraqi health records require an approved sovereign/self-hosted PostgreSQL environment, encrypted off-site backups, tested restoration and defined RPO/RTO.
+
+### Security and files
+- Cloudflare Turnstile is the planned free anti-bot layer, but it must be validated by the backend Siteverify API. A browser-only widget is not sufficient.
+- R2 can later hold encrypted objects and backup copies, but it is not enabled now. Do not activate paid/overage billing without a zero-spend guard and an explicit quota review.
+- Do not put secrets in Git, frontend environment variables, public build artifacts or client-side code.
+
+## 4. Cost controls / ضوابط التكلفة
+
+- Keep GitHub repositories public only where their source is intentionally public; public runner usage is free.
+- Keep Cloudflare Pages on the Free plan and production deployments disabled during the pilot.
+- Do not enable Workers Paid, R2 overage, Altare bolts, Google Cloud billing, or any other metered upgrade as part of this work.
+- For Altare, configure the monthly spend cap before any workload is deployed. The published free quota is limited; database writes may pause if the account cannot cover over-quota usage.
+- Review usage weekly and keep a quota alert before any pilot is opened to external users.
+
+## 5. Deployment gates / بوابات النشر
+
+Before enabling production:
+1. Confirm the first Pages preview build succeeds and test Arabic RTL, routes, PWA install and service-worker update behaviour.
+2. Decide and verify the real API origin; test CORS, Secure/HttpOnly/SameSite cookies, CSRF, CSP and health checks.
+3. Verify FastAPI container startup and PostgreSQL connectivity on the chosen host.
+4. Apply migrations only after backup and rollback review; no automatic production migration.
+5. Test backup restoration, access isolation, load, rate limits and monitoring.
+6. Confirm the hosting region, data-processing terms and legal approval before any real health data is stored.
+7. Enable the production branch only after all gates pass.
+
+قبل تشغيل الإنتاج يجب اجتياز جميع بوابات البناء والأمن والهوية وقاعدة البيانات والنسخ الاحتياطي وموقع معالجة البيانات. لا يكفي نجاح واجهة الموقع لإثبات جاهزية المنصة الصحية.
+
+## 6. Provider references / المصادر الرسمية
+
+- Cloudflare Pages limits: https://developers.cloudflare.com/pages/platform/limits/
+- Workers free limits: https://developers.cloudflare.com/workers/platform/pricing/
+- Turnstile plans: https://developers.cloudflare.com/turnstile/plans/
+- R2 pricing: https://developers.cloudflare.com/r2/pricing/
+- D1 pricing: https://developers.cloudflare.com/d1/platform/pricing/
+- Altare Always Free: https://altare.gg/en/help/getting-started/free-package
+- Altare PostgreSQL limits: https://docs.altare.gg/databases/postgres
+- Neon free plan: https://neon.com/docs/introduction/plans
+- Supabase free plan: https://supabase.com/pricing
+- GitHub Actions public runner billing: https://docs.github.com/en/actions/concepts/billing-and-usage
