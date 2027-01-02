@@ -1,0 +1,103 @@
+name: PR Risk Classification
+
+on:
+  pull_request:
+    branches: [main, staging, 'release/**']
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pr-risk-classification-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  risk-classification:
+    name: Enforce PR risk classification
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Classify changed paths and enforce review labels
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number,
+              per_page: 100,
+            });
+
+            const highRiskPatterns = [
+              /^backend\/app\/identity\//,
+              /^backend\/app\/security\//,
+              /^backend\/app\/clinical_gateway\//,
+              /^backend\/app\/(clinical|lims|fhir)\//,
+              /^backend\/app\/models\//,
+              /^backend\/migrations\//,
+              /^backend\/tests\/.*(identity|authorization|clinical|tenant|migration|audit|security)/,
+              /^frontend-v3\/src\/api\//,
+              /^mobile\//,
+              /^contracts\//,
+              /^\.github\/workflows\//,
+              /^\.github\/CODEOWNERS$/,
+              /^config\//,
+              /^infra\//,
+              /^terraform\//,
+              /^k8s\//,
+              /^helm\//,
+              /^scripts\/security\//,
+              /(^|\/)Dockerfile(?:\.|$)/,
+              /^docker-compose(?:\.|$)/,
+            ];
+
+            const dependencyPatterns = [
+              /(^|\/)package\.json$/,
+              /(^|\/)package-lock\.json$/,
+              /(^|\/)pnpm-lock\.yaml$/,
+              /(^|\/)yarn\.lock$/,
+              /(^|\/)requirements[^/]*\.txt$/,
+              /(^|\/)pyproject\.toml$/,
+              /(^|\/)poetry\.lock$/,
+              /(^|\/)uv\.lock$/,
+              /(^|\/)gradle\/.*$/,
+              /(^|\/)pubspec(?:\.lock|\.yaml)$/,
+              /(^|\/)Cargo\.lock$/,
+              /^\.github\/dependabot\.yml$/,
+            ];
+
+            const highRisk = files.some(file =>
+              highRiskPatterns.some(pattern => pattern.test(file.filename))
+            );
+            const dependencyChange = files.some(file =>
+              dependencyPatterns.some(pattern => pattern.test(file.filename))
+            );
+            const changedLines = (pr.additions || 0) + (pr.deletions || 0);
+            const largeChange = (pr.changed_files || files.length) >= 50 || changedLines >= 5000;
+            const labels = new Set((pr.labels || []).map(label => label.name));
+
+            const required = [];
+            if (highRisk) required.push("risk:high-reviewed");
+            if (largeChange) required.push("risk:large-reviewed");
+            if (dependencyChange) required.push("risk:dependency-reviewed");
+
+            core.info(`Changed files: ${pr.changed_files || files.length}; additions+deletions: ${changedLines}`);
+            core.info(`Classification: high-risk=${highRisk}, large=${largeChange}, dependency=${dependencyChange}`);
+
+            const missing = required.filter(label => !labels.has(label));
+            if (missing.length > 0) {
+              core.setFailed(
+                `Missing review classification label(s): ${missing.join(", ")}. ` +
+                "A maintainer must apply the labels only after the corresponding review evidence is present."
+              );
+              return;
+            }
+
+            if (required.length === 0) {
+              core.notice("No high-risk, large-change or dependency label is required by path/size classification.");
+            } else {
+              core.notice(`Required review labels present: ${required.join(", ")}`);
+            }
