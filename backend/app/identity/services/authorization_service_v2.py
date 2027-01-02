@@ -84,7 +84,9 @@ class RolePermissionService:
         )
 
     @staticmethod
-    def transition_assignment(assignment: RoleAssignment, target: RoleAssignmentStatus) -> RoleAssignment:
+    def transition_assignment(
+        assignment: RoleAssignment, target: RoleAssignmentStatus
+    ) -> RoleAssignment:
         current = str(assignment.status)
         if target.value not in LEGAL_ROLE_ASSIGNMENT_TRANSITIONS.get(current, frozenset()):
             raise RoleAssignmentStateError(f"Illegal role assignment transition: {current} -> {target.value}")

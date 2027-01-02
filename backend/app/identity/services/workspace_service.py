@@ -134,9 +134,7 @@ class WorkspaceService:
         ):
             return None
         key = self.professional_key(account.id, professional_type)
-        result = await self.session.execute(
-            select(Workspace).where(Workspace.workspace_key == key)
-        )
+        result = await self.session.execute(select(Workspace).where(Workspace.workspace_key == key))
         existing = result.scalar_one_or_none()
         if existing:
             return existing
