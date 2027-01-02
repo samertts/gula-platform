@@ -30,11 +30,7 @@ async def list_my_sessions(
     service = SessionService(db)
     now = datetime.now(UTC)
     sessions = await service.get_active_sessions(actor.account.id)
-    visible_sessions = [
-        item
-        for item in sessions
-        if to_utc_datetime(item.expires_at) > now
-    ]
+    visible_sessions = [item for item in sessions if to_utc_datetime(item.expires_at) > now]
     return {
         "sessions": [
             {

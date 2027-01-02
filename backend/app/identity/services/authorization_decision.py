@@ -415,8 +415,7 @@ class AuthorizationDecisionService:
         memberships = [
             item
             for item in result.scalars().all()
-            if item.expires_at is None
-            or to_utc_datetime(item.expires_at) > datetime.now(UTC)
+            if item.expires_at is None or to_utc_datetime(item.expires_at) > datetime.now(UTC)
         ]
         matching = [item for item in memberships if self._check_scope(request, item) is None]
         if not matching:

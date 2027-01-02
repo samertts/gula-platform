@@ -20,7 +20,7 @@ def is_locked(user: Any, now: datetime | None = None) -> bool:
         locked_flag: object = getattr(user, "is_locked", False)
         return bool(locked_flag)
     current = to_utc_datetime(now or datetime.now(UTC))
-    return to_utc_datetime(locked_until) > current
+    return bool(to_utc_datetime(locked_until) > current)
 
 
 def register_failed_login(user: Any, now: datetime | None = None) -> bool:

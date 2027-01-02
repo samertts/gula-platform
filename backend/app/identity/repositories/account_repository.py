@@ -77,16 +77,13 @@ class AccountRepository(IdentityRepositoryBase[Account]):
         identity = result.scalar_one_or_none()
         if identity is None:
             return None
-        if (
-            identity.expires_at is not None
-            and to_utc_datetime(identity.expires_at) <= datetime.now(UTC)
+        if identity.expires_at is not None and to_utc_datetime(identity.expires_at) <= datetime.now(
+            UTC
         ):
             return None
         return cast(str, identity.person_id)
 
-    async def validate_nonhuman_identity(
-        self, identity_id: str, account_type: AccountType
-    ) -> bool:
+    async def validate_nonhuman_identity(self, identity_id: str, account_type: AccountType) -> bool:
         expected_types = {
             AccountType.machine: (IdentityType.machine.value,),
             AccountType.service: (IdentityType.enterprise.value,),
@@ -113,18 +110,14 @@ class AccountRepository(IdentityRepositoryBase[Account]):
         identity = result.scalar_one_or_none()
         if identity is None:
             return False
-        return (
-            identity.expires_at is None
-            or to_utc_datetime(identity.expires_at) > datetime.now(UTC)
+        return identity.expires_at is None or to_utc_datetime(identity.expires_at) > datetime.now(
+            UTC
         )
 
     async def find_human_by_person_id(self, person_id: str) -> Account | None:
-        stmt = (
-            select(self.model_class)
-            .where(
-                self.model_class.person_id == person_id,
-                self.model_class.account_type == AccountType.human.value,
-            )
+        stmt = select(self.model_class).where(
+            self.model_class.person_id == person_id,
+            self.model_class.account_type == AccountType.human.value,
         )
         result = await self.session.execute(stmt)
         # The database unique constraint is the invariant. scalar_one_or_none also
@@ -132,12 +125,9 @@ class AccountRepository(IdentityRepositoryBase[Account]):
         return cast(Account | None, result.scalar_one_or_none())
 
     async def find_locked_accounts(self) -> list[Account]:
-        stmt = (
-            select(self.model_class)
-            .where(
-                self.model_class.is_locked.is_(True),
-                self.model_class.is_active.is_(True),
-            )
+        stmt = select(self.model_class).where(
+            self.model_class.is_locked.is_(True),
+            self.model_class.is_active.is_(True),
         )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())

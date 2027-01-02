@@ -19,7 +19,6 @@ REFRESH_TOKEN_EXPIRE_DAYS = 7
 
 
 class AuthenticationService:
-
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.account_service = AccountService(session)
@@ -118,11 +117,7 @@ class AuthenticationService:
 
         session = await self.session_repo.find_by_refresh_token_jti(refresh_jti)
         now = datetime.now(UTC)
-        if (
-            not session
-            or not session.is_active
-            or to_utc_datetime(session.expires_at) <= now
-        ):
+        if not session or not session.is_active or to_utc_datetime(session.expires_at) <= now:
             return None
 
         account = await self.account_repo.get_by_id(session.account_id)
@@ -135,9 +130,7 @@ class AuthenticationService:
         ):
             return None
 
-        remaining_seconds = max(
-            1, int((to_utc_datetime(session.expires_at) - now).total_seconds())
-        )
+        remaining_seconds = max(1, int((to_utc_datetime(session.expires_at) - now).total_seconds()))
         blacklist_token(refresh_jti, remaining_seconds)
         await self.session_repo.soft_delete(session.id)
         return await self._create_session(

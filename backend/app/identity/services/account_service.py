@@ -115,10 +115,7 @@ class AccountService:
         if account.is_locked or account.status == AccountStatus.locked.value:
             # No expiry means an administrative/permanent lock. Only finite
             # lockouts created by failed-login policy may auto-expire.
-            if (
-                account.status != AccountStatus.locked.value
-                or account.locked_until is None
-            ):
+            if account.status != AccountStatus.locked.value or account.locked_until is None:
                 # Inconsistent state, an indefinite administrative lock, or an
                 # unexpired lock all fail closed. Only a finite elapsed lock
                 # created by this service can be cleared automatically.

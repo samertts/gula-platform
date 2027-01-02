@@ -21,9 +21,23 @@ from app.identity.services.audit_service import AuditService
 from app.identity.services.membership_service import MembershipService
 
 LEGAL_ROLE_ASSIGNMENT_TRANSITIONS: dict[str, frozenset[str]] = {
-    RoleAssignmentStatus.pending.value: frozenset({RoleAssignmentStatus.active.value, RoleAssignmentStatus.revoked.value}),
-    RoleAssignmentStatus.active.value: frozenset({RoleAssignmentStatus.suspended.value, RoleAssignmentStatus.expired.value, RoleAssignmentStatus.revoked.value}),
-    RoleAssignmentStatus.suspended.value: frozenset({RoleAssignmentStatus.active.value, RoleAssignmentStatus.expired.value, RoleAssignmentStatus.revoked.value}),
+    RoleAssignmentStatus.pending.value: frozenset(
+        {RoleAssignmentStatus.active.value, RoleAssignmentStatus.revoked.value}
+    ),
+    RoleAssignmentStatus.active.value: frozenset(
+        {
+            RoleAssignmentStatus.suspended.value,
+            RoleAssignmentStatus.expired.value,
+            RoleAssignmentStatus.revoked.value,
+        }
+    ),
+    RoleAssignmentStatus.suspended.value: frozenset(
+        {
+            RoleAssignmentStatus.active.value,
+            RoleAssignmentStatus.expired.value,
+            RoleAssignmentStatus.revoked.value,
+        }
+    ),
     RoleAssignmentStatus.expired.value: frozenset({RoleAssignmentStatus.revoked.value}),
     RoleAssignmentStatus.revoked.value: frozenset(),
 }
@@ -107,18 +121,26 @@ class RolePermissionService:
 
     async def list_permissions(self) -> list[Permission]:
         result = await self.session.execute(
-            select(Permission).where(Permission.status == CatalogStatus.active.value).order_by(Permission.permission_key),
+            select(Permission)
+            .where(Permission.status == CatalogStatus.active.value)
+            .order_by(Permission.permission_key),
         )
         return list(result.scalars().all())
 
     async def _load_active_membership(self, membership_id: str, account_id: str) -> Membership:
-        membership = await self.session.scalar(select(Membership).where(Membership.id == membership_id))
-        if membership is None or membership.account_id != account_id or membership.status != MembershipStatus.active.value or not membership.is_active:
-            raise RoleAuthorizationDenied("Target membership is not active for this account")
+        membership = await self.session.scalar(
+            select(Membership).where(Membership.id == membership_id)
+        )
         if (
-            membership.expires_at is not None
-            and to_utc_datetime(membership.expires_at) <= datetime.now(UTC)
+            membership is None
+            or membership.account_id != account_id
+            or membership.status != MembershipStatus.active.value
+            or not membership.is_active
         ):
+            raise RoleAuthorizationDenied("Target membership is not active for this account")
+        if membership.expires_at is not None and to_utc_datetime(
+            membership.expires_at
+        ) <= datetime.now(UTC):
             raise RoleAuthorizationDenied("Target membership has expired")
         return membership
 
@@ -129,7 +151,14 @@ class RolePermissionService:
         return role
 
     @staticmethod
-    def _scope_matches_membership(membership: Membership, role_scope: str, facility_id: str | None, department_id: str | None, unit_id: str | None, workspace_id: str | None) -> bool:
+    def _scope_matches_membership(
+        membership: Membership,
+        role_scope: str,
+        facility_id: str | None,
+        department_id: str | None,
+        unit_id: str | None,
+        workspace_id: str | None,
+    ) -> bool:
         return (
             membership.scope_type == role_scope
             and membership.facility_id == facility_id
@@ -150,18 +179,49 @@ class RolePermissionService:
         workspace_id: str | None = None,
     ) -> RoleAssignment:
         if actor_id == account_id:
-            await self._audit(AuditAction.role_assignment_denied, actor_id, "role", role_id, None, {"reason": "self_escalation"}, outcome="denied")
+            await self._audit(
+                AuditAction.role_assignment_denied,
+                actor_id,
+                "role",
+                role_id,
+                None,
+                {"reason": "self_escalation"},
+                outcome="denied",
+            )
             raise RoleAuthorizationDenied("Self role assignment is not allowed")
         membership = await self._load_active_membership(membership_id, account_id)
         role = await self._load_active_role(role_id)
         membership_service = MembershipService(self.session)
-        if not await membership_service._can_manage_organization(actor_id, membership.organization_id):
-            await self._audit(AuditAction.role_assignment_denied, actor_id, "role", role_id, membership.organization_id, {"reason": "organization_authority"}, outcome="denied")
+        if not await membership_service._can_manage_organization(
+            actor_id, membership.organization_id
+        ):
+            await self._audit(
+                AuditAction.role_assignment_denied,
+                actor_id,
+                "role",
+                role_id,
+                membership.organization_id,
+                {"reason": "organization_authority"},
+                outcome="denied",
+            )
             raise RoleAuthorizationDenied("Actor cannot assign roles in this organization")
-        if not self._scope_matches_membership(membership, role.scope_type, facility_id, department_id, unit_id, workspace_id):
+        if not self._scope_matches_membership(
+            membership, role.scope_type, facility_id, department_id, unit_id, workspace_id
+        ):
             raise RoleAuthorizationDenied("Role scope does not match target membership scope")
-        key = self.assignment_key(account_id, membership_id, role_id, membership.organization_id, facility_id, department_id, unit_id, workspace_id)
-        existing = await self.session.scalar(select(RoleAssignment).where(RoleAssignment.assignment_key == key))
+        key = self.assignment_key(
+            account_id,
+            membership_id,
+            role_id,
+            membership.organization_id,
+            facility_id,
+            department_id,
+            unit_id,
+            workspace_id,
+        )
+        existing = await self.session.scalar(
+            select(RoleAssignment).where(RoleAssignment.assignment_key == key)
+        )
         if existing:
             if existing.status == RoleAssignmentStatus.active.value:
                 return existing
@@ -186,21 +246,48 @@ class RolePermissionService:
         self.transition_assignment(assignment, RoleAssignmentStatus.active)
         assignment.activated_at = datetime.now(UTC)
         await self.session.flush()
-        await self._audit(AuditAction.role_assignment_created, actor_id, "role_assignment", assignment.id, assignment.organization_id, {"role_id": role.id, "scope_type": role.scope_type})
-        await self._audit(AuditAction.role_assignment_activated, actor_id, "role_assignment", assignment.id, assignment.organization_id, {"role_id": role.id})
+        await self._audit(
+            AuditAction.role_assignment_created,
+            actor_id,
+            "role_assignment",
+            assignment.id,
+            assignment.organization_id,
+            {"role_id": role.id, "scope_type": role.scope_type},
+        )
+        await self._audit(
+            AuditAction.role_assignment_activated,
+            actor_id,
+            "role_assignment",
+            assignment.id,
+            assignment.organization_id,
+            {"role_id": role.id},
+        )
         return assignment
 
-    async def revoke_role(self, assignment_id: str, actor_id: str, reason: str | None = None) -> RoleAssignment:
-        assignment = await self.session.scalar(select(RoleAssignment).where(RoleAssignment.id == assignment_id))
+    async def revoke_role(
+        self, assignment_id: str, actor_id: str, reason: str | None = None
+    ) -> RoleAssignment:
+        assignment = await self.session.scalar(
+            select(RoleAssignment).where(RoleAssignment.id == assignment_id)
+        )
         if assignment is None:
             raise RoleAuthorizationDenied("Role assignment not found")
-        if not await MembershipService(self.session)._can_manage_organization(actor_id, assignment.organization_id):
+        if not await MembershipService(self.session)._can_manage_organization(
+            actor_id, assignment.organization_id
+        ):
             raise RoleAuthorizationDenied("Actor cannot revoke roles in this organization")
         self.transition_assignment(assignment, RoleAssignmentStatus.revoked)
         assignment.revoked_at = datetime.now(UTC)
         assignment.revocation_reason = reason
         await self.session.flush()
-        await self._audit(AuditAction.role_assignment_revoked, actor_id, "role_assignment", assignment.id, assignment.organization_id, {"reason": reason})
+        await self._audit(
+            AuditAction.role_assignment_revoked,
+            actor_id,
+            "role_assignment",
+            assignment.id,
+            assignment.organization_id,
+            {"reason": reason},
+        )
         return assignment
 
     async def effective_permissions(
@@ -285,15 +372,14 @@ class RolePermissionService:
         for permission_key, role_expires_at, membership_expires_at in result.all():
             if role_expires_at is not None and to_utc_datetime(role_expires_at) <= now:
                 continue
-            if (
-                membership_expires_at is not None
-                and to_utc_datetime(membership_expires_at) <= now
-            ):
+            if membership_expires_at is not None and to_utc_datetime(membership_expires_at) <= now:
                 continue
             permissions.add(str(permission_key))
         return permissions
 
-    async def has_permission(self, account_id: str, permission_key: str, organization_id: str, **scope: str | None) -> bool:
+    async def has_permission(
+        self, account_id: str, permission_key: str, organization_id: str, **scope: str | None
+    ) -> bool:
         permission = await self.session.scalar(
             select(Permission.id).where(
                 Permission.permission_key == permission_key,

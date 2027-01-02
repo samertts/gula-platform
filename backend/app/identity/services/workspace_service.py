@@ -90,9 +90,7 @@ class WorkspaceService:
         ):
             return None
         key = self.citizen_key(account.id)
-        result = await self.session.execute(
-            select(Workspace).where(Workspace.workspace_key == key)
-        )
+        result = await self.session.execute(select(Workspace).where(Workspace.workspace_key == key))
         existing = result.scalar_one_or_none()
         if existing:
             return existing
@@ -159,9 +157,7 @@ class WorkspaceService:
         await self.session.flush()
         return workspace
 
-    async def ensure_verified_professional_workspaces(
-        self, account: Account
-    ) -> list[Workspace]:
+    async def ensure_verified_professional_workspaces(self, account: Account) -> list[Workspace]:
         if (
             account.account_type != AccountType.human.value
             or account.status != AccountStatus.active.value
@@ -180,8 +176,7 @@ class WorkspaceService:
 
     async def _verified_professional_types(self, account_id: str) -> set[str]:
         result = await self.session.execute(
-            select(VerificationRecord)
-            .where(
+            select(VerificationRecord).where(
                 VerificationRecord.account_id == account_id,
                 VerificationRecord.record_type == VerificationRecordType.professional.value,
                 VerificationRecord.status == VerificationRecordStatus.verified.value,
@@ -194,10 +189,7 @@ class WorkspaceService:
             str(record.professional_type)
             for record in result.scalars().all()
             if record.professional_type
-            and (
-                record.expires_at is None
-                or to_utc_datetime(record.expires_at) > now
-            )
+            and (record.expires_at is None or to_utc_datetime(record.expires_at) > now)
         }
 
     async def list_eligible(self, account: Account) -> list[Workspace]:
@@ -290,8 +282,7 @@ class WorkspaceService:
 
     async def _professional_eligible(self, account_id: str, professional_type: str) -> bool:
         result = await self.session.execute(
-            select(VerificationRecord)
-            .where(
+            select(VerificationRecord).where(
                 VerificationRecord.account_id == account_id,
                 VerificationRecord.record_type == VerificationRecordType.professional.value,
                 VerificationRecord.professional_type == professional_type,

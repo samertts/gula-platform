@@ -76,7 +76,9 @@ def get_current_niam_actor_sync(
         or to_utc_datetime(session.expires_at) <= now
         or is_lockout_active(account, now=now)
     ):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or invalid NIAM session")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or invalid NIAM session"
+        )
     return NiamActor(account=account, session=session)
 
 
@@ -88,7 +90,9 @@ async def get_current_niam_actor(
     raw_token = _raw_niam_token(request, credentials)
     payload = decode_token(raw_token)
     if not payload or not payload.get("account_uuid") or not payload.get("jti"):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid NIAM access token")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid NIAM access token"
+        )
 
     now = datetime.now(UTC)
     result = await db.execute(
@@ -105,7 +109,9 @@ async def get_current_niam_actor(
     )
     actor = result.first()
     if actor is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or invalid NIAM session")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or invalid NIAM session"
+        )
     account, session = actor
     if (
         account.is_locked
@@ -115,7 +121,9 @@ async def get_current_niam_actor(
         or to_utc_datetime(session.expires_at) <= now
         or is_lockout_active(account, now=now)
     ):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or invalid NIAM session")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or invalid NIAM session"
+        )
     return NiamActor(account=account, session=session)
 
 
@@ -186,9 +194,7 @@ async def switch_workspace(
         ) from exc
     workspace = await db.get(Workspace, context.workspace_id)
     if workspace is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found")
     await AuditService(db).record(
         AuditAction.workspace_switched,
         actor_id=actor.account.id,

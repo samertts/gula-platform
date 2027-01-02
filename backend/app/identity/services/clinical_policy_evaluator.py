@@ -87,9 +87,13 @@ class ClinicalPolicyEvaluator:
         role_ids = subjects.get("role_ids", [])
         person_ids = subjects.get("person_ids", [])
         assignment_ids = subjects.get("assignment_ids", [])
-        organization_ids = {str(value) for value in conditions.get("clinical_organization_resource_ids", [])}
+        organization_ids = {
+            str(value) for value in conditions.get("clinical_organization_resource_ids", [])
+        }
         try:
-            facility_ids = {int(value) for value in conditions.get("clinical_facility_resource_ids", [])}
+            facility_ids = {
+                int(value) for value in conditions.get("clinical_facility_resource_ids", [])
+            }
         except (TypeError, ValueError):
             return False
 
