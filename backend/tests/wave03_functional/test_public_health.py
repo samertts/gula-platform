@@ -14,6 +14,8 @@ document; an investigating/outbreak alert is not represented as a declaration.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from app.public_health.application.service import PublicHealthService
 from app.public_health.domain.enums import AlertLevel, OutbreakStatus
@@ -176,7 +178,7 @@ async def test_public_health_synthetic_slice(
             "is_confirmed": False,
             "source": "synthetic-signal",
             "reported_by": "SYN-ACT-W03-PH-0001",
-            "reported_at": timestamp(),
+            "reported_at": datetime.now(UTC) - timedelta(days=1),
             "is_deleted": False,
             "version": 1,
         }
