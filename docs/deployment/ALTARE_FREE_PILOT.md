@@ -42,6 +42,7 @@ Set these as Altare environment variables, not in Git:
 | `ENV` | `staging` |
 | `RUNTIME_MODE` | `api` |
 | `BASE_URL` | `https://gula-platform-preview.pages.dev` |
+| Cloudflare Pages `API_ORIGIN` | `https://[Altare app hostname]` (Pages preview variable; HTTPS origin only, no path) |
 | `CORS_ORIGINS` | `https://gula-platform-preview.pages.dev` (add the verified custom frontend origin later) |
 | `TRUSTED_HOSTS` | The exact Altare app hostname; do not use `*` |
 | `DATABASE_URL` | Attach the Altare PostgreSQL connection string; retain TLS requirement |
@@ -53,7 +54,7 @@ Set these as Altare environment variables, not in Git:
 | `READ_REPLICA_ENABLED` | `false` |
 | `FEATURE_BACKGROUND_TASKS` | `false` |
 
-The Dockerfile supplies the pool defaults above. Provider-injected `PORT` is honored by the startup script.
+The Dockerfile supplies the pool defaults above. Provider-injected `PORT` is honored by the startup script. The Pages Function forwards `/api/niam/...` to `/niam/...` on this origin, so the backend routes remain mounted at their current root paths.
 
 ### Required independent secrets / الأسرار المستقلة المطلوبة
 
@@ -73,6 +74,8 @@ Do not paste generated secrets into GitHub issues, commits, source files or chat
 - Run `alembic upgrade head` as a one-off migration task with `RUNTIME_MODE=migration`; do not run migrations automatically on every API startup.
 - Confirm `/health`, `/ready`, database read/write, Valkey ping, login/refresh/revocation, CSRF origin checks and tenant-isolation tests.
 - Test restore from the provider backup before loading any persistent pilot data.
+- Confirm the backend sees the Pages `Origin`, accepts it in `CORS_ORIGINS`/CSRF checks, and sets Secure host-only cookies. The proxy strips an upstream cookie `Domain`; do not disable CSRF to make the proxy work.
+- Revisit IP-based rate limits: the API is reached through Cloudflare edge. Do not trust arbitrary forwarded-IP headers; use a verified Cloudflare proxy trust strategy before relying on client-IP throttling.
 - Use only synthetic records. No national IDs, real patient data, real lab results or live clinical documents.
 
 ## 6. Rollback / التراجع
