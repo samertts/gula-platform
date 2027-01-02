@@ -9,7 +9,7 @@ NIAM services use SQLAlchemy `AsyncSession`. They must not receive the legacy sy
 ## Configuration / الإعداد
 
 - `NIAM_DATABASE_URL` (optional): override the NIAM database URL. If omitted, NIAM uses `DATABASE_URL`.
-- PostgreSQL URLs are normalized to `postgresql+psycopg` (asyncpg async driver).
+- PostgreSQL URLs are normalized to `postgresql+asyncpg` (Apache-2.0 asyncpg driver).
 - SQLite URLs are normalized to `sqlite+aiosqlite`, preserving local/offline deployments.
 - Supported backends are PostgreSQL with asyncpg and SQLite with aiosqlite. Other drivers fail closed.
 
