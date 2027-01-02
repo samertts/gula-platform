@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -253,50 +254,86 @@ def check_protected_tables(
     return {"status": status, "details": details}
 
 
-def check_soft_delete_models(verbose: bool = False) -> dict[str, Any]:
+def get_changed_model_files(staged_only: bool = False) -> list[pathlib.Path] | None:
+    """Return model files changed in this PR/commit; None means diff could not be determined."""
+    if staged_only:
+        command = ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR"]
+    else:
+        base_ref = os.environ.get("GITHUB_BASE_REF", "").strip()
+        before = os.environ.get("GITHUB_EVENT_BEFORE", "").strip()
+        if base_ref:
+            command = [
+                "git", "diff", "--name-only", "--diff-filter=ACMR",
+                f"origin/{base_ref}...HEAD",
+            ]
+        elif before and before != "0" * 40:
+            command = [
+                "git", "diff", "--name-only", "--diff-filter=ACMR",
+                f"{before}...HEAD",
+            ]
+        else:
+            # Local full scans remain available, but CI PR/push runs must supply a base.
+            return sorted(MODELS_DIR.rglob("*.py")) if MODELS_DIR.exists() else []
+
+    result = subprocess.run(
+        command, capture_output=True, text=True, timeout=30, cwd=REPO_ROOT,
+    )
+    if result.returncode != 0:
+        return None
+
+    changed: list[pathlib.Path] = []
+    for line in result.stdout.splitlines():
+        relative = line.strip()
+        if relative.startswith("backend/app/models/") and relative.endswith(".py"):
+            candidate = REPO_ROOT / relative
+            if candidate.is_file():
+                changed.append(candidate)
+    return changed
+
+
+def check_soft_delete_models(
+    staged_only: bool = False,
+    verbose: bool = False,
+) -> dict[str, Any]:
     details: list[str] = []
-    status = PASS
+    files = get_changed_model_files(staged_only=staged_only)
+    if files is None:
+        return {
+            "status": FAIL,
+            "details": ["Could not determine changed model files; refusing to skip lifecycle validation"],
+        }
+    if not files:
+        return {
+            "status": PASS,
+            "details": ["No model files changed — lifecycle validation not applicable to this PR"],
+            "files_checked": 0,
+        }
 
-    if not MODELS_DIR.exists():
-        details.append("Models directory not found")
-        return {"status": WARNING, "details": details}
-
-    business_models: list[str] = []
     missing_soft_delete: list[str] = []
-
-    skip_files = {"__init__.py", "base.py"}
-    for mf in sorted(MODELS_DIR.rglob("*.py")):
-        if mf.name in skip_files:
-            continue
-        content = mf.read_text(encoding="utf-8", errors="replace")
-        if not re.search(r"class\s+\w+\(Base\)", content):
+    checked_models: list[str] = []
+    for model_file in sorted(files):
+        content = model_file.read_text(encoding="utf-8", errors="replace")
+        if not re.search(r"class\s+\w+\s*\([^)]*\b(?:Base|TenantEntity)\b[^)]*\)", content):
             continue
 
-        is_business_model = True
-        transient_keywords = ["session", "token", "cache", "temp"]
-        if any(kw in mf.stem.lower() for kw in transient_keywords):
-            is_business_model = False
+        checked_models.append(model_file.stem)
+        has_soft_delete = bool(re.search(
+            r"\b(deleted_at|is_deleted|deleted_by)\b", content
+        ))
+        if not has_soft_delete:
+            missing_soft_delete.append(model_file.stem)
 
-        if is_business_model:
-            business_models.append(mf.stem)
-            has_soft_delete = (
-                "deleted_at" in content
-                or "is_deleted" in content
-                or "deleted_by" in content
-            )
-            if not has_soft_delete:
-                missing_soft_delete.append(mf.stem)
-
-    details.append(f"{len(business_models)} business model(s) checked")
+    details.append(f"{len(checked_models)} changed model file(s) checked")
     if missing_soft_delete:
         details.append(
-            f"Model(s) without soft delete: {', '.join(missing_soft_delete)}"
+            "Changed model file(s) without a soft-delete field or documented lifecycle exception: "
+            + ", ".join(missing_soft_delete)
         )
-        status = WARNING
-    else:
-        details.append("All business models implement soft delete")
+        details.append("Add the required lifecycle field or an approved, documented alternative policy.")
+        return {"status": FAIL, "details": details}
 
-    return {"status": status, "details": details}
+    details.append("All changed model files expose a soft-delete marker.")
+    return {"status": PASS, "details": details, "files_checked": len(checked_models)}
 
 
 def check_constitution_documents(verbose: bool = False) -> dict[str, Any]:
@@ -394,7 +431,7 @@ def run_all_checks(
         },
         {
             "name": "Soft Delete Check (Rule 10)",
-            **check_soft_delete_models(verbose=verbose),
+            **check_soft_delete_models(staged_only=staged_only, verbose=verbose),
         },
         {
             "name": "Constitution Documents (Rule 16)",

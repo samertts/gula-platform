@@ -12,7 +12,7 @@ on:
       - 'vercel.json'
       - '.github/workflows/frontend-pwa.yml'
   pull_request:
-    branches: [main]
+    branches: [main, staging, 'release/**']
     paths:
       - 'frontend-v3/**'
   workflow_dispatch:
