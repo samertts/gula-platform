@@ -41,6 +41,7 @@ def test_niam_async_url_rejects_unreviewed_drivers(
         database._build_niam_async_url()
 
 
+# Altare managed PostgreSQL supplies libpq sslmode=require; asyncpg requires ssl=True.
 def test_niam_asyncpg_translates_managed_postgres_sslmode() -> None:
     url = database.make_url(
         "postgresql+asyncpg://gula_user:secret@db.example:5432/gula?sslmode=require"
