@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app._compat import UTC, to_utc_datetime
-from app.database import get_db
+from app.database import get_niam_db as get_db
 from app.identity.api.workspaces import NiamActor, get_current_niam_actor
 from app.identity.services.session_service import SessionService
 
