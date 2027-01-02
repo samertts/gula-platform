@@ -55,7 +55,7 @@ Set these as Altare environment variables, not in Git:
 | `READ_REPLICA_ENABLED` | `false` |
 | `FEATURE_BACKGROUND_TASKS` | `false` |
 
-The Dockerfile supplies the pool defaults above. Provider-injected `PORT` is honored by the startup script. The Pages Function forwards `/api/niam/...` to `/niam/...` on this origin, so the backend routes remain mounted at their current root paths. It refuses to proxy unless both `API_ORIGIN` and `EDGE_PROXY_SECRET` are set. The backend uses the shared secret to validate the edge-provided client IP; do not expose that secret through any `VITE_*` variable.
+The Dockerfile supplies the pool defaults above. Altare's provider-injected `SERVER_PORT` is preferred; `PORT` remains a backward-compatible fallback. The Pages Function forwards `/api/niam/...` to `/niam/...` on this origin, so the backend routes remain mounted at their current root paths. It refuses to proxy unless both `API_ORIGIN` and `EDGE_PROXY_SECRET` are set. The backend uses the shared secret to validate the edge-provided client IP; do not expose that secret through any `VITE_*` variable.
 
 ### Required independent secrets / الأسرار المستقلة المطلوبة
 
