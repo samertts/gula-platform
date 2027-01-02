@@ -12,7 +12,7 @@ Arabic-first, open-source **Iraqi healthcare platform** connecting citizens, hea
 
 **New here?** Begin with the concise [Start Here guide](docs/START_HERE.md) for the supported runtime path, repository map, and contribution checks. Use the [Documentation index](docs/INDEX.md) to navigate the platform references, and follow the isolated [Staging runbook](docs/STAGING_RUNBOOK.md) before promoting a change to production.
 
-> **Product direction:** GULA Platform is one connected health ecosystem for Iraq. GULA LIS is the first operational anchor and remains a core clinical service; citizen, physician, nursing, hospital, pharmacy, radiology, public-health, insurance, and regulatory workspaces are part of the long-term product scope. Web, mobile, and desktop clients share identity, organization context, consent, interoperability, and audit controls. A workspace is not considered production-ready merely because its code or interface exists. See the [National Health Platform Product Scope](docs/NATIONAL_HEALTH_PLATFORM_PRODUCT_SCOPE_AR.md) for the requirements baseline and maturity gates.
+> **Product direction:** GULA Platform is one connected health ecosystem for Iraq. GULA LIS is the first operational anchor and remains a core clinical service; citizen, physician, nursing, hospital, pharmacy, radiology, public-health, insurance, and regulatory workspaces are part of the long-term product scope. Web, mobile, and desktop clients share one citizen account per human. Employees and institutions never receive separate human login accounts; professional and institutional access is granted through verified memberships, scoped roles, time-bounded duties and patient assignments under the citizen account. A workspace is not considered production-ready merely because its code or interface exists. See the [National Health Platform Product Scope](docs/NATIONAL_HEALTH_PLATFORM_PRODUCT_SCOPE_AR.md) for the requirements baseline and maturity gates.
 
 The primary workflow covers patient registration, laboratory orders, specimen receipt and barcode chain of custody, result entry, physician review, controlled release, critical alerts, reporting, and auditable administration. Arabic and English are first-class interface languages, including full RTL support for Arabic.
 
@@ -51,7 +51,7 @@ offline-capable, self-hosted design.
 
 
 ### First Operational Anchor — GULA LIS
-- Unified account with role- and organization-scoped access for patients, laboratory staff, physicians, institution administrators, and system administrators
+- One citizen account per person; laboratory staff, physicians, and institution representatives enter scoped workspaces through verified memberships and time-bounded permissions (no separate human employee or institution accounts)
 - Arabic-first web interface with English switching and complete RTL/LTR support
 - Real-time operational dashboard for orders, samples, pending results, critical alerts, and audited activity
 - Patient management with medical record context
