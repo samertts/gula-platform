@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Bell,
   Menu,
   Monitor,
   Moon,
-  Search,
   ShieldCheck,
   SunMedium,
   X,
@@ -20,6 +19,8 @@ import { GuideAssistant } from "@/components/guide/GuideAssistant";
 import { DemoEnvironmentBadge, GulaBrand } from "@/components/shared/GulaBrand";
 import { WorkspaceSelector } from "@/components/workspace/WorkspaceSelector";
 import { MobileBottomNav } from "@/components/navigation/MobileBottomNav";
+import { GlobalNavigationSearch } from "@/components/navigation/GlobalNavigationSearch";
+import { NAV_ITEMS } from "@/permissions";
 import { localeOptions } from "@/i18n/locales";
 
 export function DashboardLayout() {
@@ -28,6 +29,7 @@ export function DashboardLayout() {
   const { user, demoMode } = useAuth();
   const { t } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showDemoNotice, setShowDemoNotice] = useState(true);
   const currentLocaleIndex = Math.max(
@@ -38,11 +40,12 @@ export function DashboardLayout() {
     localeOptions[(currentLocaleIndex + 1) % localeOptions.length] ??
     localeOptions[0]!;
 
-  const currentLabel =
-    location.pathname === "/dashboard"
-      ? t("nav.dashboard")
-      : location.pathname.split("/").filter(Boolean).at(-1) ||
-        t("nav.dashboard");
+  const currentItem = Object.values(NAV_ITEMS)
+    .flat()
+    .find((item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`));
+  const currentLabel = currentItem
+    ? currentItem.label.startsWith("nav.") ? t(currentItem.label) : currentItem.label
+    : t("nav.dashboard");
 
   return (
     <div
@@ -88,25 +91,17 @@ export function DashboardLayout() {
             <div className="hidden sm:block">
               <WorkspaceSelector />
             </div>
-            <button
-              type="button"
-              className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-muted-foreground transition hover:border-primary/30 hover:bg-primary/5 lg:flex dark:border-white/10 dark:bg-white/[0.04]"
-              aria-label="بحث داخل المنصة"
-            >
-              <Search className="h-4 w-4" />
-              <span>بحث داخل المنصة</span>
-              <kbd className="rounded-md border bg-white px-1.5 py-0.5 font-mono text-[10px] dark:bg-white/10">
-                ⌘K
-              </kbd>
-            </button>
+            <GlobalNavigationSearch />
             <Button
+              type="button"
               variant="ghost"
               size="icon"
               className="hidden h-11 w-11 rounded-xl sm:inline-flex"
-              aria-label="التنبيهات"
+              onClick={() => navigate("/notifications")}
+              aria-label={t("nav.notifications")}
               title={t("nav.notifications")}
             >
-              <Bell className="h-4 w-4" />
+              <Bell className="h-4 w-4" aria-hidden="true" />
             </Button>
             <Button
               variant="ghost"
@@ -172,6 +167,9 @@ export function DashboardLayout() {
           </div>
         </header>
 
+        <div className="border-b border-slate-200/70 bg-white/80 px-4 py-2 dark:border-white/10 dark:bg-slate-950/80 sm:hidden">
+          <WorkspaceSelector />
+        </div>
         {demoMode && showDemoNotice && (
           <div
             role="status"
