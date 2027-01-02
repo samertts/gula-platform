@@ -5,9 +5,14 @@ import os
 import re
 import threading
 import time
+from collections.abc import AsyncIterator
+from typing import Any
 
 from sqlalchemy import create_engine, event, text
+from sqlalchemy.engine import URL, make_url
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from .config import DATABASE_URL, READ_REPLICA_ENABLED, READ_REPLICA_URL
 
@@ -534,3 +539,146 @@ def get_pool_status() -> dict:
             "checked_in": _call(rp, "checkedin"),
         }
     return result
+
+
+
+# ── Canonical NIAM async session ──────────────────────────────────────────────
+# Legacy application domains continue to use the synchronous get_db dependency.
+# NIAM services are async and must never receive that synchronous Session by
+# annotation alone. A dedicated AsyncEngine keeps blocking DB work off the
+# event loop and gives the identity control plane its own bounded pool.
+_NIAM_DB_POOL_SIZE = max(1, int(os.getenv("NIAM_DB_POOL_SIZE", "2")))
+_NIAM_DB_MAX_OVERFLOW = max(0, int(os.getenv("NIAM_DB_MAX_OVERFLOW", "3")))
+_NIAM_DB_POOL_TIMEOUT = max(1, int(os.getenv("NIAM_DB_POOL_TIMEOUT", "10")))
+_NIAM_DB_POOL_RECYCLE = max(60, int(os.getenv("NIAM_DB_POOL_RECYCLE", "1800")))
+
+_niam_async_engine: AsyncEngine | None = None
+_niam_async_session_factory: async_sessionmaker[AsyncSession] | None = None
+_niam_async_engine_lock = threading.Lock()
+
+
+def _build_niam_async_url() -> URL:
+    """Build a supported async SQLAlchemy URL without logging credentials."""
+    configured_url = os.getenv("NIAM_DATABASE_URL") or DATABASE_URL
+    try:
+        url = make_url(configured_url)
+    except Exception as exc:
+        raise RuntimeError("NIAM database URL is invalid") from exc
+
+    if url.drivername == "sqlite+aiosqlite":
+        return url
+    if url.drivername in {"sqlite", "sqlite+pysqlite"}:
+        return url.set(drivername="sqlite+aiosqlite")
+    if url.drivername in {"postgres", "postgresql", "postgresql+psycopg2"}:
+        return url.set(drivername="postgresql+psycopg")
+    if url.drivername == "postgresql+psycopg":
+        return url
+
+    raise RuntimeError(
+        "NIAM async database supports PostgreSQL (psycopg 3) and SQLite (aiosqlite) only"
+    )
+
+
+def _get_niam_async_session_factory() -> async_sessionmaker[AsyncSession]:
+    """Create the process-local NIAM async pool lazily and exactly once."""
+    global _niam_async_engine, _niam_async_session_factory
+
+    if _niam_async_session_factory is not None:
+        return _niam_async_session_factory
+
+    with _niam_async_engine_lock:
+        if _niam_async_session_factory is not None:
+            return _niam_async_session_factory
+
+        url = _build_niam_async_url()
+        backend = url.get_backend_name()
+        engine_options: dict[str, Any] = {
+            "echo": False,
+            "pool_pre_ping": True,
+        }
+
+        if backend == "sqlite":
+            engine_options["connect_args"] = {"timeout": _NIAM_DB_POOL_TIMEOUT}
+            if url.database in {None, "", ":memory:"}:
+                engine_options["poolclass"] = StaticPool
+            else:
+                # SQLite is a single-writer store. Keep one connection per worker
+                # and rely on SQLite's busy timeout rather than creating a large
+                # queue that cannot increase write throughput.
+                engine_options.update(
+                    {
+                        "pool_size": 1,
+                        "max_overflow": 0,
+                        "pool_timeout": _NIAM_DB_POOL_TIMEOUT,
+                    }
+                )
+        else:
+            engine_options.update(
+                {
+                    "pool_size": _NIAM_DB_POOL_SIZE,
+                    "max_overflow": _NIAM_DB_MAX_OVERFLOW,
+                    "pool_timeout": _NIAM_DB_POOL_TIMEOUT,
+                    "pool_recycle": _NIAM_DB_POOL_RECYCLE,
+                    "connect_args": {"connect_timeout": 5},
+                }
+            )
+
+        _niam_async_engine = create_async_engine(url, **engine_options)
+        _niam_async_session_factory = async_sessionmaker(
+            bind=_niam_async_engine,
+            class_=AsyncSession,
+            autoflush=False,
+            expire_on_commit=False,
+        )
+
+        async_limit = _NIAM_DB_POOL_SIZE + _NIAM_DB_MAX_OVERFLOW
+        if backend == "sqlite":
+            async_limit = 1
+        total_workers = max(1, _WORKERS)
+        read_replica_limit = (
+            _POOL_SIZE + _MAX_OVERFLOW if READ_REPLICA_ENABLED else 0
+        )
+        configured_limit = total_workers * (
+            _POOL_SIZE + _MAX_OVERFLOW + read_replica_limit + async_limit
+        )
+        connection_budget = max(1, int(os.getenv("DB_CONNECTION_BUDGET", "80")))
+        if configured_limit > connection_budget:
+            logger.warning(
+                "Configured DB connection ceiling (%d) exceeds DB_CONNECTION_BUDGET (%d); "
+                "reduce WEB_CONCURRENCY or pool limits",
+                configured_limit,
+                connection_budget,
+            )
+
+        logger.info(
+            "NIAM async DB pool initialized: backend=%s pool=%d overflow=%d workers=%d",
+            backend,
+            async_limit if backend == "sqlite" else _NIAM_DB_POOL_SIZE,
+            0 if backend == "sqlite" else _NIAM_DB_MAX_OVERFLOW,
+            total_workers,
+        )
+        return _niam_async_session_factory
+
+
+async def get_niam_db() -> AsyncIterator[AsyncSession]:
+    """Yield an AsyncSession for NIAM; rollback on request failure."""
+    session_factory = _get_niam_async_session_factory()
+    async with session_factory() as session:
+        try:
+            yield session
+        except BaseException:
+            await session.rollback()
+            raise
+
+
+async def dispose_niam_database() -> None:
+    """Dispose the NIAM async pool during graceful application shutdown."""
+    global _niam_async_engine, _niam_async_session_factory
+
+    with _niam_async_engine_lock:
+        current_engine = _niam_async_engine
+        _niam_async_engine = None
+        _niam_async_session_factory = None
+
+    if current_engine is not None:
+        await current_engine.dispose()
