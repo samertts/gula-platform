@@ -564,6 +564,8 @@ def _build_niam_async_url():
     except Exception as exc:
         raise RuntimeError("NIAM database URL is invalid") from exc
 
+    if url.drivername == "sqlite+aiosqlite":
+        return url
     if url.drivername in {"sqlite", "sqlite+pysqlite"}:
         return url.set(drivername="sqlite+aiosqlite")
     if url.drivername in {"postgres", "postgresql", "postgresql+psycopg2"}:
