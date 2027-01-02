@@ -63,6 +63,9 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      - name: Test Cloudflare Pages API proxy
+        run: npm run test:edge
+
       - name: Build PWA
         run: npm run build
         env:
