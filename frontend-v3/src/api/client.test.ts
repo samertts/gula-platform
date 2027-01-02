@@ -7,7 +7,9 @@ import {
 
 describe("frontend request write guard", () => {
   it("allows the refresh endpoint required by the 401 recovery flow", () => {
-    expect(() => assertFrontendWriteIsAllowed("post", "/auth/refresh")).not.toThrow();
+    expect(() =>
+      assertFrontendWriteIsAllowed("post", "/auth/refresh"),
+    ).not.toThrow();
   });
 
   it("allows authentication and workspace context mutations", () => {
