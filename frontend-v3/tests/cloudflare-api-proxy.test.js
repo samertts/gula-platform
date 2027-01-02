@@ -24,6 +24,23 @@ test("returns a non-cacheable 503 until the API origin is configured", async () 
   });
 });
 
+test("requires a private edge secret before proxying", async () => {
+  const request = new Request(
+    "https://gula-platform-preview.pages.dev/api/niam/workspaces",
+  );
+
+  const response = await onRequest({
+    request,
+    env: { API_ORIGIN: "https://gula-api.example.test" },
+  });
+
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    error: "API_PROXY_NOT_SECURED",
+    message: "The server-side edge proxy secret has not been configured.",
+  });
+});
+
 test("rejects non-HTTPS API origins and origins containing a path", async () => {
   const request = new Request(
     "https://gula-platform-preview.pages.dev/api/niam/workspaces",
@@ -71,7 +88,10 @@ test("strips the /api prefix, preserves auth headers and disables caching", asyn
 
   const response = await onRequest({
     request,
-    env: { API_ORIGIN: "https://gula-api.example.test" },
+    env: {
+      API_ORIGIN: "https://gula-api.example.test",
+      EDGE_PROXY_SECRET: "test-edge-proxy-secret-value-that-is-long-enough",
+    },
   });
 
   assert.equal(
@@ -81,6 +101,8 @@ test("strips the /api prefix, preserves auth headers and disables caching", asyn
   assert.equal(capturedInit.method, "GET");
   assert.equal(capturedInit.headers.get("authorization"), "Bearer test-token");
   assert.equal(capturedInit.headers.get("cookie"), "session=test-session");
+  assert.equal(capturedInit.headers.get("x-gula-edge-token"), "test-edge-proxy-secret-value-that-is-long-enough");
+  assert.equal(capturedInit.headers.get("x-gula-client-ip"), null);
   assert.equal(
     capturedInit.headers.get("origin"),
     "https://gula-platform-preview.pages.dev",
@@ -105,7 +127,10 @@ test("removes upstream cookie Domain so browser cookies belong to Pages", async 
   );
   const response = await onRequest({
     request,
-    env: { API_ORIGIN: "https://gula-api.example.test" },
+    env: {
+      API_ORIGIN: "https://gula-api.example.test",
+      EDGE_PROXY_SECRET: "test-edge-proxy-secret-value-that-is-long-enough",
+    },
   });
 
   const cookies = response.headers.getSetCookie();
@@ -126,7 +151,10 @@ test("rewrites same-origin API redirects to the Pages host path", async () => {
   );
   const response = await onRequest({
     request,
-    env: { API_ORIGIN: "https://gula-api.example.test" },
+    env: {
+      API_ORIGIN: "https://gula-api.example.test",
+      EDGE_PROXY_SECRET: "test-edge-proxy-secret-value-that-is-long-enough",
+    },
   });
 
   assert.equal(response.status, 302);
@@ -143,7 +171,10 @@ test("returns a non-cacheable 502 when the backend is unavailable", async () => 
   );
   const response = await onRequest({
     request,
-    env: { API_ORIGIN: "https://gula-api.example.test" },
+    env: {
+      API_ORIGIN: "https://gula-api.example.test",
+      EDGE_PROXY_SECRET: "test-edge-proxy-secret-value-that-is-long-enough",
+    },
   });
 
   assert.equal(response.status, 502);
