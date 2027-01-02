@@ -9,7 +9,7 @@
 - The build root is `/frontend-v3`; command: `npm ci --prefer-offline --no-audit && npm run build`; output: `dist`.
 - The Pages project is **preview-only**: automatic production deployments from `main` are disabled. Preview builds are restricted to `stabilization/*` and `fix/*` branches to conserve the free build quota.
 - No Pages deployment has been confirmed yet. Project creation and repository source configuration are verified; Cloudflare requires the GitHub App to be both installed on the owning GitHub account and authorized by the connecting user before automatic builds work.
-- A Cloudflare Pages Function now handles same-origin `/api/*` requests. It returns a non-cacheable 503 until `API_ORIGIN` is configured; after that it strips the frontend `/api` prefix and proxies to the HTTPS backend origin. Authentication and live API operations remain unavailable until Altare is deployed and CSRF/CORS/cookie settings are verified.
+- A Cloudflare Pages Function now handles same-origin `/api/*` requests. It returns a non-cacheable 503 until both `API_ORIGIN` and the server-side `EDGE_PROXY_SECRET` are configured; after that it strips the frontend `/api` prefix and proxies to the HTTPS backend origin. Authentication and live API operations remain unavailable until Altare is deployed and CSRF/CORS/cookie settings are verified.
 - No custom DNS zone is currently connected to this Cloudflare account. The `pages.dev` hostname works without moving a custom domain.
 - No Cloudflare R2 bucket has been enabled for GULA. Existing account resources are not reused unless ownership and purpose are confirmed.
 
@@ -57,8 +57,8 @@ Limits are subject to provider policy changes. Usage above free allowances can b
 - Cloudflare Pages hosts the built React/Vite PWA and a lightweight Pages Function API proxy. The proxy is an edge gateway only; it does not run FastAPI or hold clinical data.
 - Cloudflare Git integration builds preview deployments from branches and posts preview links to pull requests.
 - Production deployment stays disabled until API routing, authentication cookies, CORS, CSP, domain ownership and smoke tests pass.
-- `API_ORIGIN` must be set as a Pages preview environment variable to the HTTPS Altare app origin (no path). Until then `/api/*` intentionally returns 503. The backend must allow the Pages hostname in `CORS_ORIGINS` and its own hostname in `TRUSTED_HOSTS`.
-- The proxy preserves the browser `Origin` and cookies, strips any upstream cookie `Domain` so cookies become host-only on Pages, and disables API caching. It does not blindly trust `X-Forwarded-For`; IP-based rate limiting must be reviewed for the Cloudflare edge path before pilot use.
+- `API_ORIGIN` must be set as a Pages preview environment variable to the HTTPS Altare app origin (no path). `EDGE_PROXY_SECRET` must be set as a Pages secret and as an Altare backend secret with the same random value. Until both are set, `/api/*` intentionally returns 503. The backend must allow the Pages hostname in `CORS_ORIGINS` and its own hostname in `TRUSTED_HOSTS`.
+- The proxy preserves the browser `Origin` and cookies, strips any upstream cookie `Domain` so cookies become host-only on Pages, disables API caching, and overwrites client-supplied edge headers. The backend trusts `X-GULA-Client-IP` only when `X-GULA-Edge-Token` matches the shared secret using constant-time comparison; invalid IPs and tokens fall back to the direct peer address.
 
 ### Backend
 - The FastAPI backend remains a conventional Python container. Cloudflare Workers' 10 ms free CPU allowance and 128 MB memory are not a sound replacement for the existing ASGI/Gunicorn service.
