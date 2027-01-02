@@ -157,11 +157,11 @@ All workflows should use read-only permissions by default, grant write permissio
 
 ## 9. Current workflow findings | نتائج تدقيق سير العمل الحالي
 
-The governance PR run on 2027-01-02 revealed an existing security-audit blocker unrelated to the files changed by this governance PR:
+The governance PR run on 2027-01-02 revealed an existing security-audit failure unrelated to the files changed by this governance PR:
 
-- `Security Hardening / Python Dependency Audit (backend/requirements-lock.txt)` fails because the pinned `pillow==13.0.0` is reported for **CVE-2026-137940**.
-- The GitHub Advisory currently lists versions through 13.0.0 as affected and no patched version. The reported condition concerns ImageMath integer division/modulo on a crafted mode-I image; it can terminate the process. A direct repository search on the default branch found no `ImageMath` references, but this alone does not prove the vulnerable path is unreachable through all direct/transitive code.
-- Do not blindly upgrade to a nonexistent fixed version, suppress the entire audit, or mark this check as non-required. Keep the audit visible. Resolve by either adopting a future patched Pillow release or documenting a narrow, time-limited exception only after tracing upload/image-processing paths and transitive consumers, adding a regression assertion that prevents use of the affected operation, and assigning an expiry/review date.
+- `Security Hardening / Python Dependency Audit (backend/requirements-lock.txt)` fails because the manifest pins `pillow==13.0.0`, which is affected by **CVE-2026-137940**.
+- Pillow `13.1.0` was released on 2027-01-02. Its official release notes include the fix for `GHSA-rr9w-vmjp-9cg9` (the advisory for CVE-2026-137940). A direct repository search on the default branch found no `ImageMath` references, but that alone does not prove the vulnerable path is unreachable through every direct or transitive dependency.
+- The proper remediation is a separate dependency PR updating the locked Pillow version to `13.1.0`, followed by dependency resolution, compatibility tests, image-ingestion/TIFF tests, and a green `pip-audit` run. Do not suppress the entire audit or make the failed audit non-required. If the upgrade causes a verified compatibility blocker, document a narrowly scoped, time-limited exception with an owner and expiry, not a blanket bypass.
 
 The current workflow inventory also contains overlapping security jobs:
 - `CodeQL Advanced` and `CodeQL Analysis` both analyze Python and JavaScript/TypeScript on pull requests to `main`.
@@ -169,7 +169,7 @@ The current workflow inventory also contains overlapping security jobs:
 
 Do not require duplicate checks as separate merge conditions. Consolidate each tool into one authoritative workflow after confirming query coverage, SARIF upload and licensing policy are preserved. Retain the distinct secret scan and pinned-manifest vulnerability audit.
 
-Until the Pillow advisory is resolved or narrowly excepted with evidence, treat the backend dependency-audit failure as a real security hold. The governance PR itself does not modify Pillow or the dependency lockfile.
+Until Pillow is updated and the dependency audit passes on the resulting PR head, treat the current backend dependency-audit failure as a real security hold. The governance PR itself does not modify Pillow or the dependency lockfile.
 
 ## 10. Operational acceptance criteria | شروط القبول التشغيلي
 
