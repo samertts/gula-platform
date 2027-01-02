@@ -23,10 +23,14 @@ def test_failed_logins_lock_account_after_threshold() -> None:
     assert user.locked_until == now + timedelta(minutes=LOCKOUT_MINUTES)
 
 
-def test_successful_login_clears_lockout_state() -> None:
-    user = SimpleNamespace(failed_login_attempts=5, locked_until=datetime.now(UTC) + timedelta(minutes=5))
+def test_successful_login_clears_expired_lockout_state() -> None:
+    now = datetime.now(UTC)
+    user = SimpleNamespace(
+        failed_login_attempts=5,
+        locked_until=now - timedelta(seconds=1),
+    )
 
-    register_successful_login(user)
+    register_successful_login(user, now=now)
 
     assert user.failed_login_attempts == 0
     assert user.locked_until is None
@@ -58,18 +62,35 @@ def test_expired_finite_lockout_does_not_remain_active_with_locked_flag() -> Non
     assert is_locked(user) is False
 
 
-def test_successful_unlocked_login_clears_finite_lock_flag() -> None:
+def test_successful_unlocked_login_clears_expired_finite_lock_flag() -> None:
+    now = datetime.now(UTC)
     user = SimpleNamespace(
         failed_login_attempts=5,
-        locked_until=datetime.now(UTC) + timedelta(minutes=2),
+        locked_until=now - timedelta(seconds=1),
         is_locked=True,
     )
 
-    register_successful_login(user)
+    register_successful_login(user, now=now)
 
     assert user.failed_login_attempts == 0
     assert user.locked_until is None
     assert user.is_locked is False
+
+
+def test_successful_login_helper_does_not_clear_active_timed_lock() -> None:
+    now = datetime.now(UTC)
+    expiry = now + timedelta(minutes=2)
+    user = SimpleNamespace(
+        failed_login_attempts=5,
+        locked_until=expiry,
+        is_locked=True,
+    )
+
+    register_successful_login(user, now=now)
+
+    assert user.failed_login_attempts == 5
+    assert user.locked_until == expiry
+    assert user.is_locked is True
 
 
 def test_naive_sqlite_lock_expiry_is_normalized_to_utc() -> None:
