@@ -46,6 +46,8 @@ To complete the first preview deployment:
 | Neon Free PostgreSQL | 1 GB storage/project, 100 CU-hours/month, 5 GB egress; compute scales to zero after 5 minutes | Optional disposable integration-test database | Not for clinical production |
 | Supabase Free PostgreSQL | 500 MB/project; free projects can pause after a week of low activity | Prototype only | Not selected for critical services |
 | Altare Always Free | 1 app; conservatively budget 4 GiB RAM, 125% CPU, 10 GiB disk until console confirms (official pool docs conflict); 1 PostgreSQL (256 MiB RAM, 1 GiB disk, 25 connections, 3-day backups); 1 Valkey (64 MiB); 10 GiB U3; 1 GiB KV (3M reads/300K writes/month); 10 Edge Functions/3M requests/month; 5 HTTP cron jobs | FastAPI + PostgreSQL + Valkey synthetic-data pilot; U3/KV for non-clinical objects/config | Prepare only; account/deployment not yet connected |
+| Altare Queues | 3 queues, 1M operations/month | Non-clinical asynchronous tasks after adapter and retry semantics are tested | Candidate; not integrated |
+| Altare Edge Functions | 10 functions, 3M requests/month, 50 ms/request and 10M ms CPU/month | Small webhooks or stateless scheduled tasks, not the FastAPI service | Candidate; not deployed |
 
 Limits are subject to provider policy changes. Usage above free allowances can be billed or suspended depending on provider. Altare Always Free requires no payment details and has no expiry, but the spend cap must be set to USD 0. A free tier is not an SLA.
 
@@ -73,6 +75,7 @@ Limits are subject to provider policy changes. Usage above free allowances can b
 - Cloudflare Turnstile is the planned free anti-bot layer, but it must be validated by the backend Siteverify API. A browser-only widget is not sufficient.
 - Altare U3 is the first object-storage candidate for synthetic pilot files (10 GB, five buckets, ten access keys and free downloads). Set the Altare monthly spend cap to USD 0 before writing objects; writes pause at the cap rather than creating an unexpected charge.
 - Altare KV is limited to non-clinical configuration/cache data. Valkey is the Redis-compatible cache/session service (64 MB on Always Free); it must not become the sole durable record of a clinical action.
+- Altare Queues and Edge Functions are optional for lightweight non-clinical jobs; the free plan includes three queues/one million operations monthly and ten functions/three million requests monthly. They are not wired into GULA yet; do not replace the transactional outbox or clinical workflows without adapter, idempotency, retry and audit tests.
 - Cloudflare R2 is not enabled. Do not activate it while Altare U3 covers the synthetic pilot requirement; reconsider only after comparing storage location, encryption, quotas and billing controls.
 - Do not put secrets in Git, frontend environment variables, public build artifacts or client-side code.
 
@@ -108,6 +111,7 @@ Before enabling production:
 - Altare PostgreSQL limits: https://docs.altare.gg/databases/postgres
 - Altare Valkey limits: https://docs.altare.gg/databases/valkey
 - Altare U3 limits: https://docs.altare.gg/u3/limits
+- Altare plan quotas (Queues, Edge Functions and Cron): https://docs.altare.gg/platform/plans
 - Altare KV limits: https://docs.altare.gg/kv/limits
 - Neon free plan: https://neon.com/docs/introduction/plans
 - Supabase free plan: https://supabase.com/pricing
