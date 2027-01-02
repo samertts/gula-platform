@@ -111,7 +111,10 @@ test("strips the /api prefix, preserves auth headers and disables caching", asyn
   assert.equal(capturedInit.method, "GET");
   assert.equal(capturedInit.headers.get("authorization"), "Bearer test-token");
   assert.equal(capturedInit.headers.get("cookie"), "session=test-session");
-  assert.equal(capturedInit.headers.get("x-gula-edge-token"), "test-edge-proxy-secret-value-that-is-long-enough");
+  assert.equal(
+    capturedInit.headers.get("x-gula-edge-token"),
+    "test-edge-proxy-secret-value-that-is-long-enough",
+  );
   assert.equal(capturedInit.headers.get("x-gula-client-ip"), "8.8.8.8");
   assert.equal(capturedInit.headers.get("x-forwarded-for"), null);
   assert.equal(capturedInit.headers.get("cf-connecting-ip"), null);
@@ -155,7 +158,9 @@ test("rewrites same-origin API redirects to the Pages host path", async () => {
   globalThis.fetch = async () =>
     new Response(null, {
       status: 302,
-      headers: { Location: "https://gula-api.example.test/auth/continue?step=2" },
+      headers: {
+        Location: "https://gula-api.example.test/auth/continue?step=2",
+      },
     });
 
   const request = new Request(
