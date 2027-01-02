@@ -6,13 +6,13 @@ import re
 import threading
 import time
 from collections.abc import AsyncIterator
+from typing import Any
 
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.pool import StaticPool
-from typing import Any
 
 from .config import DATABASE_URL, READ_REPLICA_ENABLED, READ_REPLICA_URL
 
@@ -635,8 +635,11 @@ def _get_niam_async_session_factory() -> async_sessionmaker[AsyncSession]:
         if backend == "sqlite":
             async_limit = 1
         total_workers = max(1, _WORKERS)
+        read_replica_limit = (
+            _POOL_SIZE + _MAX_OVERFLOW if READ_REPLICA_ENABLED else 0
+        )
         configured_limit = total_workers * (
-            _POOL_SIZE + _MAX_OVERFLOW + async_limit
+            _POOL_SIZE + _MAX_OVERFLOW + read_replica_limit + async_limit
         )
         connection_budget = max(1, int(os.getenv("DB_CONNECTION_BUDGET", "80")))
         if configured_limit > connection_budget:
