@@ -198,9 +198,8 @@ def client(db, db_engine, monkeypatch):
     import app.database as _database
     from app.kernel.integration import boot_kernel, init_kernel, stop_kernel
     from app.main import app
-    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+    from app.clinical_gateway.session_facade import SyncSessionAsyncFacade
     from sqlalchemy.orm import sessionmaker
-    from sqlalchemy.pool import NullPool
 
     def _override_get_db():
         try:
@@ -212,33 +211,12 @@ def client(db, db_engine, monkeypatch):
     monkeypatch.setattr(_database, "SessionLocal", test_session_factory, raising=True)
     monkeypatch.setattr(_database, "engine", db_engine, raising=True)
 
-    # NIAM routes must receive a real AsyncSession even in the SQLite test suite.
-    # Use the same per-session test database file, a NullPool to avoid crossing
-    # TestClient event loops, and an outer transaction so endpoint commits remain
-    # isolated to the current test.
-    async_test_url = db_engine.url.set(drivername="sqlite+aiosqlite")
-    async_test_engine = create_async_engine(
-        async_test_url,
-        poolclass=NullPool,
-        connect_args={"timeout": 5},
-    )
-
+    # Route tests share the existing per-test SQLAlchemy transaction and its
+    # seed data. The compatibility facade is test-only; production NIAM routes
+    # still receive real AsyncSession instances from get_niam_db. The dedicated
+    # test_niam_async_database module exercises that real provider independently.
     async def _override_get_niam_db():
-        async with async_test_engine.connect() as connection:
-            transaction = await connection.begin()
-            session_factory = async_sessionmaker(
-                bind=connection,
-                class_=AsyncSession,
-                autoflush=False,
-                expire_on_commit=False,
-                join_transaction_mode="create_savepoint",
-            )
-            try:
-                async with session_factory() as async_db:
-                    yield async_db
-            finally:
-                if transaction.is_active:
-                    await transaction.rollback()
+        yield SyncSessionAsyncFacade(db)
 
     app.dependency_overrides[get_db] = _override_get_db
     app.dependency_overrides[get_niam_db] = _override_get_niam_db
@@ -254,7 +232,6 @@ def client(db, db_engine, monkeypatch):
     finally:
         _guard.system_ready = False
         app.dependency_overrides.clear()
-        asyncio.run(async_test_engine.dispose())
         asyncio.run(stop_kernel())
 
 
