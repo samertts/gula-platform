@@ -1,48 +1,91 @@
-## Description
+## 1. Summary | الملخص
 
-Please include a summary of the changes and the related issue. Please also include relevant motivation and context.
+**What changed and why? / ما الذي تغيّر ولماذا؟**
 
-Fixes # (issue)
+Related issue: #
 
-## Type of Change
+## 2. Change classification | تصنيف التغيير
 
-- [ ] Bug fix (non-breaking change which fixes an issue)
-- [ ] New feature (non-breaking change which adds functionality)
-- [ ] Breaking change (fix or feature that would cause existing functionality to not work as expected)
-- [ ] Documentation update
-- [ ] Refactoring (no functional changes)
-- [ ] Performance improvement
-- [ ] Security fix
-- [ ] CI/CD or infrastructure change
+- [ ] Bug fix
+- [ ] Feature
+- [ ] Refactor
+- [ ] Database/schema migration
+- [ ] Identity/IAM/security/privacy
+- [ ] Clinical/LIS/FHIR/audit
+- [ ] Offline sync/data consistency
+- [ ] CI/CD/infrastructure/deployment
+- [ ] Dependency update
+- [ ] Documentation only
 
-## Platform Constitution Compliance
+**Risk level:** Low / Medium / High / Critical
 
-- [ ] **Free First** — No paid dependencies introduced
-- [ ] **Open Source First** — Any new dependencies are open-source (Apache/MIT/BSD)
-- [ ] **Self-Hosted First** — No new SaaS dependencies
-- [ ] **No Vendor Lock-In** — No vendor-specific coupling
-- [ ] **Reuse Before Build** — Checked existing code before implementing new functionality
+**Required labels when applicable:**
+- [ ] `risk:high-reviewed`
+- [ ] `risk:large-reviewed`
+- [ ] `risk:dependency-reviewed`
 
-## Checklist
+## 3. Impact and safety review | تحليل الأثر والسلامة
 
-- [ ] My code follows the project's coding standards
-- [ ] I have performed a self-review of my code
-- [ ] I have added tests that prove my fix is effective or that my feature works
-- [ ] New and existing unit tests pass locally
-- [ ] I have updated the documentation accordingly
-- [ ] My changes generate no new warnings or errors
-- [ ] I have run `ruff check` and `mypy` on the backend code
-- [ ] Any dependent changes have been merged and published
+Explain affected components, APIs, data domains and users.
 
-## Testing
+- [ ] Authentication/session/account behaviour reviewed
+- [ ] Authorization, tenant isolation and organization scope tested
+- [ ] Patient safety / clinical meaning / LIS workflow reviewed
+- [ ] Privacy, PHI/PII and audit impact reviewed
+- [ ] Backward compatibility and API contracts checked
+- [ ] Offline, retry, idempotency and conflict behaviour checked where applicable
+- [ ] No unrelated functionality or historical data was removed
 
-Describe the tests you ran and their results:
+**Threats, assumptions and failure modes:**
 
-- [ ] Test A
-- [ ] Test B
+## 4. Database and migration safety | سلامة قاعدة البيانات والترحيلات
 
-## Screenshots (if appropriate)
+- [ ] No schema/data migration
+- [ ] Migration is forward-safe and tested against PostgreSQL
+- [ ] Upgrade path tested
+- [ ] Rollback or forward-repair plan documented
+- [ ] Backup/restore implications tested
+- [ ] Existing data preservation verified
 
-## Additional Notes
+**Migration IDs and recovery procedure:**
 
-Add any other context about the pull request here.
+## 5. Evidence | أدلة الاختبار
+
+Provide exact commands, results and links to CI artifacts.
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Unit/integration tests | | |
+| IAM/security/tenant isolation | | |
+| Database migrations | | |
+| Frontend lint/type/build | | |
+| Ruff/MyPy/formatting | | |
+| Dependency/security scan | | |
+| Load/performance (when relevant) | | |
+
+Do not write "passed" unless the corresponding run is green on the current PR head.
+
+## 6. Deployment and rollback | النشر والتراجع
+
+**Deployment steps:**
+
+**Rollback / forward-repair steps:**
+
+**Monitoring and success indicators:**
+
+## 7. Review and acceptance | المراجعة والاعتماد
+
+- [ ] Self-review completed
+- [ ] Independent reviewer assigned
+- [ ] All review conversations resolved
+- [ ] Latest commit reviewed after last substantive push
+- [ ] Release notes and bilingual documentation updated
+- [ ] No production deployment is coupled to ordinary PR CI
+
+## 8. Platform Constitution | مبادئ المنصة
+
+- [ ] Free/open-source first; no unapproved paid dependency
+- [ ] Sovereign data boundary respected; no real Iraqi health data in public/free pilot services
+- [ ] Existing contracts, records and data preserved
+- [ ] Reuse existing subsystem before introducing a new one
+- [ ] Security, cost, interoperability and maintenance impact evaluated
