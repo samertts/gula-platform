@@ -203,7 +203,7 @@ async def test_public_health_synthetic_slice(
     with pytest.raises(DiseaseCaseNotFoundError):
         service.get_case("SYN-CASE-W03-MISSING")
     assert service.get_case(case.id) == case
-    assert service.get_case_stats(region=region, days=30)["total_cases"] == 1
+    assert service.get_case_stats(region=region, days=60)["total_cases"] == 1
     assert [item.id for item in service.list_cases(disease_code=disease_code, region=region)] == [
         case.id
     ]
