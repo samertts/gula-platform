@@ -43,6 +43,7 @@ Set these as Altare environment variables, not in Git:
 | `RUNTIME_MODE` | `api` |
 | `BASE_URL` | `https://gula-platform-preview.pages.dev` |
 | Cloudflare Pages `API_ORIGIN` | `https://[Altare app hostname]` (Pages preview variable; HTTPS origin only, no path) |
+| `EDGE_PROXY_SECRET` | Same random value in Altare backend secret and Cloudflare Pages preview secret; minimum 32 characters |
 | `CORS_ORIGINS` | `https://gula-platform-preview.pages.dev` (add the verified custom frontend origin later) |
 | `TRUSTED_HOSTS` | The exact Altare app hostname; do not use `*` |
 | `DATABASE_URL` | Attach the Altare PostgreSQL connection string; retain TLS requirement |
@@ -54,7 +55,7 @@ Set these as Altare environment variables, not in Git:
 | `READ_REPLICA_ENABLED` | `false` |
 | `FEATURE_BACKGROUND_TASKS` | `false` |
 
-The Dockerfile supplies the pool defaults above. Provider-injected `PORT` is honored by the startup script. The Pages Function forwards `/api/niam/...` to `/niam/...` on this origin, so the backend routes remain mounted at their current root paths.
+The Dockerfile supplies the pool defaults above. Provider-injected `PORT` is honored by the startup script. The Pages Function forwards `/api/niam/...` to `/niam/...` on this origin, so the backend routes remain mounted at their current root paths. It refuses to proxy unless both `API_ORIGIN` and `EDGE_PROXY_SECRET` are set. The backend uses the shared secret to validate the edge-provided client IP; do not expose that secret through any `VITE_*` variable.
 
 ### Required independent secrets / الأسرار المستقلة المطلوبة
 
@@ -65,6 +66,7 @@ Generate each value independently and store it only in the provider's secret man
 - `ENCRYPTION_KEY`: a Fernet key from `Fernet.generate_key().decode()`
 - `NID_HMAC_KEY`: a separate stable `secrets.token_urlsafe(64)`
 - `AUDIT_ANCHOR_KEY`: another separate stable `secrets.token_urlsafe(64)`
+- `EDGE_PROXY_SECRET`: a separate `secrets.token_urlsafe(64)` value, copied only into Altare's secret manager and Cloudflare Pages' encrypted preview secret setting.
 
 Do not paste generated secrets into GitHub issues, commits, source files or chat. Keep NID and audit keys stable; rotation requires a reviewed migration/re-index plan.
 
