@@ -38,7 +38,7 @@ def test_niam_async_url_rejects_unreviewed_drivers(
 ) -> None:
     monkeypatch.setenv("NIAM_DATABASE_URL", "mysql://user:secret@localhost/gula")
 
-    with pytest.raises(RuntimeError, match="supports PostgreSQL.*and SQLite"):
+    with pytest.raises(RuntimeError, match=r"supports PostgreSQL.*and SQLite"):
         database._build_niam_async_url()
 
 
