@@ -59,9 +59,7 @@ def _trusted_edge_client_ip(request: Request) -> str | None:
         return None
 
     supplied_token = request.headers.get("x-gula-edge-token", "")
-    if not supplied_token or not hmac.compare_digest(
-        supplied_token, EDGE_PROXY_SECRET
-    ):
+    if not supplied_token or not hmac.compare_digest(supplied_token, EDGE_PROXY_SECRET):
         return None
 
     supplied_ip = request.headers.get("x-gula-client-ip", "").strip()
