@@ -114,6 +114,7 @@ test("strips the /api prefix, preserves auth headers and disables caching", asyn
   assert.equal(capturedInit.headers.get("x-gula-edge-token"), "test-edge-proxy-secret-value-that-is-long-enough");
   assert.equal(capturedInit.headers.get("x-gula-client-ip"), "8.8.8.8");
   assert.equal(capturedInit.headers.get("x-forwarded-for"), null);
+  assert.equal(capturedInit.headers.get("cf-connecting-ip"), null);
   assert.equal(
     capturedInit.headers.get("origin"),
     "https://gula-platform-preview.pages.dev",
