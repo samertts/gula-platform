@@ -176,6 +176,10 @@ A separate merge-gate defect was found and corrected in this governance branch:
 
 Until Pillow is updated and the dependency audit passes on the resulting PR head, treat the current backend dependency-audit failure as a real security hold. The governance PR itself does not modify Pillow or the dependency lockfile.
 
+
+A further CI defect was found during verification: the original soft-delete check scanned every model file on every PR, regardless of whether the PR changed any model. The baseline currently reports 29 model files without a soft-delete marker, including models with different lifecycle semantics. This made unrelated PRs fail once warnings were correctly made blocking.
+
+The governance branch now scopes this check to model files changed by the PR/commit, fetches sufficient Git history to compute that diff, and fails closed if the diff cannot be determined. A changed model file without a soft-delete marker still fails and must receive an approved lifecycle design. The existing 29-file baseline is not silently waived; it requires a separate model-by-model lifecycle review and issue tracking.
 ## 10. Operational acceptance criteria | شروط القبول التشغيلي
 
 The merge-control repair is not complete until all the following are verified in GitHub settings:
