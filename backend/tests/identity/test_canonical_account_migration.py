@@ -7,14 +7,13 @@ from datetime import datetime
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine, inspect
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
-
 from app._compat import UTC
 from app.identity.models.account import Account, AccountType
 from app.identity.models.identity import IdentityRecord, IdentityType
 from app.identity.models.person import Person
+from sqlalchemy import create_engine, inspect
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 pytestmark = pytest.mark.integration
 
@@ -124,31 +123,29 @@ def test_person_account_constraints_reject_mismatched_identity_and_nonhuman_pers
             session.add(canonical_account)
             session.flush()
 
-            with pytest.raises(IntegrityError):
-                with session.begin_nested():
-                    session.add(
-                        Account(
-                            uuid=str(uuid4()),
-                            identity_id=identity_a.id,
-                            person_id=person_b.id,
-                            account_type=AccountType.human.value,
-                            status="active",
-                        )
+            with pytest.raises(IntegrityError), session.begin_nested():
+                session.add(
+                    Account(
+                        uuid=str(uuid4()),
+                        identity_id=identity_a.id,
+                        person_id=person_b.id,
+                        account_type=AccountType.human.value,
+                        status="active",
                     )
-                    session.flush()
+                )
+                session.flush()
 
-            with pytest.raises(IntegrityError):
-                with session.begin_nested():
-                    session.add(
-                        Account(
-                            uuid=str(uuid4()),
-                            identity_id=identity_b.id,
-                            person_id=person_b.id,
-                            account_type=AccountType.service.value,
-                            status="active",
-                        )
+            with pytest.raises(IntegrityError), session.begin_nested():
+                session.add(
+                    Account(
+                        uuid=str(uuid4()),
+                        identity_id=identity_b.id,
+                        person_id=person_b.id,
+                        account_type=AccountType.service.value,
+                        status="active",
                     )
-                    session.flush()
+                )
+                session.flush()
 
             service_account = Account(
                 uuid=str(uuid4()),

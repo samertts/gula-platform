@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta
+from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -150,11 +151,14 @@ class AuthenticationService:
         session = await self.session_repo.get_by_uuid(session_uuid)
         if session is None or session.account_id != account_id or not session.is_active:
             return False
-        return await self.session_repo.terminate_session(
-            session_id=session.id,
-            account_id=account_id,
-            reason="user_logout",
-            terminated_by=f"account:{account_id}",
+        return cast(
+            bool,
+            await self.session_repo.terminate_session(
+                session_id=session.id,
+                account_id=account_id,
+                reason="user_logout",
+                terminated_by=f"account:{account_id}",
+            ),
         )
 
     async def logout_all_sessions(self, account_id: str) -> None:

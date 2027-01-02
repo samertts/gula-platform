@@ -6,12 +6,11 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
-
 from app._compat import UTC
 from app.identity.api import workspaces as workspace_api
 from app.identity.models.account import AccountStatus
 from app.identity.services.workspace_service import WorkspaceAccessDenied
+from fastapi import HTTPException
 
 
 class _Result:

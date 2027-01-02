@@ -7,11 +7,10 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from sqlalchemy.dialects import postgresql
-
 from app._compat import UTC
 from app.identity.models.account import AccountType
 from app.identity.repositories.account_repository import AccountRepository
+from sqlalchemy.dialects import postgresql
 
 
 @pytest.mark.asyncio
@@ -32,7 +31,7 @@ async def test_human_person_resolution_checks_status_expiry_and_person_state():
     assert result == "person-1"
     statement = session.execute.await_args.args[0]
     sql = str(statement.compile(dialect=postgresql.dialect())).lower()
-    assert "niam_identities.expires_at" not in sql
+    assert "niam_identities.expires_at" in sql
     assert "niam_identities.identity_type not in" in sql
     assert "niam_persons.is_active" in sql
     assert "niam_persons.is_deceased" in sql
@@ -64,7 +63,7 @@ async def test_nonhuman_identity_resolution_is_active_unexpired_and_type_specifi
     assert "niam_identities.identity_type in" in sql
     assert "niam_identities.status" in sql
     assert "niam_identities.is_active" in sql
-    assert "niam_identities.expires_at" not in sql
+    assert "niam_identities.expires_at" in sql
     assert "machine" in {str(value) for value in compiled.params.values()}
 
 

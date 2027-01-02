@@ -5,10 +5,9 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
-
 from app.identity.api import persons as persons_api
 from app.identity.api.workspaces import NiamActor
+from fastapi import HTTPException
 
 
 def _actor(person_id: str | None = "person-1") -> NiamActor:

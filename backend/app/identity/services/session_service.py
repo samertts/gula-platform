@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import cast
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,7 +20,7 @@ class SessionService:
         return await self.repo.get_by_id(session_id)
 
     async def get_active_sessions(self, account_id: str) -> list[UserSession]:
-        return await self.repo.find_by_account_id(account_id)
+        return cast(list[UserSession], await self.repo.find_by_account_id(account_id))
 
     async def update_activity(self, session_id: str) -> None:
         session = await self.repo.get_by_id(session_id)

@@ -7,7 +7,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-
 from app._compat import UTC
 from app.identity.models.account import AccountStatus
 from app.identity.services import account_service as account_service_module

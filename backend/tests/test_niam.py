@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app._compat import UTC
+from app.identity.events import IdentityEventBus, event_bus
 from app.identity.models.account import Account, AccountStatus, AccountType
 from app.identity.models.assignment import Assignment, AssignmentStatus
 from app.identity.models.audit import AuditAction, IdentityAuditEntry
@@ -22,20 +22,19 @@ from app.identity.models.niam_organization import NIAMOrganization, ORG_TYPES
 from app.identity.models.person import Person
 from app.identity.models.policy import IdentityPolicy
 from app.identity.models.session import UserSession
-from app.identity.services.person_service import PersonService
-from app.identity.services.account_service import AccountService
-from app.identity.services.authentication_service import AuthenticationService
-from app.identity.services.session_service import SessionService
-from app.identity.services.device_service import DeviceService
-from app.identity.services.audit_service import AuditService
-from app.identity.repositories.person_repository import PersonRepository
+from app.identity.policy_engine import PolicyEngine, PolicyContext
 from app.identity.repositories.account_repository import AccountRepository
-from app.identity.repositories.session_repository import SessionRepository
 from app.identity.repositories.device_repository import DeviceRepository
 from app.identity.repositories.organization_repository import OrganizationRepository
-from app.identity.policy_engine import PolicyEngine, PolicyContext
-from app.identity.events import IdentityEventBus, event_bus
-
+from app.identity.repositories.person_repository import PersonRepository
+from app.identity.repositories.session_repository import SessionRepository
+from app.identity.services.account_service import AccountService
+from app.identity.services.audit_service import AuditService
+from app.identity.services.authentication_service import AuthenticationService
+from app.identity.services.device_service import DeviceService
+from app.identity.services.person_service import PersonService
+from app.identity.services.session_service import SessionService
+from sqlalchemy.ext.asyncio import AsyncSession
 
 @pytest.fixture
 def mock_session():
@@ -569,16 +568,17 @@ class TestModelsImports:
         from app.identity.repositories import (
             PersonRepository,
             IdentityRepository,
-            OrganizationRepository,
+            OrganizationRepository as ExportedOrganizationRepository,
             AccountRepository,
             EmploymentRepository,
             AssignmentRepository,
             SessionRepository,
-            DeviceRepository,
+            DeviceRepository as ExportedDeviceRepository,
         )
         assert PersonRepository is not None
-        assert OrganizationRepository is not None
+        assert ExportedOrganizationRepository is not None
         assert SessionRepository is not None
+        assert ExportedDeviceRepository is not None
 
 
 class TestAuditActions:

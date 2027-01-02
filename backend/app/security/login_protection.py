@@ -17,7 +17,8 @@ def is_locked(user: Any, now: datetime | None = None) -> bool:
     if not isinstance(locked_until, datetime):
         # NIAM administrative locks have no expiry and must remain locked
         # until an authorized administrator explicitly unlocks the account.
-        return bool(getattr(user, "is_locked", False))
+        locked_flag: object = getattr(user, "is_locked", False)
+        return bool(locked_flag)
     current = to_utc_datetime(now or datetime.now(UTC))
     return to_utc_datetime(locked_until) > current
 

@@ -4,9 +4,6 @@ from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
-
 from app.lims.models import (
     ElectronicSignature,
     ReferenceRangeDef,
@@ -15,6 +12,8 @@ from app.lims.models import (
 )
 from app.lims.services import ResultService
 from app.lims.workflows import auto_validate_result
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 
 def _session() -> Session:
