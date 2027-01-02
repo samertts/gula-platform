@@ -214,6 +214,12 @@ if IS_PRODUCTION:
     _validate_production_secret("NID_HMAC_KEY", NID_HMAC_KEY)
     _validate_production_secret("AUDIT_ANCHOR_KEY", AUDIT_ANCHOR_KEY)
 
+# Shared secret used only by the Cloudflare Pages server-side API proxy.
+# It is optional until the API proxy is enabled; never expose it to VITE_*.
+EDGE_PROXY_SECRET = os.getenv("EDGE_PROXY_SECRET", "").strip()
+if EDGE_PROXY_SECRET:
+    _validate_production_secret("EDGE_PROXY_SECRET", EDGE_PROXY_SECRET)
+
 # ─── Result Links ────────────────────────────────────────────────────────────
 RESULT_TOKEN_LENGTH = 32
 RESULT_LINK_EXPIRE_DAYS = 90
