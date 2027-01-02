@@ -4,11 +4,10 @@ from types import SimpleNamespace
 from typing import cast
 
 import pytest
-from starlette.datastructures import Headers
-from starlette.requests import Request
-
 import app.config as config
 from app.security.rate_limit import get_client_ip
+from starlette.datastructures import Headers
+from starlette.requests import Request
 
 
 def _request(remote_ip: str, headers: dict[str, str]) -> Request:
