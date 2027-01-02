@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import get_db
+from app.database import get_niam_db as get_db
 from app.identity.api.workspaces import NiamActor, get_current_niam_actor
 from app.identity.models.consent import NiamConsent
 from app.identity.services.consent_service_v2 import (
