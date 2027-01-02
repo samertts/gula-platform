@@ -18,9 +18,11 @@ on:
   workflow_run:
     workflows: ["CI Pipeline"]
     types: [completed]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
 
 concurrency:
-  group: opt-in-pr-auto-merge-${{ github.event.workflow_run.head_sha || github.event.inputs.pull_request || github.run_id }}
+  group: opt-in-pr-auto-merge-${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || github.event.inputs.pull_request || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -41,6 +43,7 @@ jobs:
     outputs:
       eligible: ${{ steps.policy.outputs.eligible }}
       checks_ok: ${{ steps.checks.outputs.checks_ok }}
+      review_ok: ${{ steps.review.outputs.review_ok }}
       pr_number: ${{ steps.resolve.outputs.number }}
     steps:
       - name: Resolve candidate pull request
@@ -51,16 +54,19 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_PR: ${{ github.event.inputs.pull_request }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
         shell: bash
         run: |
           set -euo pipefail
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             pr_number="$INPUT_PR"
-          else
+          elif [[ "$EVENT_NAME" == "workflow_run" ]]; then
             pr_number="$(gh api \
               "repos/${REPOSITORY}/commits/${HEAD_SHA}/pulls" \
               --jq '[.[] | select(.base.ref == "main" and .state == "open")][0].number // empty')"
+          else
+            pr_number="$PULL_REQUEST_NUMBER"
           fi
 
           if [[ -z "$pr_number" ]]; then
@@ -76,6 +82,7 @@ jobs:
           state="$(jq -r '.state' <<< "$pr_json")"
           is_draft="$(jq -r '.draft' <<< "$pr_json")"
           has_label="$(jq -r --arg label "automerge-approved" '[.labels[].name] | any(. == $label)' <<< "$pr_json")"
+          pr_author="$(jq -r '.user.login // empty' <<< "$pr_json")"
 
           {
             echo "number=$pr_number"
@@ -85,6 +92,7 @@ jobs:
             echo "state=$state"
             echo "is_draft=$is_draft"
             echo "has_label=$has_label"
+            echo "pr_author=$pr_author"
             echo "found=true"
           } >> "$GITHUB_OUTPUT"
 
@@ -183,12 +191,65 @@ jobs:
           echo "checks_ok=true" >> "$GITHUB_OUTPUT"
           echo "Verified $(jq 'length' <<< "$check_runs") check run(s) and $(jq 'length' <<< "$statuses") status(es) for ${PR_HEAD_SHA}"
 
+      - name: Verify independent approval on the current PR head
+        if: steps.resolve.outputs.found == 'true'
+        id: review
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.resolve.outputs.number }}
+          PR_HEAD_SHA: ${{ steps.resolve.outputs.head_sha }}
+          PR_AUTHOR: ${{ steps.resolve.outputs.pr_author }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$PR_HEAD_SHA" || -z "$PR_AUTHOR" ]]; then
+            echo "review_ok=false" >> "$GITHUB_OUTPUT"
+            echo "FAIL: PR head SHA or author is unavailable."
+            exit 0
+          fi
+
+          reviews="$(
+            gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}/reviews" \
+              --paginate --jq '.[]' | jq -s '
+                sort_by(.submitted_at // "") |
+                group_by(.user.login) |
+                map(last)
+              '
+          )"
+
+          independent_approval="$(jq -r \
+            --arg author "$PR_AUTHOR" \
+            --arg head "$PR_HEAD_SHA" \
+            'any(.[]; .user.login != $author and .state == "APPROVED" and .commit_id == $head)' \
+            <<< "$reviews")"
+
+          outstanding_change_requests="$(jq -r \
+            --arg author "$PR_AUTHOR" \
+            '[.[] | select(.user.login != $author and .state == "CHANGES_REQUESTED") | .user.login] | unique | join(",")' \
+            <<< "$reviews")"
+
+          failures=()
+          [[ "$independent_approval" == "true" ]] || failures+=("no independent APPROVED review on current PR head")
+          [[ -z "$outstanding_change_requests" ]] || failures+=("outstanding CHANGES_REQUESTED review(s): $outstanding_change_requests")
+
+          if (( ${#failures[@]} > 0 )); then
+            echo "review_ok=false" >> "$GITHUB_OUTPUT"
+            printf 'FAIL: review policy blocks auto-merge: %s\\n' "${failures[*]}"
+            exit 0
+          fi
+
+          echo "review_ok=true" >> "$GITHUB_OUTPUT"
+          echo "Independent approval exists on current PR head $PR_HEAD_SHA; no outstanding change requests."
+
       - name: Write audit summary
         if: always()
         env:
           PR_NUMBER: ${{ steps.resolve.outputs.number }}
           ELIGIBLE: ${{ steps.policy.outputs.eligible }}
           CHECKS_OK: ${{ steps.checks.outputs.checks_ok }}
+          REVIEW_OK: ${{ steps.review.outputs.review_ok }}
           MODE: ${{ github.event.inputs.mode || 'automatic-arm-after-CI' }}
         shell: bash
         run: |
@@ -200,6 +261,7 @@ jobs:
             echo "| Mode | $MODE |"
             echo "| Eligible | ${ELIGIBLE:-false} |"
             echo "| Checks verified | ${CHECKS_OK:-false} |"
+            echo "| Independent review verified on current head | ${REVIEW_OK:-false} |"
             echo "| Bypass used | false |"
             echo "| Production merge/deploy performed | false |"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -210,7 +272,8 @@ jobs:
     if: >-
       needs.evaluate.outputs.eligible == 'true' &&
       needs.evaluate.outputs.checks_ok == 'true' &&
-      (github.event_name == 'workflow_run' || github.event.inputs.mode == 'arm')
+      needs.evaluate.outputs.review_ok == 'true' &&
+      (github.event_name == 'workflow_run' || github.event_name == 'pull_request_review' || github.event.inputs.mode == 'arm')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -226,4 +289,4 @@ jobs:
         run: |
           set -euo pipefail
           gh pr merge "$PR_NUMBER" --repo "$REPOSITORY" --auto --squash
-          echo "GitHub auto-merge was requested. Branch protection and required reviews remain authoritative."
+          echo "GitHub auto-merge was requested after explicit independent approval on the current PR head and successful current-head checks. Branch protection remains an additional mandatory control."
