@@ -28,6 +28,7 @@ on:
       - "Constitution Compliance"
       - "Quality Gate"
       - "Preview Deploy"
+      - "PR Risk Classification"
     types: [completed]
   pull_request_review:
     types: [submitted, edited, dismissed]
