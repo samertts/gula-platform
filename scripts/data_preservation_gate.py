@@ -313,12 +313,12 @@ def check_soft_delete_models(
     checked_models: list[str] = []
     for model_file in sorted(files):
         content = model_file.read_text(encoding="utf-8", errors="replace")
-        if not re.search(r"class\\s+\\w+\\(Base\\)", content):
+        if not re.search(r"class\s+\w+\(Base\)", content):
             continue
 
         checked_models.append(model_file.stem)
         has_soft_delete = bool(re.search(
-            r"\\b(deleted_at|is_deleted|deleted_by)\\b", content
+            r"\b(deleted_at|is_deleted|deleted_by)\b", content
         ))
         if not has_soft_delete:
             missing_soft_delete.append(model_file.stem)
@@ -431,7 +431,7 @@ def run_all_checks(
         },
         {
             "name": "Soft Delete Check (Rule 10)",
-            **check_soft_delete_models(verbose=verbose),
+            **check_soft_delete_models(staged_only=staged_only, verbose=verbose),
         },
         {
             "name": "Constitution Documents (Rule 16)",
