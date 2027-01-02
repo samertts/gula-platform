@@ -38,10 +38,19 @@ class SessionRepository(IdentityRepositoryBase[UserSession]):
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
-    async def terminate_session(self, session_id: str, reason: str, terminated_by: str) -> None:
+    async def terminate_session(
+        self,
+        session_id: str,
+        reason: str,
+        terminated_by: str,
+        account_id: str | None = None,
+    ) -> bool:
+        filters = [self.model_class.id == session_id, self.model_class.is_active.is_(True)]
+        if account_id is not None:
+            filters.append(self.model_class.account_id == account_id)
         stmt = (
             update(self.model_class)
-            .where(self.model_class.id == session_id)
+            .where(*filters)
             .values(
                 is_active=False,
                 terminated_at=datetime.now(UTC),
@@ -49,8 +58,9 @@ class SessionRepository(IdentityRepositoryBase[UserSession]):
                 terminated_by=terminated_by,
             )
         )
-        await self.session.execute(stmt)
+        result = await self.session.execute(stmt)
         await self.session.flush()
+        return bool(result.rowcount)
 
     async def terminate_all_for_account(self, account_id: str, reason: str) -> None:
         stmt = (
