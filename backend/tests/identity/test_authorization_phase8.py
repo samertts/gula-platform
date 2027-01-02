@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from app._compat import UTC
+from app._compat import UTC, to_utc_datetime
 from app.identity.models.account import Account, AccountStatus
 from app.identity.models.authorization import (
     CatalogStatus,
@@ -99,7 +99,11 @@ class _AuthorizationSession:
         if "niam_memberships" in sql:
             return _Result([self.membership] if self.membership else [])
         if "niam_role_assignments" in sql:
-            return _Result(self.effective_permissions)
+            return SimpleNamespace(
+                all=lambda: [
+                    (key, None, None) for key in self.effective_permissions
+                ]
+            )
         if "niam_policies" in sql:
             return _Result(self.policies)
         if "niam_permissions" in sql:
