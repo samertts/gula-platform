@@ -89,7 +89,9 @@ class RolePermissionService:
     ) -> RoleAssignment:
         current = str(assignment.status)
         if target.value not in LEGAL_ROLE_ASSIGNMENT_TRANSITIONS.get(current, frozenset()):
-            raise RoleAssignmentStateError(f"Illegal role assignment transition: {current} -> {target.value}")
+            raise RoleAssignmentStateError(
+                f"Illegal role assignment transition: {current} -> {target.value}"
+            )
         assignment.status = target.value
         assignment.version = (assignment.version or 1) + 1
         return assignment
