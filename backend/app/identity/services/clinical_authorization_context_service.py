@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app._compat import UTC
 from app.identity.models.account import Account
 from app.identity.models.assignment import Assignment
 from app.identity.models.identity import IdentityRecord
@@ -243,7 +244,7 @@ class ClinicalAuthorizationContextService:
         facility_resource_id: int,
         organization_resource_id: int,
     ) -> Assignment:
-        today = date.today()
+        today = datetime.now(UTC).date()
         stmt = select(Assignment).where(
             Assignment.is_active.is_(True),
             Assignment.status == "active",
