@@ -4,11 +4,11 @@
 
 ## 1. Current verified state / الحالة المتحققة
 
-- A Cloudflare Pages project named `gula-platform-preview` has been created and connected to the public GitHub repository `samertts/gula-platform`.
+- A Cloudflare Pages project named `gula-platform-preview` has been created. Its Git source configuration points to `samertts/gula-platform`, but the first deployment has not occurred; the Cloudflare Workers & Pages GitHub App installation/authorization still needs verification in the GitHub account.
 - Preview URL: https://gula-platform-preview.pages.dev
 - The build root is `/frontend-v3`; command: `npm ci --prefer-offline --no-audit && npm run build`; output: `dist`.
 - The Pages project is **preview-only**: automatic production deployments from `main` are disabled. Preview builds are enabled for Git branches.
-- No Pages deployment has been confirmed yet. Project creation and Git integration are verified; a successful build and reachable preview URL still require the first deployment.
+- No Pages deployment has been confirmed yet. Project creation and repository source configuration are verified; Cloudflare requires the GitHub App to be both installed on the owning GitHub account and authorized by the connecting user before automatic builds work.
 - No custom DNS zone is currently connected to this Cloudflare account. The `pages.dev` hostname works without moving a custom domain.
 - No Cloudflare R2 bucket has been enabled for GULA. Existing account resources are not reused unless ownership and purpose are confirmed.
 
@@ -34,7 +34,7 @@
 | Supabase Free PostgreSQL | 500 MB/project; free projects can pause after a week of low activity | Prototype only | Not selected for critical services |
 | Altare Always Free | 1 app (4 GiB RAM, 125% shared CPU, 15 GiB disk); 1 PostgreSQL (256 MiB RAM, 1 GiB disk, 25 connections, 3-day backups); 1 Valkey (64 MiB); 10 GiB U3; 1 GiB KV (3M reads/300K writes monthly); 10 Edge Functions/3M requests monthly; no card, trial or expiry | FastAPI + PostgreSQL + Valkey synthetic-data pilot; U3/KV for non-clinical objects/config | Prepare only; account/deployment not yet connected |
 
-Limits are subject to provider policy changes. Usage above free allowances can be billed or suspended depending on provider. A free tier is not an SLA.
+Limits are subject to provider policy changes. Usage above free allowances can be billed or suspended depending on provider. Altare Always Free requires no payment details and has no expiry, but the spend cap must be set to USD 0. A free tier is not an SLA.
 
 ## 3. Target architecture / البنية المستهدفة
 
@@ -45,7 +45,7 @@ Limits are subject to provider policy changes. Usage above free allowances can b
 
 ### Backend
 - The FastAPI backend remains a conventional Python container. Cloudflare Workers' 10 ms free CPU allowance and 128 MB memory are not a sound replacement for the existing ASGI/Gunicorn service.
-- `backend/Dockerfile.altare` prepares a reproducible Python 3.12 image for a free Altare pilot. It limits the application to one Gunicorn worker and an estimated eight database connections, below Altare Postgres’ 25-connection ceiling.
+- `backend/Dockerfile.altare` prepares a reproducible Python 3.12 image for a free Altare pilot. It limits the application to one Gunicorn worker and an estimated eight database connections, below Altare Postgres’ 25-connection ceiling. See `docs/deployment/ALTARE_FREE_PILOT.md` for the exact secret and runtime configuration.
 - Altare is limited to synthetic/test data until its database backup restore, TLS, access controls, region, spend cap and uptime behaviour are verified. Its PostgreSQL free instance is only 256 MiB RAM/1 GiB disk with 25 connections and three days of nightly backups; the free plan has no 99.9% SLA.
 - Altare’s free regions are in the US, Europe and Asia (Frankfurt/Karlskrona/London among the European options); there is no Iraq region. Keep real Iraqi health data off this shared free tier.
 - No real patient data, national identifiers, laboratory results or credentials may be placed on free shared third-party services.
