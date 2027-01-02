@@ -140,7 +140,9 @@ class Store:
                 return _Result()
             return _Result([self.membership])
         if "niam_role_assignments" in sql:
-            return _Result(self.grants)
+            # effective_permissions() selects (permission_key, role expiry,
+            # membership expiry); keep the stub's row shape identical to SQL.
+            return _Result([(grant, None, None) for grant in self.grants])
         if "niam_policies" in sql:
             return _Result()
         if "niam_permissions" in sql:

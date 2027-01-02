@@ -61,6 +61,10 @@ async def test_nonhuman_identity_resolution_is_active_unexpired_and_type_specifi
     compiled = statement.compile(dialect=postgresql.dialect())
     sql = str(compiled).lower()
     assert "niam_identities.identity_type in" in sql
+    assert any(
+        isinstance(value, (list, tuple, set)) and "machine" in value
+        for value in compiled.params.values()
+    )
     assert "niam_identities.status" in sql
     assert "niam_identities.is_active" in sql
     assert "niam_identities.expires_at" in sql
