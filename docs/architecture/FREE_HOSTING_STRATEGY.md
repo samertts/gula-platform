@@ -32,7 +32,7 @@
 | Cloudflare D1 | 5M rows read/day, 100K rows written/day, 5 GB total storage | Small edge metadata only if a separate use case is proven | Do not use as the clinical source of truth |
 | Neon Free PostgreSQL | 1 GB storage/project, 100 CU-hours/month, 5 GB egress; compute scales to zero after 5 minutes | Optional disposable integration-test database | Not for clinical production |
 | Supabase Free PostgreSQL | 500 MB/project; free projects can pause after a week of low activity | Prototype only | Not selected for critical services |
-| Altare Always Free | 1 app, 4 GiB RAM, 125% shared CPU, 15 GiB app disk; one PostgreSQL service with 256 MiB RAM/1 GiB disk and 3-day backups | Candidate FastAPI + PostgreSQL synthetic-data pilot | Prepare only; account/deployment not yet connected |
+| Altare Always Free | 1 app (4 GiB RAM, 125% shared CPU, 15 GiB disk); 1 PostgreSQL (256 MiB RAM, 1 GiB disk, 25 connections, 3-day backups); 1 Valkey (64 MiB); 10 GiB U3; 1 GiB KV (3M reads/300K writes monthly); 10 Edge Functions/3M requests monthly; no card, trial or expiry | FastAPI + PostgreSQL + Valkey synthetic-data pilot; U3/KV for non-clinical objects/config | Prepare only; account/deployment not yet connected |
 
 Limits are subject to provider policy changes. Usage above free allowances can be billed or suspended depending on provider. A free tier is not an SLA.
 
@@ -45,8 +45,9 @@ Limits are subject to provider policy changes. Usage above free allowances can b
 
 ### Backend
 - The FastAPI backend remains a conventional Python container. Cloudflare Workers' 10 ms free CPU allowance and 128 MB memory are not a sound replacement for the existing ASGI/Gunicorn service.
-- `backend/Dockerfile.altare` prepares a reproducible Python 3.12 image for a free Altare pilot.
-- Altare is limited to synthetic/test data until its database backup restore, TLS, access controls, region, spend cap and uptime behaviour are verified.
+- `backend/Dockerfile.altare` prepares a reproducible Python 3.12 image for a free Altare pilot. It limits the application to one Gunicorn worker and an estimated eight database connections, below Altare Postgres’ 25-connection ceiling.
+- Altare is limited to synthetic/test data until its database backup restore, TLS, access controls, region, spend cap and uptime behaviour are verified. Its PostgreSQL free instance is only 256 MiB RAM/1 GiB disk with 25 connections and three days of nightly backups; the free plan has no 99.9% SLA.
+- Altare’s free regions are in the US, Europe and Asia (Frankfurt/Karlskrona/London among the European options); there is no Iraq region. Keep real Iraqi health data off this shared free tier.
 - No real patient data, national identifiers, laboratory results or credentials may be placed on free shared third-party services.
 
 ### Database
@@ -57,7 +58,9 @@ Limits are subject to provider policy changes. Usage above free allowances can b
 
 ### Security and files
 - Cloudflare Turnstile is the planned free anti-bot layer, but it must be validated by the backend Siteverify API. A browser-only widget is not sufficient.
-- R2 can later hold encrypted objects and backup copies, but it is not enabled now. Do not activate paid/overage billing without a zero-spend guard and an explicit quota review.
+- Altare U3 is the first object-storage candidate for synthetic pilot files (10 GB, five buckets, ten access keys and free downloads). Set the Altare monthly spend cap to USD 0 before writing objects; writes pause at the cap rather than creating an unexpected charge.
+- Altare KV is limited to non-clinical configuration/cache data. Valkey is the Redis-compatible cache/session service (64 MB on Always Free); it must not become the sole durable record of a clinical action.
+- Cloudflare R2 is not enabled. Do not activate it while Altare U3 covers the synthetic pilot requirement; reconsider only after comparing storage location, encryption, quotas and billing controls.
 - Do not put secrets in Git, frontend environment variables, public build artifacts or client-side code.
 
 ## 4. Cost controls / ضوابط التكلفة
@@ -65,7 +68,7 @@ Limits are subject to provider policy changes. Usage above free allowances can b
 - Keep GitHub repositories public only where their source is intentionally public; public runner usage is free.
 - Keep Cloudflare Pages on the Free plan and production deployments disabled during the pilot.
 - Do not enable Workers Paid, R2 overage, Altare bolts, Google Cloud billing, or any other metered upgrade as part of this work.
-- For Altare, configure the monthly spend cap before any workload is deployed. The published free quota is limited; database writes may pause if the account cannot cover over-quota usage.
+- Altare Always Free requires no payment details and has no trial expiry. Configure its monthly spend cap to USD 0 before creating data; at the cap, writes pause. Do not buy bolts or upgrade the plan.
 - Review usage weekly and keep a quota alert before any pilot is opened to external users.
 
 ## 5. Deployment gates / بوابات النشر
@@ -90,6 +93,9 @@ Before enabling production:
 - D1 pricing: https://developers.cloudflare.com/d1/platform/pricing/
 - Altare Always Free: https://altare.gg/en/help/getting-started/free-package
 - Altare PostgreSQL limits: https://docs.altare.gg/databases/postgres
+- Altare Valkey limits: https://docs.altare.gg/databases/valkey
+- Altare U3 limits: https://docs.altare.gg/u3/limits
+- Altare KV limits: https://docs.altare.gg/kv/limits
 - Neon free plan: https://neon.com/docs/introduction/plans
 - Supabase free plan: https://supabase.com/pricing
 - GitHub Actions public runner billing: https://docs.github.com/en/actions/concepts/billing-and-usage
