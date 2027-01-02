@@ -16,7 +16,7 @@ def test_niam_async_url_normalizes_sqlite_driver(monkeypatch: pytest.MonkeyPatch
     assert url.database == "./gula.db"
 
 
-def test_niam_async_url_normalizes_postgres_to_psycopg3(
+def test_niam_async_url_normalizes_postgres_to_asyncpg(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv(
@@ -26,7 +26,7 @@ def test_niam_async_url_normalizes_postgres_to_psycopg3(
 
     url = database._build_niam_async_url()
 
-    assert url.drivername == "postgresql+psycopg"
+    assert url.drivername == "postgresql+asyncpg"
     assert url.username == "gula_user"
     assert url.password == "secret"
     assert url.host == "localhost"
