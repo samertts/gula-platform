@@ -1,0 +1,87 @@
+# Altare Always Free Pilot Deployment / نشر تجريبي مجاني على Altare
+
+**Status / الحالة:** Prepared, not deployed. This is a synthetic-data pilot only.
+
+## 1. Free plan resources / موارد الخطة المجانية
+
+- App: one server slot, 4 GiB RAM, 125% shared CPU, 15 GiB disk.
+- PostgreSQL: one instance, 256 MiB RAM, 1 GiB disk, 25 concurrent connections, nightly backups retained for three days.
+- Valkey: one 64 MiB Redis-compatible instance.
+- U3 object storage: 10 GiB, five buckets, ten access keys, free downloads.
+- KV: 1 GiB, 3 million reads and 300,000 writes per month.
+- Edge Functions: ten functions and 3 million requests per month.
+- No payment details, trial period or expiry are required by the published Always Free plan.
+
+The free tier has no 99.9% SLA. The database capacity and three-day backup retention are not sufficient for real clinical production.
+
+## 2. Account and resource setup / إعداد الحساب والموارد
+
+1. Create an Altare account and select the Always Free plan. No paid upgrade or bolt purchase.
+2. Select a European region (Frankfurt is the preferred first test location). Altare does not list an Iraq region.
+3. Set the monthly spend cap to USD 0 before creating or writing any data. At the cap, writes pause.
+4. Create one PostgreSQL instance and one Valkey instance in the same region as the app.
+5. Create U3/KV only if the pilot needs object files or non-clinical cache/configuration. Do not create MySQL; GULA uses PostgreSQL.
+6. Create one app from the GitHub repository `samertts/gula-platform`, using repository-root build context and `backend/Dockerfile.altare`.
+
+## 3. Container build / بناء الحاوية
+
+From the repository root:
+
+```bash
+docker build --pull -f backend/Dockerfile.altare -t gula-backend:pilot .
+```
+
+The image uses Python 3.12, the pinned backend lock file, a non-root user, a health check on `/health`, and one Gunicorn worker. Its database pool is deliberately constrained to an estimated eight connections, below the free PostgreSQL ceiling of 25.
+
+## 4. Runtime configuration / إعدادات التشغيل
+
+Set these as Altare environment variables, not in Git:
+
+| Variable | Value / rule |
+|---|---|
+| `ENV` | `staging` |
+| `RUNTIME_MODE` | `api` |
+| `BASE_URL` | `https://gula-platform-preview.pages.dev` |
+| `CORS_ORIGINS` | `https://gula-platform-preview.pages.dev` (add the verified custom frontend origin later) |
+| `TRUSTED_HOSTS` | The exact Altare app hostname; do not use `*` |
+| `DATABASE_URL` | Attach the Altare PostgreSQL connection string; retain TLS requirement |
+| `REDIS_URL` | Attach the Altare Valkey TLS URL (`rediss://`) |
+| `WEB_CONCURRENCY` | `1` |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | `3` / `2` |
+| `NIAM_DB_POOL_SIZE` / `NIAM_DB_MAX_OVERFLOW` | `2` / `1` |
+| `DB_CONNECTION_BUDGET` | `20` |
+| `READ_REPLICA_ENABLED` | `false` |
+| `FEATURE_BACKGROUND_TASKS` | `false` |
+
+The Dockerfile supplies the pool defaults above. Provider-injected `PORT` is honored by the startup script.
+
+### Required independent secrets / الأسرار المستقلة المطلوبة
+
+Generate each value independently and store it only in the provider's secret manager:
+
+- `SECRET_KEY`: `secrets.token_urlsafe(64)`
+- `REFRESH_TOKEN_SECRET`: a separate `secrets.token_urlsafe(64)`
+- `ENCRYPTION_KEY`: a Fernet key from `Fernet.generate_key().decode()`
+- `NID_HMAC_KEY`: a separate stable `secrets.token_urlsafe(64)`
+- `AUDIT_ANCHOR_KEY`: another separate stable `secrets.token_urlsafe(64)`
+
+Do not paste generated secrets into GitHub issues, commits, source files or chat. Keep NID and audit keys stable; rotation requires a reviewed migration/re-index plan.
+
+## 5. Database migration and smoke tests / الترحيل والفحوص
+
+- Take a database backup before migration.
+- Run `alembic upgrade head` as a one-off migration task with `RUNTIME_MODE=migration`; do not run migrations automatically on every API startup.
+- Confirm `/health`, `/ready`, database read/write, Valkey ping, login/refresh/revocation, CSRF origin checks and tenant-isolation tests.
+- Test restore from the provider backup before loading any persistent pilot data.
+- Use only synthetic records. No national IDs, real patient data, real lab results or live clinical documents.
+
+## 6. Rollback / التراجع
+
+- Stop the app before changing the database URL or rotating keys.
+- Keep the prior image tag and a pre-migration database backup.
+- Roll back the app image first; do not reverse schema migrations automatically.
+- If restore is needed, restore to a new database instance, validate it, then switch the app connection string.
+
+## 7. Production exclusion / استبعاد الإنتاج
+
+This plan is not approved for national or real clinical production because the provider has no Iraq region, the free database is 1 GiB/256 MiB with only 25 connections, backups retain only three days, and there is no 99.9% SLA. Real Iraqi health data must remain in an approved Iraqi sovereign/self-hosted environment with independently tested backups and recovery objectives.
