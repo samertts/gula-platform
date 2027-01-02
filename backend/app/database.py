@@ -10,7 +10,12 @@ from typing import Any
 
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import URL, make_url
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -209,8 +214,6 @@ logger.debug(
 
 _IS_SQLITE = DATABASE_URL.startswith("sqlite")
 if _IS_SQLITE:
-    from sqlalchemy.pool import StaticPool
-
     engine = create_engine(
         DATABASE_URL,
         connect_args={"check_same_thread": False},
