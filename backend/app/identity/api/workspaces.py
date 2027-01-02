@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app._compat import UTC, to_utc_datetime
-from app.database import get_db
+from app.database import get_db, get_niam_db
 from app.identity.models.account import Account, AccountStatus
 from app.identity.models.audit import AuditAction
 from app.identity.models.session import UserSession
@@ -85,7 +85,7 @@ def get_current_niam_actor_sync(
 async def get_current_niam_actor(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_niam_db),
 ) -> NiamActor:
     raw_token = _raw_niam_token(request, credentials)
     payload = decode_token(raw_token)
@@ -146,7 +146,7 @@ def serialize_workspace(workspace: Workspace) -> dict[str, object]:
 @router.get("")
 async def list_workspaces(
     actor: NiamActor = Depends(get_current_niam_actor),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_niam_db),
 ):
     service = WorkspaceService(db)
     citizen = await service.ensure_citizen_workspace(actor.account)
@@ -161,7 +161,7 @@ async def list_workspaces(
 async def get_workspace(
     workspace_id: str,
     actor: NiamActor = Depends(get_current_niam_actor),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_niam_db),
 ):
     service = WorkspaceService(db)
     workspaces = await service.list_eligible(actor.account)
@@ -175,7 +175,7 @@ async def get_workspace(
 async def switch_workspace(
     workspace_id: str,
     actor: NiamActor = Depends(get_current_niam_actor),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_niam_db),
 ):
     service = WorkspaceService(db)
     try:
