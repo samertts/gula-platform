@@ -6,7 +6,7 @@ from datetime import datetime
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app._compat import UTC
+from app._compat import UTC, to_utc_datetime
 from app.identity.models.audit import AuditAction
 from app.identity.models.authorization import (
     CatalogStatus,
@@ -115,7 +115,10 @@ class RolePermissionService:
         membership = await self.session.scalar(select(Membership).where(Membership.id == membership_id))
         if membership is None or membership.account_id != account_id or membership.status != MembershipStatus.active.value or not membership.is_active:
             raise RoleAuthorizationDenied("Target membership is not active for this account")
-        if membership.expires_at and membership.expires_at <= datetime.now(UTC):
+        if (
+            membership.expires_at is not None
+            and to_utc_datetime(membership.expires_at) <= datetime.now(UTC)
+        ):
             raise RoleAuthorizationDenied("Target membership has expired")
         return membership
 
@@ -209,30 +212,70 @@ class RolePermissionService:
         unit_id: str | None = None,
         workspace_id: str | None = None,
     ) -> set[str]:
-        now = datetime.now(UTC)
         scope_match = and_(
             RoleAssignment.organization_id == organization_id,
-            or_(RoleAssignment.facility_id.is_(None), RoleAssignment.facility_id == facility_id),
-            or_(RoleAssignment.department_id.is_(None), RoleAssignment.department_id == department_id),
+            Membership.organization_id == organization_id,
+            or_(
+                Membership.facility_id.is_(None),
+                Membership.facility_id == facility_id,
+            ),
+            or_(
+                Membership.department_id.is_(None),
+                Membership.department_id == department_id,
+            ),
+            or_(Membership.unit_id.is_(None), Membership.unit_id == unit_id),
+            or_(
+                Membership.workspace_id.is_(None),
+                Membership.workspace_id == workspace_id,
+            ),
+            or_(
+                RoleAssignment.facility_id.is_(None),
+                RoleAssignment.facility_id == facility_id,
+            ),
+            or_(
+                RoleAssignment.department_id.is_(None),
+                RoleAssignment.department_id == department_id,
+            ),
             or_(RoleAssignment.unit_id.is_(None), RoleAssignment.unit_id == unit_id),
-            or_(RoleAssignment.workspace_id.is_(None), RoleAssignment.workspace_id == workspace_id),
+            or_(
+                RoleAssignment.workspace_id.is_(None),
+                RoleAssignment.workspace_id == workspace_id,
+            ),
         )
         result = await self.session.execute(
-            select(Permission.permission_key)
+            select(
+                Permission.permission_key,
+                RoleAssignment.expires_at.label("role_expires_at"),
+                Membership.expires_at.label("membership_expires_at"),
+            )
             .join(RolePermission, RolePermission.permission_id == Permission.id)
             .join(Role, Role.id == RolePermission.role_id)
             .join(RoleAssignment, RoleAssignment.role_id == Role.id)
+            .join(Membership, Membership.id == RoleAssignment.membership_id)
             .where(
                 RoleAssignment.account_id == account_id,
+                Membership.account_id == account_id,
+                Membership.status == MembershipStatus.active.value,
+                Membership.is_active.is_(True),
                 RoleAssignment.status == RoleAssignmentStatus.active.value,
-                or_(RoleAssignment.expires_at.is_(None), RoleAssignment.expires_at > now),
                 Role.status == CatalogStatus.active.value,
                 RolePermission.status == CatalogStatus.active.value,
                 Permission.status == CatalogStatus.active.value,
                 scope_match,
             ),
         )
-        return set(result.scalars().all())
+        now = datetime.now(UTC)
+        permissions: set[str] = set()
+        for permission_key, role_expires_at, membership_expires_at in result.all():
+            if role_expires_at is not None and to_utc_datetime(role_expires_at) <= now:
+                continue
+            if (
+                membership_expires_at is not None
+                and to_utc_datetime(membership_expires_at) <= now
+            ):
+                continue
+            permissions.add(str(permission_key))
+        return permissions
 
     async def has_permission(self, account_id: str, permission_key: str, organization_id: str, **scope: str | None) -> bool:
         permission = await self.session.scalar(
