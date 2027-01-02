@@ -11,6 +11,7 @@ from app.identity.models.session import UserSession
 from app.identity.repositories.account_repository import AccountRepository
 from app.identity.repositories.session_repository import SessionRepository
 from app.identity.services.account_service import AccountService
+from app.security.login_protection import is_locked as is_lockout_active
 
 ACCESS_TOKEN_EXPIRE_MINUTES = 15
 REFRESH_TOKEN_EXPIRE_DAYS = 7
@@ -145,14 +146,16 @@ class AuthenticationService:
             device_id=session.device_id,
         )
 
-    async def logout(self, session_uuid: str) -> None:
+    async def logout(self, session_uuid: str, *, account_id: str) -> bool:
         session = await self.session_repo.get_by_uuid(session_uuid)
-        if session:
-            await self.session_repo.terminate_session(
-                session_id=session.id,
-                reason="user_logout",
-                terminated_by="user",
-            )
+        if session is None or session.account_id != account_id or not session.is_active:
+            return False
+        return await self.session_repo.terminate_session(
+            session_id=session.id,
+            account_id=account_id,
+            reason="user_logout",
+            terminated_by=f"account:{account_id}",
+        )
 
     async def logout_all_sessions(self, account_id: str) -> None:
         await self.session_repo.terminate_all_for_account(
