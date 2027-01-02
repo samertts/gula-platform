@@ -33,7 +33,7 @@ MarkupSafe==3.0.3
 mccabe==0.7.0
 packaging==26.2
 passlib==1.7.4
-pillow==13.0.0
+pillow==13.1.0
 pluggy==1.6.0
 psycopg==3.3.9
 psycopg-binary==3.3.9

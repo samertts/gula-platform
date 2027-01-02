@@ -1,29 +1,37 @@
-# Temporary Pillow advisory exception — CVE-2026-137940
+# Pillow CVE-2026-137940 remediation record
 
-**Status:** time-limited risk exception, approved for the stabilization branch only  
-**Recorded:** 2027-01-01  
-**Expiry:** 2027-01-02 00:00 UTC
+**Status:** upgraded dependency; CI / strict dependency-audit confirmation required before closing the security finding.  
+**Updated:** 2027-01-02
 
-## Reason
+## Finding
 
-The Pillow 13.1.0 fix for GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940 has been merged upstream, but 13.1.0 is not yet published on PyPI at the time this branch is being validated on 2027-01-01. The current published release available to the dependency resolver is Pillow 13.0.0.
+CVE-2026-137940 affects Pillow versions through 13.0.0. A crafted mode-I TIFF can trigger the ImageMath integer division/modulo overflow case (INT32_MIN with divisor -1) when the affected ImageMath operations are evaluated.
 
-The issue is a moderate availability flaw in ImageMath integer division/modulo: a crafted mode-I image can cause a hardware exception when the vulnerable operation divides INT32_MIN by -1. The published advisory identifies versions through 13.0.0 as affected and 13.1.0 as the patched release.
+## Upstream evidence
 
-A repository-wide source search for `ImageMath`, `PIL.ImageMath`, and `Image.eval` returned no matches in the stabilization tree. This reduces the application's direct exposure but does **not** make Pillow 13.0.0 patched or remove the dependency-level advisory.
+- Upstream fix PR [python-pillow/Pillow#10641](https://github.com/python-pillow/Pillow/pull/10641) was merged on 2026-11-27.
+- The fix commit is `f1d7ae17507a9131ee5f7599dd045a6ef4d40e08`.
+- The released `13.1.0` source contains explicit guards in `DIV_I` and `MOD_I` for the problematic signed-integer case.
+- The GitHub Reviewed Advisory still shows **no patched versions** in its metadata while identifying versions `<=13.0.0` as affected. This metadata discrepancy is recorded; it must not be hidden by an ignore rule.
 
-## Controls and expiry
+## Repository remediation
 
-1. Do not add calls to Pillow ImageMath integer division or modulo for untrusted image content.
-2. Keep Pillow's dependency range compatible with the currently published 13.x package until the fixed release is published.
-3. The dependency-audit workflow ignores **only** CVE-2026-137940, **only** for `backend/requirements-lock.txt`, and **only** when the runner's UTC date is 2027-01-01.
-4. From 2027-01-02 00:00 UTC onward, the workflow performs the normal strict audit without this exception. If the patched package is not yet installable, CI must fail and the release blocker must remain open.
-5. Once PyPI makes Pillow 13.1.0 available, update `backend/requirements.txt` and `backend/requirements-lock.txt` to the patched version, remove the exception branch, and rerun the dependency audit.
+- `backend/requirements.txt` now requires `Pillow>=13.1.0,<14`.
+- `backend/requirements-lock.txt` now pins `pillow==13.1.0`.
+- The temporary date-bounded exception and `--ignore-vuln` path were removed. All manifests run the normal strict `pip-audit` command.
 
-This is a temporary risk acceptance for a non-production stabilization candidate. It is not a permanent waiver and does not authorize production deployment while the dependency remains affected.
+## Acceptance conditions
+
+1. The strict dependency audit must pass against the exact locked manifest.
+2. Backend image-processing tests and the full CI security workflow must pass.
+3. No permanent ignore, waiver, or lowered audit severity is permitted.
+4. If advisory metadata still causes the strict audit to fail, keep the release blocked and investigate a verified upstream patched build; do not claim resolution.
+
+A repository search in the stabilization baseline found no direct use of `ImageMath`, `PIL.ImageMath`, or `Image.eval`. This reduces direct reachability but is not treated as a substitute for upgrading the dependency.
 
 ## References
 
-- GitHub Security Advisory: https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9
-- Upstream release discussion: https://github.com/python-pillow/Pillow/issues/10276
-- CVE record: https://security-tracker.debian.org/tracker/CVE-2026-137940
+- [GitHub Reviewed Advisory GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+- [Upstream fix PR #10641](https://github.com/python-pillow/Pillow/pull/10641)
+- [Upstream 13.1.0 release](https://github.com/python-pillow/Pillow/releases/tag/13.1.0)
+- [Debian CVE tracker](https://security-tracker.debian.org/tracker/CVE-2026-137940)
