@@ -241,10 +241,22 @@ class RolePermissionService:
                 RoleAssignment.workspace_id.is_(None),
                 RoleAssignment.workspace_id == workspace_id,
             ),
-            RoleAssignment.facility_id == Membership.facility_id,
-            RoleAssignment.department_id == Membership.department_id,
-            RoleAssignment.unit_id == Membership.unit_id,
-            RoleAssignment.workspace_id == Membership.workspace_id,
+            or_(
+                Membership.facility_id.is_(None),
+                RoleAssignment.facility_id == Membership.facility_id,
+            ),
+            or_(
+                Membership.department_id.is_(None),
+                RoleAssignment.department_id == Membership.department_id,
+            ),
+            or_(
+                Membership.unit_id.is_(None),
+                RoleAssignment.unit_id == Membership.unit_id,
+            ),
+            or_(
+                Membership.workspace_id.is_(None),
+                RoleAssignment.workspace_id == Membership.workspace_id,
+            ),
         )
         result = await self.session.execute(
             select(
