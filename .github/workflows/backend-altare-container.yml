@@ -8,6 +8,8 @@ on:
       - 'backend/app/**'
       - 'backend/migrations/**'
       - 'shared/**'
+      - 'backend/tests/**'
+      - '.github/workflows/backend-altare-container.yml'
       - '.github/workflows/backend-altare-container.yml'
   push:
     paths:
