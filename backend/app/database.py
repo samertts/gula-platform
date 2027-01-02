@@ -582,6 +582,27 @@ def _build_niam_async_url() -> URL:
     )
 
 
+def _asyncpg_url_and_connect_args(url: URL) -> tuple[URL, dict[str, Any]]:
+    """Translate libpq SSL mode options into asyncpg connection arguments.
+
+    Managed PostgreSQL providers commonly publish URLs with sslmode=require.
+    asyncpg uses an ssl connect argument and does not accept libpq sslmode.
+    """
+    query = dict(url.query)
+    sslmode = query.pop("sslmode", None)
+    supported_ssl_modes = {None, "disable", "require", "verify-ca", "verify-full"}
+    if sslmode not in supported_ssl_modes:
+        raise RuntimeError(
+            "NIAM async PostgreSQL supports sslmode=disable, require, verify-ca, or verify-full"
+        )
+
+    connect_args: dict[str, Any] = {"timeout": 5}
+    if sslmode in {"require", "verify-ca", "verify-full"}:
+        connect_args["ssl"] = True
+
+    return url.set(query=query), connect_args
+
+
 def _get_niam_async_session_factory() -> async_sessionmaker[AsyncSession]:
     """Create the process-local NIAM async pool lazily and exactly once."""
     global _niam_async_engine, _niam_async_session_factory
@@ -616,13 +637,14 @@ def _get_niam_async_session_factory() -> async_sessionmaker[AsyncSession]:
                     }
                 )
         else:
+            url, asyncpg_connect_args = _asyncpg_url_and_connect_args(url)
             engine_options.update(
                 {
                     "pool_size": _NIAM_DB_POOL_SIZE,
                     "max_overflow": _NIAM_DB_MAX_OVERFLOW,
                     "pool_timeout": _NIAM_DB_POOL_TIMEOUT,
                     "pool_recycle": _NIAM_DB_POOL_RECYCLE,
-                    "connect_args": {"timeout": 5},
+                    "connect_args": asyncpg_connect_args,
                 }
             )
 
