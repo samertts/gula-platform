@@ -98,20 +98,25 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Run Data Preservation Quality Gate
         run: |
-          # Preserve the gate status explicitly: code 1 is a review warning,
-          # while code 2 is the only merge-blocking preservation failure.
+          # Preserve the gate status explicitly. A warning is not a pass:
+          # any non-zero result blocks merging until the warning is resolved.
           set +e
           python scripts/data_preservation_gate.py --ci
           status=$?
           set -e
-          # Exit code 2 = FAIL (merge blocked), 1 = WARNING, 0 = PASS
-          if [ $status -eq 2 ]; then
+          # Exit code 2 = FAIL, 1 = WARNING (both block), 0 = PASS.
+          if [ "$status" -eq 2 ]; then
             echo "❌ DATA_PRESERVATION_GATE: FAILED — Merge blocked"
             echo "   One or more Data Preservation Constitution rules violated."
             echo "   See output above for details."
             exit 1
-          elif [ $status -eq 1 ]; then
-            echo "⚠️  DATA_PRESERVATION_GATE: WARNING — Review before merging"
+          elif [ "$status" -eq 1 ]; then
+            echo "⚠️  DATA_PRESERVATION_GATE: WARNING — Merge blocked pending review/remediation"
+            echo "   A warning is not an accepted exception. Resolve it or document a separately approved exception."
+            exit 1
+          elif [ "$status" -ne 0 ]; then
+            echo "❌ DATA_PRESERVATION_GATE: Unexpected exit code $status — Merge blocked"
+            exit 1
           else
             echo "✅ DATA_PRESERVATION_GATE: PASSED"
           fi
