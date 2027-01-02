@@ -73,6 +73,7 @@ export async function onRequest({ request, env }) {
   headers.delete("x-gula-client-ip");
   headers.delete("x-forwarded-for");
   headers.delete("x-real-ip");
+  headers.delete("cf-connecting-ip");
   headers.set("x-forwarded-host", incomingUrl.host);
   headers.set("x-forwarded-proto", "https");
   headers.set("x-gula-edge-token", env.EDGE_PROXY_SECRET);
