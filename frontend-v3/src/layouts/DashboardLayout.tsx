@@ -88,9 +88,6 @@ export function DashboardLayout() {
                 <DemoEnvironmentBadge />
               </div>
             )}
-            <div className="hidden sm:block">
-              <WorkspaceSelector />
-            </div>
             <GlobalNavigationSearch />
             <Button
               type="button"
@@ -167,7 +164,7 @@ export function DashboardLayout() {
           </div>
         </header>
 
-        <div className="border-b border-slate-200/70 bg-white/80 px-4 py-2 dark:border-white/10 dark:bg-slate-950/80 sm:hidden">
+        <div className="border-b border-slate-200/70 bg-white/80 px-4 py-2 dark:border-white/10 dark:bg-slate-950/80 md:px-7">
           <WorkspaceSelector />
         </div>
         {demoMode && showDemoNotice && (
