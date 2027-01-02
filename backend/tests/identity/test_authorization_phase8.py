@@ -523,8 +523,12 @@ async def test_role_permission_query_is_bound_to_the_membership_and_its_scope():
     assert "niam_memberships.status" in sql
     assert "niam_memberships.is_active" in sql
     assert "niam_role_assignments.membership_id" in sql
+    assert "niam_memberships.facility_id is null" in sql
     assert "niam_role_assignments.facility_id = niam_memberships.facility_id" in sql
+    assert "niam_memberships.department_id is null" in sql
     assert "niam_role_assignments.department_id = niam_memberships.department_id" in sql
+    assert "niam_memberships.unit_id is null" in sql
+    assert "niam_memberships.workspace_id is null" in sql
 
 
 @pytest.mark.asyncio
@@ -576,3 +580,30 @@ async def test_authorization_decision_rejects_permanently_locked_actor():
     decision = await service._evaluate(actor, _request())
 
     assert decision.reason_code is AuthorizationReason.account_inactive
+
+
+@pytest.mark.asyncio
+async def test_organization_wide_membership_can_support_narrower_facility_role():
+    from app.identity.services.authorization_service_v2 import RolePermissionService
+    from sqlalchemy.dialects import postgresql
+
+    class _RoleSession:
+        statement = None
+
+        async def execute(self, statement):
+            self.statement = statement
+            return SimpleNamespace(all=lambda: [("patient.read", None, None)])
+
+    session = _RoleSession()
+    permissions = await RolePermissionService(session).effective_permissions(
+        "account-1",
+        "org-1",
+        facility_id="facility-2",
+    )
+
+    assert permissions == {"patient.read"}
+    sql = str(session.statement.compile(dialect=postgresql.dialect())).lower()
+    assert "niam_memberships.facility_id is null" in sql
+    assert "niam_role_assignments.facility_id = niam_memberships.facility_id" in sql
+
+
