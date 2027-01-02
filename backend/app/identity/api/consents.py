@@ -74,9 +74,13 @@ async def grant_consent(
             reason=body.reason,
         )
     except NiamConsentAccessDenied as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Consent grant denied") from exc
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Consent grant denied"
+        ) from exc
     except NiamConsentError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
     return _serialize(consent)
 
 
@@ -87,8 +91,14 @@ async def list_my_consents(
     actor: NiamActor = Depends(get_current_niam_actor),
     db: AsyncSession = Depends(get_db),
 ):
-    consents = await NiamConsentService(db).list_for_account(actor_account_id=actor.account.id, limit=limit, offset=offset)
-    return {"consents": [_serialize(consent) for consent in consents], "limit": limit, "offset": offset}
+    consents = await NiamConsentService(db).list_for_account(
+        actor_account_id=actor.account.id, limit=limit, offset=offset
+    )
+    return {
+        "consents": [_serialize(consent) for consent in consents],
+        "limit": limit,
+        "offset": offset,
+    }
 
 
 @router.get("/{consent_id}/check")
@@ -98,9 +108,13 @@ async def check_consent(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        consent = await NiamConsentService(db).check(actor_account_id=actor.account.id, consent_id=consent_id)
+        consent = await NiamConsentService(db).check(
+            actor_account_id=actor.account.id, consent_id=consent_id
+        )
     except NiamConsentAccessDenied as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Consent check denied") from exc
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Consent check denied"
+        ) from exc
     return {"active": consent is not None, "consent": _serialize(consent) if consent else None}
 
 
@@ -118,7 +132,9 @@ async def withdraw_consent(
             reason=body.reason if body else None,
         )
     except NiamConsentAccessDenied as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Consent withdrawal denied") from exc
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Consent withdrawal denied"
+        ) from exc
     except NiamConsentError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     return _serialize(consent)

@@ -70,12 +70,16 @@ async def _require_phase8_management(
             resource_type=resource_type,
             resource_id=resource_id,
             organization_id=organization_id,
-            sensitivity="critical" if action in {"approve", "revoke", "suspend", "reactivate"} else "high",
+            sensitivity="critical"
+            if action in {"approve", "revoke", "suspend", "reactivate"}
+            else "high",
             resource_context={"exists": resource_exists, "organization_id": organization_id},
         ),
     )
     if not decision.allowed:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Membership authorization denied")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Membership authorization denied"
+        )
 
 
 def serialize_membership(membership: Membership) -> dict[str, object]:
@@ -117,7 +121,9 @@ def serialize_application(application: MembershipApplication) -> dict[str, objec
     }
 
 
-def serialize_invitation(invitation: MembershipInvitation, raw_token: str | None = None) -> dict[str, object]:
+def serialize_invitation(
+    invitation: MembershipInvitation, raw_token: str | None = None
+) -> dict[str, object]:
     result: dict[str, object] = {
         "id": invitation.id,
         "uuid": invitation.uuid,
@@ -167,9 +173,13 @@ async def submit_membership_application(
             workspace_id=body.workspace_id,
         )
     except MembershipAccessDenied as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Membership application denied") from exc
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Membership application denied"
+        ) from exc
     except MembershipValidationError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
     return serialize_application(application)
 
 
@@ -181,7 +191,9 @@ async def approve_membership_application(
 ):
     application = await db.get(MembershipApplication, application_id)
     if application is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Membership application not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Membership application not found"
+        )
     await _require_phase8_management(
         actor,
         db,
@@ -192,9 +204,13 @@ async def approve_membership_application(
         resource_exists=True,
     )
     try:
-        membership = await MembershipService(db).approve_application(application_id, actor.account.id)
+        membership = await MembershipService(db).approve_application(
+            application_id, actor.account.id
+        )
     except MembershipAccessDenied as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Membership approval denied") from exc
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Membership approval denied"
+        ) from exc
     except MembershipValidationError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except MembershipStateError as exc:
@@ -228,9 +244,13 @@ async def create_membership_invitation(
             ttl=timedelta(hours=body.ttl_hours),
         )
     except MembershipAccessDenied as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invitation creation denied") from exc
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Invitation creation denied"
+        ) from exc
     except MembershipValidationError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
     except InvitationError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     return serialize_invitation(invitation, raw_token=raw_token)
@@ -244,11 +264,17 @@ async def accept_membership_invitation(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        membership = await MembershipService(db).accept_invitation(invitation_id, actor.account.id, body.token)
+        membership = await MembershipService(db).accept_invitation(
+            invitation_id, actor.account.id, body.token
+        )
     except InvitationError as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Invitation is invalid or unavailable") from exc
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Invitation is invalid or unavailable"
+        ) from exc
     except MembershipAccessDenied as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invitation acceptance denied") from exc
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Invitation acceptance denied"
+        ) from exc
     except MembershipStateError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     return serialize_membership(membership)
@@ -275,7 +301,9 @@ async def revoke_membership_invitation(
     try:
         invitation = await MembershipService(db).revoke_invitation(invitation_id, actor.account.id)
     except MembershipAccessDenied as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invitation revocation denied") from exc
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Invitation revocation denied"
+        ) from exc
     except InvitationError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     return serialize_invitation(invitation)
@@ -300,9 +328,13 @@ async def revoke_membership(
         resource_exists=True,
     )
     try:
-        membership = await MembershipService(db).revoke_membership(membership_id, actor.account.id, body.reason if body else None)
+        membership = await MembershipService(db).revoke_membership(
+            membership_id, actor.account.id, body.reason if body else None
+        )
     except MembershipAccessDenied as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Membership revocation denied") from exc
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Membership revocation denied"
+        ) from exc
     except MembershipValidationError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except MembershipStateError as exc:
@@ -329,9 +361,13 @@ async def suspend_membership(
         resource_exists=True,
     )
     try:
-        membership = await MembershipService(db).suspend_membership(membership_id, actor.account.id, body.reason if body else None)
+        membership = await MembershipService(db).suspend_membership(
+            membership_id, actor.account.id, body.reason if body else None
+        )
     except MembershipAccessDenied as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Membership suspension denied") from exc
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Membership suspension denied"
+        ) from exc
     except MembershipValidationError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except MembershipStateError as exc:
@@ -357,9 +393,13 @@ async def reactivate_membership(
         resource_exists=True,
     )
     try:
-        membership = await MembershipService(db).reactivate_membership(membership_id, actor.account.id)
+        membership = await MembershipService(db).reactivate_membership(
+            membership_id, actor.account.id
+        )
     except MembershipAccessDenied as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Membership reactivation denied") from exc
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Membership reactivation denied"
+        ) from exc
     except MembershipValidationError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except MembershipStateError as exc:

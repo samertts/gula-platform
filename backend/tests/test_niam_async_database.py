@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 import pytest
+from app import database
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app import database
 
 
 def test_niam_async_url_normalizes_sqlite_driver(monkeypatch: pytest.MonkeyPatch) -> None:

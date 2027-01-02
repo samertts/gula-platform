@@ -207,9 +207,13 @@ async def assign_role(
             workspace_id=body.workspace_id,
         )
     except RoleAuthorizationDenied as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Role assignment denied") from exc
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Role assignment denied"
+        ) from exc
     except AuthorizationCatalogError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
     except RoleAssignmentStateError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     return serialize_assignment(assignment)
@@ -224,7 +228,9 @@ async def revoke_role(
 ):
     existing_assignment = await db.get(RoleAssignment, assignment_id)
     if existing_assignment is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Role assignment not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Role assignment not found"
+        )
     await _require_phase8_decision(
         actor,
         db,
@@ -242,9 +248,13 @@ async def revoke_role(
         ),
     )
     try:
-        assignment = await RolePermissionService(db).revoke_role(assignment_id, actor.account.id, body.reason if body else None)
+        assignment = await RolePermissionService(db).revoke_role(
+            assignment_id, actor.account.id, body.reason if body else None
+        )
     except RoleAuthorizationDenied as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Role revocation denied") from exc
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Role revocation denied"
+        ) from exc
     except RoleAssignmentStateError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     return serialize_assignment(assignment)
@@ -258,12 +268,18 @@ async def list_role_assignments(
     db: AsyncSession = Depends(get_db),
 ):
     target_account = account_id or actor.account.id
-    if target_account != actor.account.id and not await MembershipService(db)._can_manage_organization(actor.account.id, organization_id):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Role assignment listing denied")
+    if target_account != actor.account.id and not await MembershipService(
+        db
+    )._can_manage_organization(actor.account.id, organization_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Role assignment listing denied"
+        )
     result = await db.execute(
-        select(RoleAssignment).where(
+        select(RoleAssignment)
+        .where(
             RoleAssignment.account_id == target_account,
             RoleAssignment.organization_id == organization_id,
-        ).order_by(RoleAssignment.created_at.desc()),
+        )
+        .order_by(RoleAssignment.created_at.desc()),
     )
     return {"assignments": [serialize_assignment(item) for item in result.scalars().all()]}

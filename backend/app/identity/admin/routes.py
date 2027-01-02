@@ -47,7 +47,9 @@ async def _require_permission(
         ),
     )
     if not decision.allowed:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Administrative authorization denied")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Administrative authorization denied"
+        )
 
 
 def _safe_connection_payload(connection: FHIRConnection) -> dict[str, Any]:
@@ -65,11 +67,15 @@ async def create_portal(
     actor: NiamActor = Depends(get_current_niam_actor),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_permission(actor, db, organization_id=org_id, permission_key="organization.manage")
+    await _require_permission(
+        actor, db, organization_id=org_id, permission_key="organization.manage"
+    )
     try:
         parsed_features = json.loads(features) if features else None
     except json.JSONDecodeError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="features must be valid JSON") from exc
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="features must be valid JSON"
+        ) from exc
     portal = await EnterprisePortalService(db).create_portal(
         org_id=org_id,
         name=name,
@@ -106,14 +112,20 @@ async def add_branch(
 ):
     portal = (
         await db.execute(
-            select(EnterprisePortal).where(EnterprisePortal.portal_id == portal_id, EnterprisePortal.is_active.is_(True)),
+            select(EnterprisePortal).where(
+                EnterprisePortal.portal_id == portal_id, EnterprisePortal.is_active.is_(True)
+            ),
         )
     ).scalar_one_or_none()
     if portal is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Portal not found")
     if portal.organization_id != org_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Portal organization mismatch")
-    await _require_permission(actor, db, organization_id=portal.organization_id, permission_key="organization.manage")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Portal organization mismatch"
+        )
+    await _require_permission(
+        actor, db, organization_id=portal.organization_id, permission_key="organization.manage"
+    )
     branch = await EnterprisePortalService(db).add_branch(
         portal_id=portal.id,
         org_id=portal.organization_id,
@@ -143,14 +155,20 @@ async def add_facility(
 ):
     branch = (
         await db.execute(
-            select(PortalBranch).where(PortalBranch.branch_id == branch_id, PortalBranch.is_active.is_(True)),
+            select(PortalBranch).where(
+                PortalBranch.branch_id == branch_id, PortalBranch.is_active.is_(True)
+            ),
         )
     ).scalar_one_or_none()
     if branch is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Branch not found")
     if branch.organization_id != org_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Branch organization mismatch")
-    await _require_permission(actor, db, organization_id=branch.organization_id, permission_key="organization.manage")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Branch organization mismatch"
+        )
+    await _require_permission(
+        actor, db, organization_id=branch.organization_id, permission_key="organization.manage"
+    )
     facility = await EnterprisePortalService(db).add_facility(
         branch_id=branch.id,
         org_id=branch.organization_id,
@@ -177,12 +195,16 @@ async def add_department(
 ):
     organization_id = (
         await db.execute(
-            select(PortalFacility.organization_id).where(PortalFacility.facility_id == facility_id, PortalFacility.is_active.is_(True)),
+            select(PortalFacility.organization_id).where(
+                PortalFacility.facility_id == facility_id, PortalFacility.is_active.is_(True)
+            ),
         )
     ).scalar_one_or_none()
     if organization_id is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Facility not found")
-    await _require_permission(actor, db, organization_id=organization_id, permission_key="organization.manage")
+    await _require_permission(
+        actor, db, organization_id=organization_id, permission_key="organization.manage"
+    )
     department = await EnterprisePortalService(db).add_department(
         facility_id=facility_id,
         name_en=name_en,
@@ -220,7 +242,9 @@ async def create_subscription(
     actor: NiamActor = Depends(get_current_niam_actor),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_permission(actor, db, organization_id=org_id, permission_key="subscription.manage")
+    await _require_permission(
+        actor, db, organization_id=org_id, permission_key="subscription.manage"
+    )
     subscription = await EnterprisePortalService(db).manage_subscription(
         org_id=org_id,
         plan_type=plan_type,
@@ -248,12 +272,19 @@ async def update_subscription(
 ):
     subscription = (
         await db.execute(
-            select(PortalSubscription).where(PortalSubscription.sub_id == sub_id, PortalSubscription.is_active.is_(True)),
+            select(PortalSubscription).where(
+                PortalSubscription.sub_id == sub_id, PortalSubscription.is_active.is_(True)
+            ),
         )
     ).scalar_one_or_none()
     if subscription is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subscription not found")
-    await _require_permission(actor, db, organization_id=subscription.organization_id, permission_key="subscription.manage")
+    await _require_permission(
+        actor,
+        db,
+        organization_id=subscription.organization_id,
+        permission_key="subscription.manage",
+    )
     kwargs: dict[str, Any] = {"auto_renew": auto_renew}
     if plan_type:
         kwargs["plan_type"] = plan_type
@@ -261,7 +292,9 @@ async def update_subscription(
         kwargs["billing_cycle"] = billing_cycle
     if billing_amount:
         kwargs["billing_amount"] = billing_amount
-    updated = await EnterprisePortalService(db).update_subscription(sub_id, actor_id=actor.account.id, **kwargs)
+    updated = await EnterprisePortalService(db).update_subscription(
+        sub_id, actor_id=actor.account.id, **kwargs
+    )
     return {"subscription": updated.to_dict() if updated else None}
 
 
@@ -275,7 +308,9 @@ async def create_fhir_connection(
     actor: NiamActor = Depends(get_current_niam_actor),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_permission(actor, db, organization_id=org_id, permission_key="integration.manage")
+    await _require_permission(
+        actor, db, organization_id=org_id, permission_key="integration.manage"
+    )
     try:
         connection = await EnterprisePortalService(db).create_fhir_connection(
             org_id=org_id,
@@ -287,7 +322,9 @@ async def create_fhir_connection(
             actor_id=actor.account.id,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
     return {"fhir_connection": _safe_connection_payload(connection)}
 
 
@@ -299,7 +336,9 @@ async def list_fhir_connections(
 ):
     await _require_permission(actor, db, organization_id=org_id, permission_key="organization.read")
     connections = await EnterprisePortalService(db).get_fhir_connections_for_org(org_id)
-    return {"fhir_connections": [_safe_connection_payload(connection) for connection in connections]}
+    return {
+        "fhir_connections": [_safe_connection_payload(connection) for connection in connections]
+    }
 
 
 @router.post("/fhir-connections/{conn_id}/test")
@@ -310,13 +349,21 @@ async def test_fhir_connection(
 ):
     connection = (
         await db.execute(
-            select(FHIRConnection).where(FHIRConnection.conn_id == conn_id, FHIRConnection.is_active.is_(True)),
+            select(FHIRConnection).where(
+                FHIRConnection.conn_id == conn_id, FHIRConnection.is_active.is_(True)
+            ),
         )
     ).scalar_one_or_none()
     if connection is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="FHIR connection not found")
-    await _require_permission(actor, db, organization_id=connection.organization_id, permission_key="integration.manage")
-    return await EnterprisePortalService(db).test_fhir_connection(conn_id, actor_id=actor.account.id)
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="FHIR connection not found"
+        )
+    await _require_permission(
+        actor, db, organization_id=connection.organization_id, permission_key="integration.manage"
+    )
+    return await EnterprisePortalService(db).test_fhir_connection(
+        conn_id, actor_id=actor.account.id
+    )
 
 
 @router.get("/audit-log/{org_id}")
@@ -328,4 +375,15 @@ async def get_audit_log(
 ):
     await _require_permission(actor, db, organization_id=org_id, permission_key="audit.read")
     entries = await CanonicalAuditService(db).search(organization_id=org_id, limit=limit)
-    return {"audit_log": [{"id": entry.id, "event_type": entry.event_type, "action": entry.action, "decision": entry.decision, "occurred_at": entry.occurred_at.isoformat()} for entry in entries]}
+    return {
+        "audit_log": [
+            {
+                "id": entry.id,
+                "event_type": entry.event_type,
+                "action": entry.action,
+                "decision": entry.decision,
+                "occurred_at": entry.occurred_at.isoformat(),
+            }
+            for entry in entries
+        ]
+    }
