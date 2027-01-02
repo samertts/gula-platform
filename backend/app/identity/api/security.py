@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import get_db
+from app.database import get_niam_db as get_db
 from app.identity.api.workspaces import NiamActor, get_current_niam_actor
 from app.identity.models.security import SecurityIncident
 from app.identity.services.authorization_decision import (
