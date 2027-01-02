@@ -196,10 +196,13 @@ def client(db, db_engine, monkeypatch):
     """
     import app.core.startup_guard as _guard
     import app.database as _database
+    from sqlalchemy.orm import sessionmaker
+
+    import app.core.startup_guard as _guard
+    import app.database as _database
+    from app.clinical_gateway.session_facade import SyncSessionAsyncFacade
     from app.kernel.integration import boot_kernel, init_kernel, stop_kernel
     from app.main import app
-    from app.clinical_gateway.session_facade import SyncSessionAsyncFacade
-    from sqlalchemy.orm import sessionmaker
 
     def _override_get_db():
         try:
