@@ -1,11 +1,18 @@
 # syntax=docker/dockerfile:1.7
 
-FROM node:22.13-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 
 # Install dependencies from the committed npm lockfile for reproducible builds.
+# --no-audit/--no-fund keep the install offline-friendly and deterministic.
+# The fetch timeouts tolerate slow or rate-limited registries; without them a
+# constrained build network fails with EIDLETIMEOUT instead of retrying.
 COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts
+RUN npm ci --ignore-scripts --no-audit --no-fund \
+    --fetch-retries=5 \
+    --fetch-retry-mintimeout=20000 \
+    --fetch-retry-maxtimeout=120000 \
+    --fetch-timeout=600000
 
 COPY . .
 RUN npm run build

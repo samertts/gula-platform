@@ -55,12 +55,16 @@ jobs:
       - name: Install pip-audit
         run: python -m pip install --disable-pip-version-check --no-cache-dir pip-audit
       - name: Audit pinned manifest
+        shell: bash
         run: |
-          if [ ! -f "${{ matrix.manifest }}" ]; then
-            echo "Missing manifest: ${{ matrix.manifest }}"
+          set -euo pipefail
+          manifest="${{ matrix.manifest }}"
+          if [ ! -f "$manifest" ]; then
+            echo "Missing manifest: $manifest"
             exit 1
           fi
-          pip-audit -r "${{ matrix.manifest }}" --strict --progress-spinner off
+
+          pip-audit -r "$manifest" --strict --progress-spinner off
 
   dependency-review:
     name: Dependency Review

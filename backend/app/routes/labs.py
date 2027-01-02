@@ -54,6 +54,16 @@ def get_my_lab(
     }
 
 
+LAB_SCOPED_EMPLOYEE_ROLES: tuple[str, ...] = (
+    "admin",
+    "lab_admin",
+    "doctor",
+    "staff",
+    "lab_staff",
+    "technician",
+)
+
+
 class CreateEmployeeRequest(BaseModel):
     name: str
     email: str
@@ -68,8 +78,8 @@ class CreateEmployeeRequest(BaseModel):
     @field_validator("role")
     @classmethod
     def validate_role(cls, v):
-        if v not in ("admin", "staff", "technician"):
-            raise ValueError("Role must be admin, staff, or technician")
+        if v not in LAB_SCOPED_EMPLOYEE_ROLES:
+            raise ValueError("Role must be one of: " + ", ".join(LAB_SCOPED_EMPLOYEE_ROLES))
         return v
 
 
@@ -80,7 +90,7 @@ class UpdateEmployeeRequest(BaseModel):
     @field_validator("role")
     @classmethod
     def validate_role(cls, v):
-        if v is not None and v not in ("admin", "staff", "technician"):
+        if v is not None and v not in LAB_SCOPED_EMPLOYEE_ROLES:
             raise ValueError("Invalid role")
         return v
 
@@ -91,7 +101,7 @@ def list_my_employees(
     db: Session = Depends(get_db),
 ):
     """List all employees in the current lab. Admin only."""
-    if current_user.role not in ("admin", "master_admin"):
+    if current_user.role not in ("admin", "lab_admin", "master_admin"):
         raise HTTPException(status_code=403, detail="Admin access required")
     employees = (
         db.query(LabUser)
@@ -121,7 +131,7 @@ def create_employee(
     db: Session = Depends(get_db),
 ):
     """Add a new employee to the current lab. Admin only."""
-    if current_user.role not in ("admin", "master_admin"):
+    if current_user.role not in ("admin", "lab_admin", "master_admin"):
         raise HTTPException(status_code=403, detail="Admin access required")
     if len(data.password) < 8:
         raise HTTPException(status_code=400, detail="كلمة المرور يجب أن تكون 8 أحرف على الأقل")
@@ -150,7 +160,7 @@ def update_employee(
     db: Session = Depends(get_db),
 ):
     """Update employee status or role. Admin only."""
-    if current_user.role not in ("admin", "master_admin"):
+    if current_user.role not in ("admin", "lab_admin", "master_admin"):
         raise HTTPException(status_code=403, detail="Admin access required")
     employee = (
         db.query(LabUser)
@@ -187,8 +197,8 @@ def update_my_lab(
     current_user: LabUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403, detail="Only admin can update lab info")
+    if current_user.role not in ("admin", "lab_admin"):
+        raise HTTPException(status_code=403, detail="Only an admin can update lab info")
 
     lab = db.query(Lab).filter(Lab.id == current_user.lab_id).first()
     if not lab:

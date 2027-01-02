@@ -1,9 +1,9 @@
-
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import get_db
+from app.database import get_niam_db as get_db
+from app.identity.api.workspaces import NiamActor, get_current_niam_actor
 from app.identity.services.authentication_service import AuthenticationService
 from app.security.rate_limit import rate_limit_auth
 
@@ -61,9 +61,16 @@ async def refresh(
 
 @router.post("/logout")
 async def logout(
-    session_uuid: str,
+    session_uuid: str | None = None,
+    actor: NiamActor = Depends(get_current_niam_actor),
     db: AsyncSession = Depends(get_db),
 ):
+    target_session_uuid = session_uuid or actor.session.uuid
     service = AuthenticationService(db)
-    await service.logout(session_uuid)
+    terminated = await service.logout(
+        target_session_uuid,
+        account_id=actor.account.id,
+    )
+    if not terminated:
+        raise HTTPException(status_code=404, detail="Session not found")
     return {"success": True}

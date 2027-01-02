@@ -155,6 +155,12 @@ class AuthorizationSessionStub:
             raise RuntimeError("SYN-W04F simulated authorization store failure")
         sql = str(statement)
         criteria = _criteria(statement)
+        if (
+            "niam_role_assignments" in sql
+            and "niam_memberships" in sql
+            and "niam_permissions" in sql
+        ):
+            return Result([(key, None, None) for key in self.permissions])
         if "niam_memberships" in sql:
             return Result([self.membership] if self.membership else [])
         if "niam_role_assignments" in sql:

@@ -23,7 +23,6 @@ object DatabaseModule {
             GulaDatabase::class.java,
             GulaDatabase.DATABASE_NAME,
         )
-            .fallbackToDestructiveMigration()
             .build()
     }
 

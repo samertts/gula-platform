@@ -6,12 +6,18 @@ emit outbox events for async consumers, and enforce state machine rules.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 from datetime import datetime
 from typing import Any
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app._compat import UTC
+from app.config import AUDIT_ANCHOR_KEY
+from app.models.lab_order import LabOrder
+from app.models.patient import Patient
 from app.services.audit_service import log_action
 
 from .exceptions import (
@@ -274,27 +280,60 @@ class ResultService:
         db.add(result)
         db.flush()
 
-        # Run auto-validation
+        # Resolve demographic context from the tenant-scoped base order.
+        # Missing demographic data deliberately falls back only to a generic range.
+        patient = (
+            db.query(Patient)
+            .join(LabOrder, LabOrder.patient_id == Patient.id)
+            .filter(
+                LabOrder.id == order_id,
+                LabOrder.lab_id == lab_id,
+                Patient.lab_id == lab_id,
+            )
+            .first()
+        )
+        patient_age_days = None
+        patient_gender = None
+        if patient is not None:
+            patient_gender = patient.gender
+            if patient.birth_date is not None:
+                today = datetime.now(UTC).date()
+                if patient.birth_date <= today:
+                    patient_age_days = (today - patient.birth_date).days
+
+        # Evaluate range flags for review, but never validate a clinical result
+        # automatically. Manual validation requires an authorized senior user.
         validation = auto_validate_result(
             db,
             value_numeric,
             test_code,
+            patient_age_days=patient_age_days,
+            patient_gender=patient_gender,
             lab_id=lab_id,
             instrument_id=instrument_id,
+            unit=unit,
         )
 
-        if validation["auto_validated"]:
-            result.validation_status = "auto_validated"
-            result.auto_validated = True
-            result.auto_validated_at = datetime.now(UTC)
+        reference_range = validation.get("reference_range")
+        if reference_range:
+            result.ref_range_low = reference_range["low"]
+            result.ref_range_high = reference_range["high"]
+            result.ref_range_text = reference_range["text"]
+            result.critical_low = reference_range["critical_low"]
+            result.critical_high = reference_range["critical_high"]
 
         if validation["flags"]:
             for flag in validation["flags"]:
                 if flag.startswith("critical"):
                     result.is_critical = True
+                elif flag.startswith("panic"):
+                    result.is_panic = True
+                    result.is_critical = True
                 elif flag in ("high", "low"):
                     result.is_abnormal = True
             result.flag = validation["flags"][0] if validation["flags"] else None
+        if validation["validation_status"] == "flagged":
+            result.validation_status = "flagged"
 
         db.flush()
         log_action(
@@ -317,10 +356,96 @@ class ResultService:
         notes: str | None = None,
         signature_data: str | None = None,
     ) -> Result:
-        if result.validation_status in {"validated", "released"}:
-            raise ValueError("A validated or released result cannot be validated again")
+        if result.validation_status in {"validated", "auto_validated", "released", "rejected"}:
+            raise ValueError("A final or rejected result cannot be validated")
         if not signature_data:
             raise ValueError("A validation signature is required")
+        specimen = (
+            db.query(Specimen)
+            .filter(
+                Specimen.id == result.specimen_id,
+                Specimen.lab_id == result.lab_id,
+            )
+            .with_for_update()
+            .first()
+        )
+        if not specimen or specimen.status != "verified":
+            raise ValueError("A result can only be validated from a verified specimen")
+        if result.value_numeric is not None and not any(
+            value is not None
+            for value in (
+                result.ref_range_low,
+                result.ref_range_high,
+                result.ref_range_text,
+            )
+        ):
+            raise ValueError(
+                "No applicable tenant, instrument, unit, and date-scoped reference range exists"
+            )
+        if result.is_critical or result.is_panic:
+            acknowledgement = (
+                db.query(ResultValidation)
+                .filter(
+                    ResultValidation.result_id == result.id,
+                    ResultValidation.action == "critical_acknowledged",
+                    ResultValidation.validated_by != user_id,
+                    ResultValidation.is_electronic_signature.is_(True),
+                    ResultValidation.signature_data.isnot(None),
+                )
+                .order_by(ResultValidation.validated_at.desc())
+                .first()
+            )
+            if acknowledgement is None:
+                raise ValueError(
+                    "Critical or panic results require a digitally signed acknowledgement "
+                    "from a separate clinician before laboratory validation"
+                )
+            signature_record = (
+                db.query(ElectronicSignature)
+                .filter(
+                    ElectronicSignature.lab_id == result.lab_id,
+                    ElectronicSignature.user_id == acknowledgement.validated_by,
+                    ElectronicSignature.signature_type == "critical_acknowledgement",
+                    ElectronicSignature.resource_type == "result",
+                    ElectronicSignature.resource_id == result.id,
+                    ElectronicSignature.signature_hash == acknowledgement.signature_data,
+                    ElectronicSignature.is_revoked.is_(False),
+                    or_(
+                        ElectronicSignature.expires_at.is_(None),
+                        ElectronicSignature.expires_at > datetime.now(UTC),
+                    ),
+                )
+                .first()
+            )
+            if signature_record is None:
+                raise ValueError(
+                    "Critical-result acknowledgement signature record is missing, revoked, "
+                    "expired, or does not match the acknowledgement"
+                )
+            if acknowledgement.validated_at is None or not acknowledgement.notes:
+                raise ValueError("Critical-result acknowledgement is missing signed context")
+            signed_at = acknowledgement.validated_at
+            if signed_at.tzinfo is None:
+                signed_at = signed_at.replace(tzinfo=UTC)
+            else:
+                signed_at = signed_at.astimezone(UTC)
+            signature_payload = "\n".join(
+                (
+                    "GULA-CRITICAL-ACK-V1",
+                    str(result.lab_id),
+                    str(acknowledgement.validated_by),
+                    str(result.id),
+                    signed_at.isoformat(),
+                    acknowledgement.notes.strip(),
+                ),
+            )
+            expected_signature = hmac.new(
+                AUDIT_ANCHOR_KEY.encode("utf-8"),
+                signature_payload.encode("utf-8"),
+                hashlib.sha256,
+            ).hexdigest()
+            if not hmac.compare_digest(expected_signature, acknowledgement.signature_data):
+                raise ValueError("Critical-result acknowledgement HMAC verification failed")
         now = datetime.now(UTC)
         result.validation_status = "validated"
         result.validated_by = user_id
@@ -350,6 +475,97 @@ class ResultService:
             )
             db.add(sig)
 
+        db.flush()
+        return result
+
+    @staticmethod
+    def acknowledge_critical(
+        db: Session,
+        result: Result,
+        user_id: int,
+        notes: str,
+        signature_hash: str,
+        acknowledged_at: datetime | None = None,
+    ) -> Result:
+        """Persist a separate clinician acknowledgement for a critical result."""
+        if not (result.is_critical or result.is_panic):
+            raise ValueError("Only critical or panic results can be acknowledged")
+        if result.validation_status in {"released", "rejected", "corrected"}:
+            raise ValueError("A final result cannot receive a new critical acknowledgement")
+        if result.created_by == user_id:
+            raise ValueError("The result author cannot acknowledge their own critical result")
+        if not notes or len(notes.strip()) < 10:
+            raise ValueError("A meaningful clinical acknowledgement note is required")
+        if not signature_hash or len(signature_hash.strip()) < 32:
+            raise ValueError("A valid electronic signature hash is required")
+
+        escalation = (
+            db.query(ResultValidation)
+            .filter(
+                ResultValidation.result_id == result.id,
+                ResultValidation.action == "critical_escalated",
+            )
+            .first()
+        )
+        if escalation is None:
+            raise ValueError("The critical escalation must be recorded before acknowledgement")
+
+        existing = (
+            db.query(ResultValidation)
+            .filter(
+                ResultValidation.result_id == result.id,
+                ResultValidation.action == "critical_acknowledged",
+            )
+            .order_by(ResultValidation.validated_at.desc())
+            .first()
+        )
+        if existing is not None:
+            if existing.validated_by != user_id:
+                raise ValueError(
+                    "This critical result has already been acknowledged by another clinician"
+                )
+            if existing.signature_data != signature_hash.strip():
+                raise ValueError(
+                    "The existing critical acknowledgement cannot be replaced or altered"
+                )
+            return result
+
+        now = acknowledged_at or datetime.now(UTC)
+        db.add(
+            ResultValidation(
+                result_id=result.id,
+                action="critical_acknowledged",
+                validated_by=user_id,
+                validated_at=now,
+                notes=notes.strip(),
+                is_electronic_signature=True,
+                signature_data=signature_hash.strip(),
+            )
+        )
+        db.add(
+            ElectronicSignature(
+                lab_id=result.lab_id,
+                user_id=user_id,
+                signature_type="critical_acknowledgement",
+                resource_type="result",
+                resource_id=result.id,
+                signature_hash=signature_hash.strip(),
+                signed_at=now,
+            )
+        )
+        result.updated_by = user_id
+        result.updated_at = now
+        result.version += 1
+        log_action(
+            db,
+            "critical_acknowledged",
+            "lims_result",
+            result.id,
+            user_id,
+            "clinician",
+            lab_id=result.lab_id,
+            details="Critical result acknowledged after clinician password reauthentication; server HMAC recorded",
+        )
         db.flush()
         return result
 

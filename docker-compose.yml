@@ -109,6 +109,9 @@ services:
       # Workers run in the dedicated gula-worker container.
       RUNTIME_MODE: api
       FEATURE_BACKGROUND_TASKS: "false"
+      # The image defaults to 10000 (Railway); compose and its healthcheck
+      # expect 8000, so pin the port explicitly.
+      PORT: "8000"
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/labdb
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       # SECURITY: No hardcoded fallback — SECRET_KEY must be set in .env

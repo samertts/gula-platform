@@ -1,6 +1,16 @@
 from __future__ import annotations
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 
 from app._compat import StrEnum
 from app.identity.base import IdentityBaseEntity
@@ -24,9 +34,35 @@ class AccountStatus(StrEnum):
 
 class Account(IdentityBaseEntity):
     __tablename__ = "niam_accounts"
+    __table_args__ = (
+        UniqueConstraint("person_id", name="uq_niam_accounts_person_id"),
+        ForeignKeyConstraint(
+            ["identity_id", "person_id"],
+            ["niam_identities.id", "niam_identities.person_id"],
+            name="fk_niam_accounts_identity_person",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "(account_type = 'human' AND person_id IS NOT NULL) "
+            "OR (account_type <> 'human' AND person_id IS NULL)",
+            name="ck_niam_accounts_person_type_consistency",
+        ),
+    )
 
     uuid = Column(String(36), unique=True, nullable=False, index=True)
-    identity_id = Column(String(26), ForeignKey("niam_identities.id", ondelete="CASCADE"), nullable=False, index=True)
+    identity_id = Column(
+        String(26),
+        ForeignKey("niam_identities.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    # Only human accounts bind to a natural person; NULL is reserved for non-human principals.
+    person_id = Column(
+        String(26),
+        ForeignKey("niam_persons.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=False,
+    )
 
     account_type = Column(String(20), default="human", nullable=False)
     status = Column(String(30), default="pending_verification", nullable=False, index=True)

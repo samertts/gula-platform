@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests --exclude 'e2e/**'",
+    "test": "vitest run --passWithNoTests --exclude 'e2e/**' --exclude 'tests/cloudflare-api-proxy.test.js'",
     "verify:unification": "node scripts/verify-frontend-unification.mjs",
     "verify:contracts": "node scripts/verify-contract-governance.mjs",
     "verify:integration-boundary": "node scripts/verify-integration-boundary.mjs",
@@ -20,7 +20,8 @@
     "verify:audit-artifacts": "node ../scripts/contract-audit/verify-audit-artifacts.mjs",
     "check": "pnpm typecheck && pnpm test && pnpm verify:unification && pnpm verify:contracts && pnpm verify:integration-boundary && pnpm generate:data-source-inventory && pnpm verify:data-sources && pnpm generate:route-gate && pnpm verify:audit-artifacts && pnpm build && pnpm check:bundle",
     "test:watch": "vitest --passWithNoTests --exclude 'e2e/**'",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:edge": "node --test tests/cloudflare-api-proxy.test.js"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.101.4",
@@ -49,7 +50,7 @@
     "@typescript-eslint/parser": "^8.64.0",
     "@vitejs/plugin-react": "^6.0.0",
     "eslint": "^9.0.0",
-    "jsdom": "^25.0.0",
+    "jsdom": "^31.3.0",
     "tailwindcss": "^4.3.0",
     "typescript": "~5.7.0",
     "typescript-eslint": "^8.65.0",

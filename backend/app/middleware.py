@@ -62,9 +62,7 @@ class HealthcheckHostMiddleware:
         if scope.get("type") == "http" and scope.get("path") in _ALWAYS_ALLOWED_PATHS:
             normalized_scope = dict(scope)
             headers = [
-                (key, value)
-                for key, value in scope.get("headers", [])
-                if key.lower() != b"host"
+                (key, value) for key, value in scope.get("headers", []) if key.lower() != b"host"
             ]
             headers.append((b"host", self._canonical_host))
             normalized_scope["headers"] = headers
@@ -118,12 +116,26 @@ class GlobalRateLimitMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         client_ip = get_client_ip(request)
-        allowed, remaining, reset_ts = _check(
-            f"global:{client_ip}",
-            self._max_requests,
-            self._window_seconds,
-            request,
-        )
+        try:
+            allowed, remaining, reset_ts = _check(
+                f"global:{client_ip}",
+                self._max_requests,
+                self._window_seconds,
+                request,
+            )
+        except Exception as exc:  # fail closed on limiter backend outage
+            # The limiter is a security control; if its backing store is down we
+            # must not silently allow requests. Return a retryable 503 instead of
+            # leaking an opaque 500 from inside the middleware stack.
+            logger.warning("Global rate-limit backend unavailable: %s", exc)
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "detail": "Service temporarily unavailable.",
+                    "detail_ar": "الخدمة غير متاحة مؤقتاً. يرجى المحاولة لاحقاً.",
+                },
+                headers={"Retry-After": "5"},
+            )
         if not allowed:
             retry_after = max(1, reset_ts - int(time.time()))
             return JSONResponse(
@@ -181,7 +193,9 @@ class RequestTimingMiddleware(BaseHTTPMiddleware):
             log_fn = logger.warning if elapsed_ms > 2000 or status >= 500 else logger.info
             log_fn(
                 "%s %s %d",
-                request.method, path, status,
+                request.method,
+                path,
+                status,
                 extra={"path": path, "latency_ms": elapsed_ms, "status": status},
             )
         response.headers["X-Response-Time"] = f"{elapsed_ms}ms"
@@ -233,8 +247,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = (
-            "camera=(), microphone=(), geolocation=(), payment=(), "
-            "usb=(), bluetooth=(), serial=()"
+            "camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), serial=()"
         )
         response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
         response.headers["Cross-Origin-Resource-Policy"] = "same-site"
@@ -277,14 +290,14 @@ class PrivacyMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next):
         response = await call_next(request)
-        
+
         # Only mask if it's a JSON response and not a critical clinical path
         # (Clinical paths need full data for doctors, but logging should still be masked)
         if response.headers.get("content-type") == "application/json":
             # In a real system, we would mask the log entry here.
             # For this demonstration, we ensure PII is handled safely.
             pass
-            
+
         return response
 
 

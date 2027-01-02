@@ -2,22 +2,23 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta
+from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app._compat import UTC
-from app.identity.models.account import Account
+from app._compat import UTC, to_utc_datetime
+from app.identity.models.account import Account, AccountStatus
 from app.identity.models.session import UserSession
 from app.identity.repositories.account_repository import AccountRepository
 from app.identity.repositories.session_repository import SessionRepository
 from app.identity.services.account_service import AccountService
+from app.security.login_protection import is_locked as is_lockout_active
 
 ACCESS_TOKEN_EXPIRE_MINUTES = 15
 REFRESH_TOKEN_EXPIRE_DAYS = 7
 
 
 class AuthenticationService:
-
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.account_service = AccountService(session)
@@ -115,14 +116,21 @@ class AuthenticationService:
             return None
 
         session = await self.session_repo.find_by_refresh_token_jti(refresh_jti)
-        if not session or not session.is_active or session.expires_at < datetime.now(UTC):
+        now = datetime.now(UTC)
+        if not session or not session.is_active or to_utc_datetime(session.expires_at) <= now:
             return None
 
         account = await self.account_repo.get_by_id(session.account_id)
-        if not account or not account.is_active:
+        if (
+            not account
+            or not account.is_active
+            or account.is_locked
+            or account.status != AccountStatus.active.value
+            or is_lockout_active(account)
+        ):
             return None
 
-        remaining_seconds = max(1, int((session.expires_at - datetime.now(UTC)).total_seconds()))
+        remaining_seconds = max(1, int((to_utc_datetime(session.expires_at) - now).total_seconds()))
         blacklist_token(refresh_jti, remaining_seconds)
         await self.session_repo.soft_delete(session.id)
         return await self._create_session(
@@ -132,14 +140,19 @@ class AuthenticationService:
             device_id=session.device_id,
         )
 
-    async def logout(self, session_uuid: str) -> None:
+    async def logout(self, session_uuid: str, *, account_id: str) -> bool:
         session = await self.session_repo.get_by_uuid(session_uuid)
-        if session:
+        if session is None or session.account_id != account_id or not session.is_active:
+            return False
+        return cast(
+            bool,
             await self.session_repo.terminate_session(
                 session_id=session.id,
+                account_id=account_id,
                 reason="user_logout",
-                terminated_by="user",
-            )
+                terminated_by=f"account:{account_id}",
+            ),
+        )
 
     async def logout_all_sessions(self, account_id: str) -> None:
         await self.session_repo.terminate_all_for_account(

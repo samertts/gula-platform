@@ -207,6 +207,7 @@ type RestWriteMethod = "post" | "put" | "patch" | "delete";
 const IDENTITY_AND_DECISION_ALLOWLIST = new Set([
   "POST /login",
   "POST /logout",
+  "POST /auth/refresh",
   "POST /demo/access",
   "POST /auth/verification/request",
   "POST /auth/verification/confirm",
@@ -261,9 +262,9 @@ const PHARMACY_WRITE_PATTERN = /^POST \/pharmacy\/pos\/sales$/;
 const DEVICE_INTEGRATION_WRITE_PATTERN = /^POST \/device-integration\/(devices|devices\/[^/]+\/(status|probe)|connectors|connectors\/[^/]+\/(status|simulate)|protocol-profiles|printer-jobs|monitoring\/metrics|monitoring\/alerts\/\d+\/acknowledge)$/;
 
 function toRequestKey(method?: string, url?: string): string {
-    const normalizedMethod = (method ?? "get").toUpperCase();
-    const normalizedUrl = (url ?? "").split("?")[0] || "/";
-    return `${normalizedMethod} ${normalizedUrl.startsWith("/") ? normalizedUrl : `/${normalizedUrl}`}`;
+  const normalizedMethod = (method ?? "get").toUpperCase();
+  const normalizedUrl = (url ?? "").split("?")[0] || "/";
+  return `${normalizedMethod} ${normalizedUrl.startsWith("/") ? normalizedUrl : `/${normalizedUrl}`}`;
 }
 
 /**
@@ -290,7 +291,7 @@ export function clinicalCommandHeaders(version: number, idempotencyKey: string):
  */
 export function assertFrontendWriteIsAllowed(method?: string, url?: string): void {
   const normalizedMethod = (method ?? "get").toLowerCase();
-  if (!( ["post", "put", "patch", "delete"] as RestWriteMethod[]).includes(normalizedMethod as RestWriteMethod)) {
+  if (!(["post", "put", "patch", "delete"] as RestWriteMethod[]).includes(normalizedMethod as RestWriteMethod)) {
     return;
   }
 
@@ -370,8 +371,8 @@ class ApiClient {
 
   async startDemoSession<T>(personaId: DemoPersonaId = "doctor") {
     // Public Demo is intentionally frontend-local: it cannot reach the live API,
-    // and all values are synthetic constants. The optional Vercel function remains
-    // available for deployments that need a server-side HttpOnly demo session.
+    // and all values are synthetic constants. No server-side demo session or
+    // real patient data is created by this public demo flow.
     this.setMode("demo");
     const persona = DEMO_PERSONAS.find((candidate) => candidate.id === personaId) ?? DEMO_PERSONAS[0]!;
     return {

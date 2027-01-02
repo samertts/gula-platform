@@ -13,12 +13,21 @@ from app.identity.services.account_lifecycle_service import (
     AccountLifecycleService,
     InvalidAccountTransition,
 )
-from app.identity.services.account_service import AccountService
+from app.identity.services.account_service import AccountService, DuplicateHumanAccountError
 
 
 class _AccountRepository:
     def __init__(self, session):
         self.session = session
+
+    async def resolve_person_id(self, identity_id):
+        return "person-1"
+
+    async def find_human_by_person_id(self, person_id):
+        return None
+
+    async def validate_nonhuman_identity(self, identity_id, account_type):
+        return True
 
     async def create(self, account):
         return account
@@ -41,6 +50,7 @@ async def test_account_creation_normalizes_identifiers_and_keeps_pending_status(
     assert result.phone == "+9647001234567"
     assert result.username == "person.one"
     assert result.account_type == AccountType.human.value
+    assert result.person_id == "person-1"
     assert result.status == AccountStatus.pending_verification.value
     assert result.password_hash
     assert result.password_hash != "correct horse battery staple"
@@ -100,3 +110,86 @@ def test_phase0_audit_vocabulary_covers_foundation_security_events():
     assert required.issubset(set(AuditAction))
     values = [item.value for item in AuditAction]
     assert len(values) == len(set(values))
+
+
+
+@pytest.mark.asyncio
+async def test_human_account_creation_rejects_unresolved_person(monkeypatch):
+    class UnresolvedIdentityRepository(_AccountRepository):
+        async def resolve_person_id(self, identity_id):
+            return None
+
+    monkeypatch.setattr(
+        account_service_module, "AccountRepository", UnresolvedIdentityRepository
+    )
+    with pytest.raises(ValueError, match="canonical person identity"):
+        await AccountService(SimpleNamespace()).create_account(
+            identity_id="inactive-or-expired-identity",
+            email="person@example.com",
+            password="correct horse battery staple",
+        )
+
+
+@pytest.mark.asyncio
+async def test_non_human_account_does_not_claim_a_person_record(monkeypatch):
+    monkeypatch.setattr(account_service_module, "AccountRepository", _AccountRepository)
+    result = await AccountService(SimpleNamespace()).create_account(
+        identity_id="service-identity",
+        account_type=AccountType.service,
+        username="instrument-gateway",
+    )
+    assert result.person_id is None
+    assert result.account_type == AccountType.service.value
+
+
+@pytest.mark.asyncio
+async def test_nonhuman_account_rejects_citizen_or_unverified_identity(monkeypatch):
+    class InvalidNonhumanIdentityRepository(_AccountRepository):
+        async def validate_nonhuman_identity(self, identity_id, account_type):
+            return False
+
+    monkeypatch.setattr(
+        account_service_module, "AccountRepository", InvalidNonhumanIdentityRepository
+    )
+    with pytest.raises(ValueError, match="matching machine or enterprise type"):
+        await AccountService(SimpleNamespace()).create_account(
+            identity_id="citizen-identity",
+            account_type=AccountType.service,
+            username="integration-service",
+        )
+
+
+@pytest.mark.asyncio
+async def test_nonhuman_account_accepts_matching_verified_identity(monkeypatch):
+    class ValidNonhumanIdentityRepository(_AccountRepository):
+        async def validate_nonhuman_identity(self, identity_id, account_type):
+            return identity_id == "machine-identity" and account_type == AccountType.machine
+
+    monkeypatch.setattr(
+        account_service_module, "AccountRepository", ValidNonhumanIdentityRepository
+    )
+    result = await AccountService(SimpleNamespace()).create_account(
+        identity_id="machine-identity",
+        account_type=AccountType.machine,
+        username="analyzer-agent",
+    )
+
+    assert result.account_type == AccountType.machine.value
+    assert result.person_id is None
+
+
+@pytest.mark.asyncio
+async def test_account_creation_rejects_second_human_account_for_same_person(monkeypatch):
+    class ExistingAccountRepository(_AccountRepository):
+        async def find_human_by_person_id(self, person_id):
+            return SimpleNamespace(id="existing-account", person_id=person_id)
+
+    monkeypatch.setattr(
+        account_service_module, "AccountRepository", ExistingAccountRepository
+    )
+    with pytest.raises(DuplicateHumanAccountError, match="already has"):
+        await AccountService(SimpleNamespace()).create_account(
+            identity_id="identity-2",
+            email="second@example.com",
+            password="correct horse battery staple",
+        )

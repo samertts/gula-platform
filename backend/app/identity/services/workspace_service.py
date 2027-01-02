@@ -3,10 +3,10 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app._compat import UTC
+from app._compat import UTC, to_utc_datetime
 from app.identity.models.account import Account, AccountStatus, AccountType
 from app.identity.models.administrative_structure import (
     OrganizationOwnership,
@@ -25,6 +25,7 @@ from app.identity.models.workspace import (
     WorkspaceStatus,
     WorkspaceType,
 )
+from app.security.login_protection import is_locked as is_lockout_active
 
 
 class WorkspaceAccessDenied(PermissionError):
@@ -36,10 +37,32 @@ class WorkspaceStateError(ValueError):
 
 
 LEGAL_WORKSPACE_TRANSITIONS: dict[str, frozenset[str]] = {
-    WorkspaceStatus.provisioning.value: frozenset({WorkspaceStatus.active.value, WorkspaceStatus.deactivated.value}),
-    WorkspaceStatus.active.value: frozenset({WorkspaceStatus.restricted.value, WorkspaceStatus.suspended.value, WorkspaceStatus.archived.value, WorkspaceStatus.deactivated.value}),
-    WorkspaceStatus.restricted.value: frozenset({WorkspaceStatus.active.value, WorkspaceStatus.suspended.value, WorkspaceStatus.archived.value, WorkspaceStatus.deactivated.value}),
-    WorkspaceStatus.suspended.value: frozenset({WorkspaceStatus.active.value, WorkspaceStatus.archived.value, WorkspaceStatus.deactivated.value}),
+    WorkspaceStatus.provisioning.value: frozenset(
+        {WorkspaceStatus.active.value, WorkspaceStatus.deactivated.value}
+    ),
+    WorkspaceStatus.active.value: frozenset(
+        {
+            WorkspaceStatus.restricted.value,
+            WorkspaceStatus.suspended.value,
+            WorkspaceStatus.archived.value,
+            WorkspaceStatus.deactivated.value,
+        }
+    ),
+    WorkspaceStatus.restricted.value: frozenset(
+        {
+            WorkspaceStatus.active.value,
+            WorkspaceStatus.suspended.value,
+            WorkspaceStatus.archived.value,
+            WorkspaceStatus.deactivated.value,
+        }
+    ),
+    WorkspaceStatus.suspended.value: frozenset(
+        {
+            WorkspaceStatus.active.value,
+            WorkspaceStatus.archived.value,
+            WorkspaceStatus.deactivated.value,
+        }
+    ),
     WorkspaceStatus.archived.value: frozenset(),
     WorkspaceStatus.deactivated.value: frozenset(),
 }
@@ -58,7 +81,13 @@ class WorkspaceService:
         return f"professional:{account_id}:{professional_type}"
 
     async def ensure_citizen_workspace(self, account: Account) -> Workspace | None:
-        if account.account_type != AccountType.human.value or account.status != AccountStatus.active.value or not account.is_active:
+        if (
+            account.account_type != AccountType.human.value
+            or account.status != AccountStatus.active.value
+            or not account.is_active
+            or account.is_locked
+            or is_lockout_active(account)
+        ):
             return None
         key = self.citizen_key(account.id)
         result = await self.session.execute(select(Workspace).where(Workspace.workspace_key == key))
@@ -92,8 +121,17 @@ class WorkspaceService:
         )
         return workspace
 
-    async def ensure_professional_workspace(self, account: Account, professional_type: str) -> Workspace | None:
-        if not await self._professional_eligible(account.id, professional_type):
+    async def ensure_professional_workspace(
+        self, account: Account, professional_type: str
+    ) -> Workspace | None:
+        if (
+            account.account_type != AccountType.human.value
+            or account.status != AccountStatus.active.value
+            or not account.is_active
+            or account.is_locked
+            or is_lockout_active(account)
+            or not await self._professional_eligible(account.id, professional_type)
+        ):
             return None
         key = self.professional_key(account.id, professional_type)
         result = await self.session.execute(select(Workspace).where(Workspace.workspace_key == key))
@@ -117,15 +155,71 @@ class WorkspaceService:
         await self.session.flush()
         return workspace
 
+    async def ensure_verified_professional_workspaces(self, account: Account) -> list[Workspace]:
+        if (
+            account.account_type != AccountType.human.value
+            or account.status != AccountStatus.active.value
+            or not account.is_active
+            or account.is_locked
+            or is_lockout_active(account)
+        ):
+            return []
+        professional_types = sorted(await self._verified_professional_types(account.id))
+        workspaces: list[Workspace] = []
+        for professional_type in professional_types:
+            workspace = await self.ensure_professional_workspace(account, professional_type)
+            if workspace is not None:
+                workspaces.append(workspace)
+        return workspaces
+
+    async def _verified_professional_types(self, account_id: str) -> set[str]:
+        result = await self.session.execute(
+            select(VerificationRecord).where(
+                VerificationRecord.account_id == account_id,
+                VerificationRecord.record_type == VerificationRecordType.professional.value,
+                VerificationRecord.status == VerificationRecordStatus.verified.value,
+                VerificationRecord.is_active.is_(True),
+                VerificationRecord.professional_type.is_not(None),
+            ),
+        )
+        now = datetime.now(UTC)
+        return {
+            str(record.professional_type)
+            for record in result.scalars().all()
+            if record.professional_type
+            and (record.expires_at is None or to_utc_datetime(record.expires_at) > now)
+        }
+
     async def list_eligible(self, account: Account) -> list[Workspace]:
-        if account.status != AccountStatus.active.value or not account.is_active:
+        if (
+            account.status != AccountStatus.active.value
+            or not account.is_active
+            or account.is_locked
+            or is_lockout_active(account)
+        ):
             return []
         direct = select(Workspace).where(
             Workspace.owner_account_id == account.id,
             Workspace.status.in_([WorkspaceStatus.active.value, WorkspaceStatus.restricted.value]),
         )
         result = await self.session.execute(direct)
-        workspaces = {workspace.id: workspace for workspace in result.scalars().all()}
+        direct_workspaces = list(result.scalars().all())
+        verified_professional_types: set[str] | None = None
+        if any(
+            workspace.workspace_type == WorkspaceType.professional.value
+            for workspace in direct_workspaces
+        ):
+            verified_professional_types = await self._verified_professional_types(account.id)
+
+        workspaces: dict[str, Workspace] = {}
+        for workspace in direct_workspaces:
+            if workspace.workspace_type == WorkspaceType.professional.value and (
+                not workspace.professional_type
+                or workspace.professional_type not in (verified_professional_types or set())
+            ):
+                # A stored workspace never outlives its active professional credential.
+                continue
+            workspaces[workspace.id] = workspace
 
         organization_ids = select(OrganizationRepresentative.organization_id).where(
             OrganizationRepresentative.account_id == account.id,
@@ -138,15 +232,24 @@ class WorkspaceService:
         organization_result = await self.session.execute(
             select(Workspace).where(
                 Workspace.organization_id.in_(organization_ids.union(ownership_ids)),
-                Workspace.status.in_([WorkspaceStatus.active.value, WorkspaceStatus.restricted.value]),
+                Workspace.status.in_(
+                    [WorkspaceStatus.active.value, WorkspaceStatus.restricted.value]
+                ),
             ),
         )
         for workspace in organization_result.scalars().all():
             workspaces[workspace.id] = workspace
         return list(workspaces.values())
 
-    async def switch(self, account: Account, session_id: str, workspace_id: str) -> WorkspaceSessionContext:
-        if account.status != AccountStatus.active.value or not account.is_active:
+    async def switch(
+        self, account: Account, session_id: str, workspace_id: str
+    ) -> WorkspaceSessionContext:
+        if (
+            account.status != AccountStatus.active.value
+            or not account.is_active
+            or account.is_locked
+            or is_lockout_active(account)
+        ):
             raise WorkspaceAccessDenied("Account is not eligible for workspace access")
         eligible = await self.list_eligible(account)
         workspace = next((item for item in eligible if item.id == workspace_id), None)
@@ -177,16 +280,19 @@ class WorkspaceService:
 
     async def _professional_eligible(self, account_id: str, professional_type: str) -> bool:
         result = await self.session.execute(
-            select(VerificationRecord.id).where(
+            select(VerificationRecord).where(
                 VerificationRecord.account_id == account_id,
                 VerificationRecord.record_type == VerificationRecordType.professional.value,
                 VerificationRecord.professional_type == professional_type,
                 VerificationRecord.status == VerificationRecordStatus.verified.value,
-                or_(VerificationRecord.expires_at.is_(None), VerificationRecord.expires_at > datetime.now(UTC)),
                 VerificationRecord.is_active.is_(True),
-            ).limit(1),
+            ),
         )
-        return result.scalar_one_or_none() is not None
+        now = datetime.now(UTC)
+        return any(
+            record.expires_at is None or to_utc_datetime(record.expires_at) > now
+            for record in result.scalars().all()
+        )
 
     @staticmethod
     def transition(workspace: Workspace, target: WorkspaceStatus) -> Workspace:

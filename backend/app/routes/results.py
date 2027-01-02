@@ -105,7 +105,9 @@ def update_result_route(
     try:
         expected_version = int(if_match.strip().strip('"'))
     except ValueError:
-        raise HTTPException(status_code=400, detail="If-Match must contain a numeric result version") from None
+        raise HTTPException(
+            status_code=400, detail="If-Match must contain a numeric result version"
+        ) from None
 
     result = _update_result(
         db=db,
@@ -120,6 +122,7 @@ def update_result_route(
         normal_range_low=data.normal_range_low,
         normal_range_high=data.normal_range_high,
         ip_address=get_client_ip(request),
+        provided_fields=set(data.model_fields_set),
     )
     if "error" in result:
         raise HTTPException(status_code=result["status_code"], detail=result["error"])
@@ -241,7 +244,9 @@ def validate_order_route(
         try:
             expected_version = int(if_match.strip().strip('"'))
         except ValueError:
-            raise HTTPException(status_code=400, detail="If-Match must contain a numeric order version") from None
+            raise HTTPException(
+                status_code=400, detail="If-Match must contain a numeric order version"
+            ) from None
 
     result = _validate_order(
         db=db,
@@ -292,7 +297,7 @@ def get_public_result_route(
     db: Session = Depends(get_db),
 ):
     """Public result page with strict cache and referrer controls."""
-    rate_limit_public(request, max_per_minute=30)
+    rate_limit_public(request, max_per_minute=30, scope="result-json")
     result = _get_public_result(db=db, token=token, ip_address=get_client_ip(request))
     if "error" in result:
         raise HTTPException(status_code=result["status_code"], detail=result["error"])
@@ -306,7 +311,7 @@ def get_public_result_route(
 @router.get("/r/{token}/pdf")
 def download_result_pdf_route(token: str, request: Request, db: Session = Depends(get_db)):
     """Download result as a professional PDF report with QR code."""
-    rate_limit_public(request, max_per_minute=10)
+    rate_limit_public(request, max_per_minute=10, scope="result-pdf")
 
     result = _download_result_pdf(db=db, token=token, ip_address=get_client_ip(request))
 
@@ -345,7 +350,10 @@ def get_patient_history_by_id_route(
 
 @router.get("/history/{phone}")
 def get_patient_history_route(
-    phone: str, request: Request, name: str | None = None, db: Session = Depends(get_db),
+    phone: str,
+    request: Request,
+    name: str | None = None,
+    db: Session = Depends(get_db),
 ):
     """Legacy public history lookup, disabled by default for patient privacy.
 
@@ -362,7 +370,7 @@ def get_patient_history_route(
                 "message_ar": "تم تعطيل الوصول العام إلى تاريخ المريض. استخدم بوابة المواطن الموثقة.",
             },
         )
-    rate_limit_public(request, max_per_minute=5)
+    rate_limit_public(request, max_per_minute=5, scope="result-history")
     result = _get_patient_history_by_phone(db=db, phone=phone, name=name)
     if "error" in result:
         raise HTTPException(status_code=result["status_code"], detail=result["error"])

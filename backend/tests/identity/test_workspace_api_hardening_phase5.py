@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
+from app._compat import UTC
 from app.identity.api import workspaces as workspace_api
+from app.identity.models.account import AccountStatus
 from app.identity.services.workspace_service import WorkspaceAccessDenied
 from fastapi import HTTPException
 
@@ -55,6 +58,9 @@ class _WorkspaceService:
 
     def __init__(self, db):
         self.db = db
+
+    async def ensure_verified_professional_workspaces(self, account):
+        return []
 
     async def switch(self, account, session_id, workspace_id):
         if self.error:
@@ -119,8 +125,18 @@ async def test_valid_token_requires_matching_active_account_and_session(monkeypa
         "decode_token",
         lambda token: {"jti": "jti-1", "account_uuid": "account-uuid-1"},
     )
-    account = SimpleNamespace(id="account-1")
-    session = SimpleNamespace(id="session-1")
+    account = SimpleNamespace(
+        id="account-1",
+        status=AccountStatus.active.value,
+        is_active=True,
+        is_locked=False,
+        locked_until=None,
+    )
+    session = SimpleNamespace(
+        id="session-1",
+        is_active=True,
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+    )
 
     result = await workspace_api.get_current_niam_actor(
         request(),
@@ -130,6 +146,124 @@ async def test_valid_token_requires_matching_active_account_and_session(monkeypa
 
     assert result.account is account
     assert result.session is session
+
+
+@pytest.mark.asyncio
+async def test_naive_unexpired_sqlite_session_resolves_workspace_actor(monkeypatch):
+    monkeypatch.setattr(
+        workspace_api,
+        "decode_token",
+        lambda token: {"jti": "jti-1", "account_uuid": "account-uuid-1"},
+    )
+    account = SimpleNamespace(
+        id="account-1",
+        status=AccountStatus.active.value,
+        is_active=True,
+        is_locked=False,
+        locked_until=None,
+    )
+    session = SimpleNamespace(
+        id="session-1",
+        is_active=True,
+        expires_at=(datetime.now(UTC) + timedelta(hours=1)).replace(tzinfo=None),
+    )
+
+    result = await workspace_api.get_current_niam_actor(
+        request(),
+        _Credentials("valid-token"),
+        _Db(row=(account, session)),
+    )
+
+    assert result.account is account
+    assert result.session is session
+
+
+@pytest.mark.asyncio
+async def test_naive_expired_session_cannot_resolve_workspace_actor(monkeypatch):
+    monkeypatch.setattr(
+        workspace_api,
+        "decode_token",
+        lambda token: {"jti": "jti-1", "account_uuid": "account-uuid-1"},
+    )
+    account = SimpleNamespace(
+        id="account-1",
+        status=AccountStatus.active.value,
+        is_active=True,
+        is_locked=False,
+        locked_until=None,
+    )
+    session = SimpleNamespace(
+        id="session-1",
+        is_active=True,
+        expires_at=(datetime.now(UTC) - timedelta(seconds=1)).replace(tzinfo=None),
+    )
+
+    with pytest.raises(HTTPException) as error:
+        await workspace_api.get_current_niam_actor(
+            request(),
+            _Credentials("valid-token"),
+            _Db(row=(account, session)),
+        )
+
+    assert error.value.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_locked_account_cannot_resolve_workspace_actor(monkeypatch):
+    monkeypatch.setattr(
+        workspace_api,
+        "decode_token",
+        lambda token: {"jti": "jti-1", "account_uuid": "account-uuid-1"},
+    )
+    account = SimpleNamespace(
+        id="account-1",
+        status=AccountStatus.active.value,
+        is_active=True,
+        is_locked=True,
+    )
+    session = SimpleNamespace(
+        id="session-1",
+        is_active=True,
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+
+    with pytest.raises(HTTPException) as error:
+        await workspace_api.get_current_niam_actor(
+            request(),
+            _Credentials("valid-token"),
+            _Db(row=(account, session)),
+        )
+
+    assert error.value.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_expired_session_cannot_resolve_workspace_actor(monkeypatch):
+    monkeypatch.setattr(
+        workspace_api,
+        "decode_token",
+        lambda token: {"jti": "jti-1", "account_uuid": "account-uuid-1"},
+    )
+    account = SimpleNamespace(
+        id="account-1",
+        status=AccountStatus.active.value,
+        is_active=True,
+        is_locked=False,
+    )
+    session = SimpleNamespace(
+        id="session-1",
+        is_active=True,
+        expires_at=datetime.now(UTC) - timedelta(seconds=1),
+    )
+
+    with pytest.raises(HTTPException) as error:
+        await workspace_api.get_current_niam_actor(
+            request(),
+            _Credentials("valid-token"),
+            _Db(row=(account, session)),
+        )
+
+    assert error.value.status_code == 401
 
 
 @pytest.mark.asyncio

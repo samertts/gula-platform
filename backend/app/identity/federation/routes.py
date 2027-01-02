@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import get_db
+from app.database import get_niam_db as get_db
 from app.identity.federation.services import (
     CrossOrgTrustService,
     FederationAgreementService,
@@ -335,7 +335,9 @@ async def terminate_federated_session(
         return {"error": "not_found"}
     return {
         "session_id": fed_session.session_id,
-        "terminated_at": fed_session.terminated_at.isoformat() if fed_session.terminated_at else None,
+        "terminated_at": fed_session.terminated_at.isoformat()
+        if fed_session.terminated_at
+        else None,
     }
 
 

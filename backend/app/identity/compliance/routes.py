@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import get_db
+from app.database import get_niam_db as get_db
 from app.identity.api.workspaces import NiamActor, get_current_niam_actor
 from app.identity.compliance.services import ComplianceService
 from app.identity.services.authorization_decision import (

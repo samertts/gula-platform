@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app._compat import UTC
+from app._compat import UTC, to_utc_datetime
 from app.identity.models.account import Account, AccountStatus
 from app.identity.models.audit import AuditAction
 from app.identity.models.authorization import (
@@ -25,6 +25,7 @@ from app.identity.models.session import UserSession
 from app.identity.models.verification_record import VerificationRecord
 from app.identity.services.audit_service import AuditService
 from app.identity.services.authorization_service_v2 import RolePermissionService
+from app.security.login_protection import is_locked as is_lockout_active
 
 
 class AuthorizationDecisionValue(StrEnum):
@@ -237,9 +238,14 @@ class AuthorizationDecisionService:
             account.status != AccountStatus.active.value
             or not account.is_active
             or account.is_locked
+            or is_lockout_active(account, now=now)
         ):
             return AuthorizationDecision.deny(AuthorizationReason.account_inactive)
-        if session.account_id != account.id or not session.is_active or session.expires_at <= now:
+        if (
+            session.account_id != account.id
+            or not session.is_active
+            or to_utc_datetime(session.expires_at) <= now
+        ):
             return AuthorizationDecision.deny(AuthorizationReason.session_invalid)
 
         if request.break_glass:
@@ -409,7 +415,7 @@ class AuthorizationDecisionService:
         memberships = [
             item
             for item in result.scalars().all()
-            if not item.expires_at or item.expires_at > datetime.now(UTC)
+            if item.expires_at is None or to_utc_datetime(item.expires_at) > datetime.now(UTC)
         ]
         matching = [item for item in memberships if self._check_scope(request, item) is None]
         if not matching:

@@ -11,6 +11,7 @@ from app.identity.models.account import Account, AccountStatus, AccountType
 from app.identity.repositories.account_repository import AccountRepository
 from app.identity.services.account_lifecycle_service import AccountLifecycleService
 from app.security.auth import _DUMMY_HASH, hash_password, verify_password
+from app.security.login_protection import is_locked as is_lockout_active
 
 PASSWORD_MIN_LENGTH = 12
 ACCOUNT_LOCKOUT_THRESHOLD = 5
@@ -18,8 +19,11 @@ ACCOUNT_LOCKOUT_DURATION_MINUTES = 30
 PASSWORD_EXPIRY_DAYS = 90
 
 
-class AccountService:
+class DuplicateHumanAccountError(ValueError):
+    """Raised when a natural person already has a canonical human account."""
 
+
+class AccountService:
     def __init__(self, session: AsyncSession) -> None:
         self.repo = AccountRepository(session)
 
@@ -40,6 +44,21 @@ class AccountService:
         if password is not None and len(password) < PASSWORD_MIN_LENGTH:
             raise ValueError(f"Password must contain at least {PASSWORD_MIN_LENGTH} characters")
 
+        person_id: str | None = None
+        if account_type == AccountType.human:
+            person_id = await self.repo.resolve_person_id(identity_id)
+            if not person_id:
+                raise ValueError("A human account requires an active canonical person identity")
+            existing = await self.repo.find_human_by_person_id(person_id)
+            if existing:
+                raise DuplicateHumanAccountError(
+                    "This person already has a canonical human account; recover or link the existing account"
+                )
+        elif not await self.repo.validate_nonhuman_identity(identity_id, account_type):
+            raise ValueError(
+                "A non-human account requires an active identity of the matching machine or enterprise type"
+            )
+
         password_hash = None
         if password:
             password_hash = hash_password(password)
@@ -47,6 +66,7 @@ class AccountService:
         account = Account(
             uuid=str(uuid.uuid4()),
             identity_id=identity_id,
+            person_id=person_id,
             account_type=account_type.value,
             status=AccountStatus.pending_verification.value,
             email=email,
@@ -72,23 +92,37 @@ class AccountService:
             verify_password(password, _DUMMY_HASH)
             return None
 
-        if account.status in {
-            AccountStatus.pending_verification.value,
-            AccountStatus.suspended.value,
-            AccountStatus.disabled.value,
-            AccountStatus.deactivated.value,
-        } or not account.is_active:
+        if (
+            account.status
+            in {
+                AccountStatus.pending_verification.value,
+                AccountStatus.suspended.value,
+                AccountStatus.disabled.value,
+                AccountStatus.deactivated.value,
+            }
+            or not account.is_active
+        ):
             verify_password(password, account.password_hash or _DUMMY_HASH)
             return None
 
         password_is_valid = verify_password(password, account.password_hash or _DUMMY_HASH)
+        now = datetime.now(UTC)
+
+        # A future lock expiry denies login even if legacy state flags disagree.
+        if is_lockout_active(account, now=now):
+            return None
 
         if account.is_locked or account.status == AccountStatus.locked.value:
-            if account.locked_until and account.locked_until > datetime.now(UTC):
+            # No expiry means an administrative/permanent lock. Only finite
+            # lockouts created by failed-login policy may auto-expire.
+            if account.status != AccountStatus.locked.value or account.locked_until is None:
+                # Inconsistent state, an indefinite administrative lock, or an
+                # unexpired lock all fail closed. Only a finite elapsed lock
+                # created by this service can be cleared automatically.
                 return None
             AccountLifecycleService.transition(account, AccountStatus.active)
+            account.lock_reason = None
             account.failed_login_attempts = 0
-            await self.repo.session.flush()
 
         if not account.password_hash or not password_is_valid:
             account.failed_login_attempts += 1
@@ -98,11 +132,15 @@ class AccountService:
                 account.locked_until = datetime.now(UTC) + timedelta(
                     minutes=ACCOUNT_LOCKOUT_DURATION_MINUTES,
                 )
-                account.lock_reason = f"Account locked after {ACCOUNT_LOCKOUT_THRESHOLD} failed attempts"
+                account.lock_reason = (
+                    f"Account locked after {ACCOUNT_LOCKOUT_THRESHOLD} failed attempts"
+                )
             await self.repo.session.flush()
             return None
 
         account.failed_login_attempts = 0
+        account.locked_until = None
+        account.lock_reason = None
         account.last_login = datetime.now(UTC)
         await self.repo.session.flush()
         return account

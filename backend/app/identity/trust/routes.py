@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import get_db
+from app.database import get_niam_db as get_db
 
 from .services import (
     AssuranceService,
@@ -430,7 +430,12 @@ async def create_proofing(
         evidence_documents=evidence_documents,
         authority_id=authority_id,
     )
-    return {"uuid": entity.uuid, "id": entity.id, "proofing_id": entity.proofing_id, "status": entity.status}
+    return {
+        "uuid": entity.uuid,
+        "id": entity.id,
+        "proofing_id": entity.proofing_id,
+        "status": entity.status,
+    }
 
 
 @router.get("/proofing")

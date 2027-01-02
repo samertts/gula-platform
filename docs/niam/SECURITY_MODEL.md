@@ -175,14 +175,17 @@ if account.failed_login_attempts >= ACCOUNT_LOCKOUT_THRESHOLD:
 
 ### Auto-Unlock
 
-Lock automatically expires after 30 minutes. The `authenticate()` method checks if the lock period has passed and auto-unlocks:
+A finite lockout created by the failed-login policy automatically expires after 30 minutes. An administrative lock uses `locked_until = NULL` and is permanent until an authorized administrator explicitly unlocks it. Authentication must fail closed for a NULL expiry and may auto-unlock only a finite, elapsed lockout:
 
 ```python
 if account.is_locked:
-    if account.locked_until and account.locked_until > datetime.now(UTC):
-        return None  # Still locked
-    # Auto-unlock
+    now = datetime.now(UTC)
+    if account.locked_until is None or account.locked_until > now:
+        return None  # Permanent administrative lock or finite lock still active
+    # Only a finite, expired failed-login lockout may auto-unlock.
     account.is_locked = False
+    account.locked_until = None
+    account.lock_reason = None
     account.failed_login_attempts = 0
 ```
 

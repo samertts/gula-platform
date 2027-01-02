@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-PORT_VALUE="${PORT:-10000}"
+PORT_VALUE="${SERVER_PORT:-${PORT:-10000}}"
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 SCRIPT_PARENT=$(CDPATH= cd -- "${SCRIPT_DIR}/.." && pwd)
 # The image contains /app/{app,shared}; local execution uses repo/{backend,shared}.

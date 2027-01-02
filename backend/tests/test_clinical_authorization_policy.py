@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from app.identity.models.assignment import Assignment
 from app.identity.models.policy import IdentityPolicy
@@ -32,6 +34,8 @@ def _assignment(**overrides):
         "is_active": True,
         "clinical_organization_resource_id": 41,
         "clinical_facility_resource_id": 31,
+        "start_date": date(2020, 1, 1),
+        "end_date": None,
     }
     values.update(overrides)
     return Assignment(**values)
@@ -110,6 +114,40 @@ async def test_scope_mismatch_denies_even_when_role_policy_exists():
 @pytest.mark.asyncio
 async def test_matching_deny_policy_overrides_matching_allow_policy():
     service = _service(policies=[_policy(effect="allow"), _policy(effect="deny")])
+
+    allowed = await service.has_permission(
+        person_id="PERSON-1",
+        permission="clinical.ehr.record.read",
+        organization_id="41",
+        facility_resource_id=31,
+    )
+
+    assert allowed is False
+
+
+@pytest.mark.asyncio
+async def test_expired_assignment_denies_even_when_clinical_policy_allows():
+    service = _service(
+        policies=[_policy()],
+        assignments=[_assignment(end_date=date(2025, 12, 31))],
+    )
+
+    allowed = await service.has_permission(
+        person_id="PERSON-1",
+        permission="clinical.ehr.record.read",
+        organization_id="41",
+        facility_resource_id=31,
+    )
+
+    assert allowed is False
+
+
+@pytest.mark.asyncio
+async def test_assignment_before_start_date_denies():
+    service = _service(
+        policies=[_policy()],
+        assignments=[_assignment(start_date=date(2099, 1, 1))],
+    )
 
     allowed = await service.has_permission(
         person_id="PERSON-1",

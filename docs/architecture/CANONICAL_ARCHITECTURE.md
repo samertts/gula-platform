@@ -9,7 +9,7 @@
 3. **Layered Design** — Presentation → Application → Domain → Infrastructure
 4. **Arabic-First** — RTL support at every layer
 5. **Event-Driven** — Asynchronous communication via the canonical EventBus
-6. **Tenant-Isolated** — Every query scoped by `lab_id`
+6. **Tenant-Isolated** — The current LIMS boundary is `lab_id`; national multi-sector expansion must consistently add `tenant_id`, `organization_id`, `facility_id`, and service-unit context while preserving the legacy LIMS boundary during migration.
 7. **Audit-Everywhere** — Every mutation logged through the canonical AuditService
 
 ---
@@ -105,7 +105,7 @@ Both use shared/events/constants.py for event names
 
 ## Security Invariants
 
-1. All patient data queries filter by `lab_id`
+1. Current LIMS patient-data queries are scoped by `lab_id`; new hospital, primary-care, pharmacy, imaging, insurance, and regulatory domains must use the canonical organization/tenant context and must not inherit laboratory tenancy as a universal model.
 2. All mutations write to audit log
 3. National IDs encrypted with Fernet + HMAC-signed
 4. JWT verified with required `exp` and `iat` claims
@@ -135,3 +135,10 @@ Both use shared/events/constants.py for event names
 | `backend/app/services/audit_service.py` | `shared/audit/` | ✅ Extracted |
 | `backend/app/security/encryption.py` | `shared/security/` | ✅ Extracted |
 | `backend/app/security/rbac.py` | `shared/rbac/` | ✅ Extracted |
+
+
+## National Multi-Sector Expansion Boundary
+
+The canonical architecture above describes the existing consolidated platform and its LIMS-origin security invariants. It does not mean that `lab_id` is the correct tenant key for every future healthcare domain. The national target model and phased migration constraints are defined in [NATIONAL_HEALTH_PLATFORM_PRODUCT_SCOPE_AR.md](../NATIONAL_HEALTH_PLATFORM_PRODUCT_SCOPE_AR.md), including the distinction between tenant, legal organization, facility, department/service unit, provider network, and multi-organization professional membership.
+
+No new multi-sector workflow may bypass the new context model by borrowing a laboratory ID or by trusting client-supplied organization identifiers. Every request must resolve its context from authenticated membership and server-side authorization, with explicit purpose and consent controls where required. Existing LIMS records must remain isolated during the migration and be mapped to their legal organization and facility before any cross-sector sharing is enabled.
