@@ -4,13 +4,13 @@
 
 ## 1. Free plan resources / موارد الخطة المجانية
 
-- App: one server slot, 4 GiB RAM, 125% shared CPU, 15 GiB disk.
+- App: one app, budgeted conservatively at 4 GiB RAM, 125% shared CPU and 10 GiB disk. Altare's pricing page and platform resource page currently publish different pool totals (4 GiB/125%/15 GiB versus 6 GB/150%/10 GB and four server slots); verify the actual allocation in the account console before deployment.
 - PostgreSQL: one instance, 256 MiB RAM, 1 GiB disk, 25 concurrent connections, nightly backups retained for three days.
 - Valkey: one 64 MiB Redis-compatible instance.
 - U3 object storage: 10 GiB, five buckets, ten access keys, free downloads.
 - KV: 1 GiB, 3 million reads and 300,000 writes per month.
 - Edge Functions: ten functions and 3 million requests per month.
-- No payment details, trial period or expiry are required by the published Always Free plan.
+- No paid subscription is required. Invoice billing requires a billing profile and card; do not enable it. Usage above the free allowance consumes bolts, and writes pause when the spend cap or available balance is exhausted.
 
 The free tier has no 99.9% SLA. The database capacity and three-day backup retention are not sufficient for real clinical production.
 
@@ -18,7 +18,7 @@ The free tier has no 99.9% SLA. The database capacity and three-day backup reten
 
 1. Create an Altare account and select the Always Free plan. No paid upgrade or bolt purchase.
 2. Select a European region (Frankfurt is the preferred first test location). Altare does not list an Iraq region.
-3. Set the monthly spend cap to USD 0 before creating or writing any data. At the cap, writes pause.
+3. Set the monthly spend cap to USD 0 before creating or writing any data. At the cap, writes pause. Do not buy bolts or enable invoice billing.
 4. Create one PostgreSQL instance and one Valkey instance in the same region as the app.
 5. Create U3/KV only if the pilot needs object files or non-clinical cache/configuration. Do not create MySQL; GULA uses PostgreSQL.
 6. Create one app from the GitHub repository `samertts/gula-platform`, using repository-root build context and `backend/Dockerfile.altare`.
