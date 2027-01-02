@@ -18,7 +18,7 @@ function jsonError(status, code, message) {
  * https://gula-api.example.altare.app
  *
  * Browser requests to /api/niam/... are forwarded to /niam/... on that origin.
- * The Pages preview intentionally returns 503 until API_ORIGIN is configured.
+ * The Pages preview returns 503 until API_ORIGIN and EDGE_PROXY_SECRET are configured.
  */
 export async function onRequest({ request, env }) {
   if (!env?.API_ORIGIN) {
