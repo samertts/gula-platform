@@ -141,7 +141,9 @@ describe("WorkspaceSelector", () => {
 
     render(<WorkspaceSelector />);
 
-    expect(screen.getByRole("status")).toHaveTextContent("غير متاحة في وضع المعاينة");
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("غير متاحة في وضع المعاينة");
+    expect(status).not.toHaveClass("hidden");
     expect(apiClient.listWorkspaces).not.toHaveBeenCalled();
   });
 });

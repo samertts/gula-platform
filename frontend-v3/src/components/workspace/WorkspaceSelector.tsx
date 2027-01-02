@@ -57,7 +57,7 @@ export function WorkspaceSelector({ onActiveWorkspace }: WorkspaceSelectorProps)
 
   if (demoMode) {
     return (
-      <span className="hidden max-w-40 truncate text-xs text-muted-foreground sm:inline" role="status">
+      <span className="block max-w-full truncate text-xs text-muted-foreground" role="status">
         مساحات العمل غير متاحة في وضع المعاينة الاصطناعي.
       </span>
     );

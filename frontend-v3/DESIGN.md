@@ -77,6 +77,6 @@ All new visual work must maintain keyboard navigation, visible focus, semantic h
 3. Apply it to reports, settings, integrations, administration, national modules, and public surfaces.
 4. Verify responsive layouts, role-aware navigation, demo isolation, API contracts, and production build after each batch.
 
-## Stitch reference
+## National UX evolution blueprint\n\nThe Arabic product and workflow evolution baseline is maintained in [docs/ux/GULA_UX_EVOLUTION_BLUEPRINT_AR.md](../docs/ux/GULA_UX_EVOLUTION_BLUEPRINT_AR.md). It defines role-specific workspaces, one-human-account behavior, navigation, clinical safety boundaries, offline constraints, readiness states, implementation waves, and measurable acceptance targets. This document remains the visual implementation source of truth; the blueprint governs experience architecture and delivery sequencing.\n\n## Stitch reference
 
 Reference project: `GULA Medical Operations Dashboard` in Google Stitch. The project supplies the visual direction and synthetic layout examples; production code remains owned by GULA and must be reviewed against this document before merge.
