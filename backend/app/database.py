@@ -570,12 +570,12 @@ def _build_niam_async_url() -> URL:
     if url.drivername in {"sqlite", "sqlite+pysqlite"}:
         return url.set(drivername="sqlite+aiosqlite")
     if url.drivername in {"postgres", "postgresql", "postgresql+psycopg2"}:
-        return url.set(drivername="postgresql+psycopg")
-    if url.drivername == "postgresql+psycopg":
+        return url.set(drivername="postgresql+asyncpg")
+    if url.drivername == "postgresql+asyncpg":
         return url
 
     raise RuntimeError(
-        "NIAM async database supports PostgreSQL (psycopg 3) and SQLite (aiosqlite) only"
+        "NIAM async database supports PostgreSQL (asyncpg) and SQLite (aiosqlite) only"
     )
 
 
@@ -619,7 +619,7 @@ def _get_niam_async_session_factory() -> async_sessionmaker[AsyncSession]:
                     "max_overflow": _NIAM_DB_MAX_OVERFLOW,
                     "pool_timeout": _NIAM_DB_POOL_TIMEOUT,
                     "pool_recycle": _NIAM_DB_POOL_RECYCLE,
-                    "connect_args": {"connect_timeout": 5},
+                    "connect_args": {"timeout": 5},
                 }
             )
 
