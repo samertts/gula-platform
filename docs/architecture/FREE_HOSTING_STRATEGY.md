@@ -45,7 +45,7 @@ To complete the first preview deployment:
 | Cloudflare D1 | 5M rows read/day, 100K rows written/day, 5 GB total storage | Small edge metadata only if a separate use case is proven | Do not use as the clinical source of truth |
 | Neon Free PostgreSQL | 1 GB storage/project, 100 CU-hours/month, 5 GB egress; compute scales to zero after 5 minutes | Optional disposable integration-test database | Not for clinical production |
 | Supabase Free PostgreSQL | 500 MB/project; free projects can pause after a week of low activity | Prototype only | Not selected for critical services |
-| Altare Always Free | 1 app (4 GiB RAM, 125% shared CPU, 15 GiB disk); 1 PostgreSQL (256 MiB RAM, 1 GiB disk, 25 connections, 3-day backups); 1 Valkey (64 MiB); 10 GiB U3; 1 GiB KV (3M reads/300K writes monthly); 10 Edge Functions/3M requests monthly; no card, trial or expiry | FastAPI + PostgreSQL + Valkey synthetic-data pilot; U3/KV for non-clinical objects/config | Prepare only; account/deployment not yet connected |
+| Altare Always Free | 1 app; conservatively budget 4 GiB RAM, 125% CPU, 10 GiB disk until console confirms (official pool docs conflict); 1 PostgreSQL (256 MiB RAM, 1 GiB disk, 25 connections, 3-day backups); 1 Valkey (64 MiB); 10 GiB U3; 1 GiB KV (3M reads/300K writes/month); 10 Edge Functions/3M requests/month; 5 HTTP cron jobs | FastAPI + PostgreSQL + Valkey synthetic-data pilot; U3/KV for non-clinical objects/config | Prepare only; account/deployment not yet connected |
 
 Limits are subject to provider policy changes. Usage above free allowances can be billed or suspended depending on provider. Altare Always Free requires no payment details and has no expiry, but the spend cap must be set to USD 0. A free tier is not an SLA.
 
@@ -60,7 +60,7 @@ Limits are subject to provider policy changes. Usage above free allowances can b
 - The FastAPI backend remains a conventional Python container. Cloudflare Workers' 10 ms free CPU allowance and 128 MB memory are not a sound replacement for the existing ASGI/Gunicorn service.
 - `backend/Dockerfile.altare` prepares a reproducible Python 3.12 image for a free Altare pilot. It limits the application to one Gunicorn worker and an estimated eight database connections, below Altare Postgres’ 25-connection ceiling. See `docs/deployment/ALTARE_FREE_PILOT.md` for the exact secret and runtime configuration.
 - Altare is limited to synthetic/test data until its database backup restore, TLS, access controls, region, spend cap and uptime behaviour are verified. Its PostgreSQL free instance is only 256 MiB RAM/1 GiB disk with 25 connections and three days of nightly backups; the free plan has no 99.9% SLA.
-- Altare’s free regions are in the US, Europe and Asia (Frankfurt/Karlskrona/London among the European options); there is no Iraq region. Keep real Iraqi health data off this shared free tier.
+- Altare’s free regions include US (Ashburn/Los Angeles), Europe (Frankfurt/Karlskrona/London) and Asia (Bangkok/Jakarta); there is no Iraq region. The pricing page and platform resource page currently disagree on app-pool totals, so the pilot budgets against the lower published figures until the console confirms the exact allocation. Keep real Iraqi health data off this shared free tier.
 - No real patient data, national identifiers, laboratory results or credentials may be placed on free shared third-party services.
 
 ### Database
@@ -81,7 +81,7 @@ Limits are subject to provider policy changes. Usage above free allowances can b
 - Keep GitHub repositories public only where their source is intentionally public; public runner usage is free.
 - Keep Cloudflare Pages on the Free plan and production deployments disabled during the pilot.
 - Do not enable Workers Paid, R2 overage, Altare bolts, Google Cloud billing, or any other metered upgrade as part of this work.
-- Altare Always Free requires no payment details and has no trial expiry. Configure its monthly spend cap to USD 0 before creating data; at the cap, writes pause. Do not buy bolts or upgrade the plan.
+- Altare Always Free does not require a paid subscription. Do not enable invoice billing or buy bolts. Configure its monthly spend cap to USD 0 before creating data; at the cap, writes pause.
 - Review usage weekly and keep a quota alert before any pilot is opened to external users.
 
 ## 5. Deployment gates / بوابات النشر
