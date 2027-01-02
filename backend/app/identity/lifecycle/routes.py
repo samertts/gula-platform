@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from app.database import get_db
+from app.database import get_niam_db as get_db
 from app.identity.api.access import require_niam_control_plane_authority
 from app.identity.api.workspaces import NiamActor
 from app.identity.lifecycle.services import (
