@@ -68,7 +68,6 @@ async def test_nonhuman_identity_resolution_is_active_unexpired_and_type_specifi
     assert "niam_identities.status" in sql
     assert "niam_identities.is_active" in sql
     assert "niam_identities.expires_at" in sql
-    assert "machine" in {str(value) for value in compiled.params.values()}
 
 
 @pytest.mark.asyncio

@@ -129,6 +129,11 @@ class Store:
             raise RuntimeError("authorization store unavailable")
         sql = str(statement)
         criteria = _criteria(statement)
+        # The effective-permissions query joins both role assignments and
+        # memberships. Match its projection before the broader membership
+        # query so the stub returns the same three-column row shape as SQL.
+        if "niam_role_assignments" in sql:
+            return _Result([(grant, None, None) for grant in self.grants])
         if "niam_memberships" in sql:
             if self.membership is None:
                 return _Result()
@@ -139,10 +144,6 @@ class Store:
             if requested_status is not None and self.membership.status != requested_status:
                 return _Result()
             return _Result([self.membership])
-        if "niam_role_assignments" in sql:
-            # effective_permissions() selects (permission_key, role expiry,
-            # membership expiry); keep the stub's row shape identical to SQL.
-            return _Result([(grant, None, None) for grant in self.grants])
         if "niam_policies" in sql:
             return _Result()
         if "niam_permissions" in sql:
