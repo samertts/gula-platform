@@ -7,9 +7,8 @@ on:
       - 'backend/requirements-lock.txt'
       - 'backend/app/**'
       - 'backend/migrations/**'
-      - 'shared/**'
       - 'backend/tests/**'
-      - '.github/workflows/backend-altare-container.yml'
+      - 'shared/**'
       - '.github/workflows/backend-altare-container.yml'
   push:
     paths:
@@ -17,7 +16,9 @@ on:
       - 'backend/requirements-lock.txt'
       - 'backend/app/**'
       - 'backend/migrations/**'
+      - 'backend/tests/**'
       - 'shared/**'
+      - '.github/workflows/backend-altare-container.yml'
 
 permissions:
   contents: read
