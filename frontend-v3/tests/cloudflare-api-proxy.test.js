@@ -48,11 +48,17 @@ test("rejects non-HTTPS API origins and origins containing a path", async () => 
 
   const httpResponse = await onRequest({
     request,
-    env: { API_ORIGIN: "http://api.example.test" },
+    env: {
+      API_ORIGIN: "http://api.example.test",
+      EDGE_PROXY_SECRET: "test-edge-proxy-secret-value-that-is-long-enough",
+    },
   });
   const pathResponse = await onRequest({
     request,
-    env: { API_ORIGIN: "https://api.example.test/api" },
+    env: {
+      API_ORIGIN: "https://api.example.test/api",
+      EDGE_PROXY_SECRET: "test-edge-proxy-secret-value-that-is-long-enough",
+    },
   });
 
   assert.equal(httpResponse.status, 500);
@@ -82,6 +88,10 @@ test("strips the /api prefix, preserves auth headers and disables caching", asyn
         Authorization: "Bearer test-token",
         Cookie: "session=test-session",
         Origin: "https://gula-platform-preview.pages.dev",
+        "CF-Connecting-IP": "8.8.8.8",
+        "X-GULA-Edge-Token": "attacker-supplied-token",
+        "X-GULA-Client-IP": "203.0.113.99",
+        "X-Forwarded-For": "203.0.113.99",
       },
     },
   );
@@ -102,7 +112,8 @@ test("strips the /api prefix, preserves auth headers and disables caching", asyn
   assert.equal(capturedInit.headers.get("authorization"), "Bearer test-token");
   assert.equal(capturedInit.headers.get("cookie"), "session=test-session");
   assert.equal(capturedInit.headers.get("x-gula-edge-token"), "test-edge-proxy-secret-value-that-is-long-enough");
-  assert.equal(capturedInit.headers.get("x-gula-client-ip"), null);
+  assert.equal(capturedInit.headers.get("x-gula-client-ip"), "8.8.8.8");
+  assert.equal(capturedInit.headers.get("x-forwarded-for"), null);
   assert.equal(
     capturedInit.headers.get("origin"),
     "https://gula-platform-preview.pages.dev",
