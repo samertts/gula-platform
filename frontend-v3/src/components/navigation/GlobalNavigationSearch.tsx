@@ -77,7 +77,7 @@ export function GlobalNavigationSearch() {
               className="h-12 ps-10"
             />
           </div>
-          <p className="text-xs text-muted-foreground">{t("nav.dashboard")} · {items.length}</p>
+          <p className="text-xs text-muted-foreground" role="status" aria-live="polite">{t("common.total")}: {items.length}</p>
           {items.length > 0 ? (
             <nav aria-label={t("mobileNav.mainNavigation")} className="max-h-[55dvh] space-y-1 overflow-y-auto">
               {items.map((item) => (
