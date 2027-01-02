@@ -213,9 +213,15 @@ jobs:
           reviews="$(
             gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}/reviews" \
               --paginate --jq '.[]' | jq -s '
-                sort_by(.submitted_at // "") |
-                group_by(.user.login) |
-                map(last)
+                reduce .[] as $review
+                  ({};
+                   if .[$review.user.login] == null or
+                      ((.[$review.user.login].submitted_at // "") <= ($review.submitted_at // ""))
+                   then .[$review.user.login] = $review
+                   else .
+                   end
+                  ) |
+                [.[]]
               '
           )"
 
@@ -236,7 +242,7 @@ jobs:
 
           if (( ${#failures[@]} > 0 )); then
             echo "review_ok=false" >> "$GITHUB_OUTPUT"
-            printf 'FAIL: review policy blocks auto-merge: %s\\n' "${failures[*]}"
+            printf 'FAIL: review policy blocks auto-merge: %s\n' "${failures[*]}"
             exit 0
           fi
 
