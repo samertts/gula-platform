@@ -29,6 +29,14 @@ export async function onRequest({ request, env }) {
     );
   }
 
+  if (!env.EDGE_PROXY_SECRET || env.EDGE_PROXY_SECRET.length < 32) {
+    return jsonError(
+      503,
+      "API_PROXY_NOT_SECURED",
+      "The server-side edge proxy secret has not been configured.",
+    );
+  }
+
   let apiOrigin;
   try {
     apiOrigin = new URL(env.API_ORIGIN);
@@ -61,8 +69,15 @@ export async function onRequest({ request, env }) {
   const headers = new Headers(request.headers);
   headers.delete("host");
   headers.delete("content-length");
+  headers.delete("x-gula-edge-token");
+  headers.delete("x-gula-client-ip");
+  headers.delete("x-forwarded-for");
+  headers.delete("x-real-ip");
   headers.set("x-forwarded-host", incomingUrl.host);
   headers.set("x-forwarded-proto", "https");
+  headers.set("x-gula-edge-token", env.EDGE_PROXY_SECRET);
+  const visitorIp = request.headers.get("cf-connecting-ip");
+  if (visitorIp) headers.set("x-gula-client-ip", visitorIp);
 
   const init = {
     method: request.method,
