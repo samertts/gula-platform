@@ -1011,10 +1011,11 @@ def _build_lifespan():
                 await asyncio.gather(*list(_bg_tasks), return_exceptions=True)
 
         if _should_init_db():
-            from .database import engine
+            from .database import dispose_niam_database, engine
 
             engine.dispose()
-            logger.info("Database connections closed")
+            await dispose_niam_database()
+            logger.info("Synchronous and NIAM asynchronous database connections closed")
 
     return _lifespan
 
