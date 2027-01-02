@@ -11,6 +11,7 @@ on:
       - 'shared/**'
       - '.github/workflows/backend-altare-container.yml'
   push:
+    branches: [main]
     paths:
       - 'backend/Dockerfile.altare'
       - 'backend/requirements-lock.txt'
