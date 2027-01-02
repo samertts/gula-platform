@@ -313,7 +313,7 @@ def check_soft_delete_models(
     checked_models: list[str] = []
     for model_file in sorted(files):
         content = model_file.read_text(encoding="utf-8", errors="replace")
-        if not re.search(r"class\s+\w+\(Base\)", content):
+        if not re.search(r"class\s+\w+\s*\([^)]*\b(?:Base|TenantEntity)\b[^)]*\)", content):
             continue
 
         checked_models.append(model_file.stem)
