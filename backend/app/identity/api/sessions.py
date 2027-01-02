@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app._compat import UTC, to_utc_datetime
 from app.database import get_db
 from app.identity.api.workspaces import NiamActor, get_current_niam_actor
 from app.identity.services.session_service import SessionService
@@ -25,7 +28,13 @@ async def list_my_sessions(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
     service = SessionService(db)
+    now = datetime.now(UTC)
     sessions = await service.get_active_sessions(actor.account.id)
+    visible_sessions = [
+        item
+        for item in sessions
+        if to_utc_datetime(item.expires_at) > now
+    ]
     return {
         "sessions": [
             {
@@ -36,7 +45,7 @@ async def list_my_sessions(
                 "last_activity_at": item.last_activity_at.isoformat(),
                 "expires_at": item.expires_at.isoformat(),
             }
-            for item in sessions
+            for item in visible_sessions
         ]
     }
 
@@ -54,7 +63,6 @@ async def list_sessions(
 @router.post("/{session_uuid}/terminate")
 async def terminate_session(
     session_uuid: str,
-    reason: str = "user_logout",
     actor: NiamActor = Depends(get_current_niam_actor),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
@@ -67,7 +75,7 @@ async def terminate_session(
         )
     terminated = await service.terminate(
         session.id,
-        reason=reason,
+        reason="user_logout",
         terminated_by=f"account:{actor.account.id}",
         account_id=actor.account.id,
     )
