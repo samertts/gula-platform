@@ -6,10 +6,6 @@ on:
       image_tag:
         description: 'Image tag to deploy'
         required: true
-      canary_percent:
-        description: 'Initial canary traffic percent (10-50)'
-        required: false
-        default: '10'
       analysis_minutes:
         description: 'Analysis period per step (minutes)'
         required: false
@@ -30,9 +26,31 @@ env:
 
 jobs:
   canary-deploy:
+    if: vars.GULA_PRODUCTION_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: read
     timeout-minutes: 60
     steps:
+      - name: Validate deployment inputs
+        env:
+          IMAGE_TAG_INPUT: ${{ inputs.image_tag }}
+          ANALYSIS_MINUTES_INPUT: ${{ inputs.analysis_minutes }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$IMAGE_TAG_INPUT" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+            echo "Invalid image tag." >&2
+            exit 2
+          fi
+          if [[ ! "$ANALYSIS_MINUTES_INPUT" =~ ^[0-9]+$ ]] ||
+             (( ANALYSIS_MINUTES_INPUT < 1 || ANALYSIS_MINUTES_INPUT > 30 )); then
+            echo "analysis_minutes must be between 1 and 30." >&2
+            exit 2
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Setup kubectl
@@ -46,16 +64,23 @@ jobs:
           mkdir -p ~/.kube
           echo "$KUBE_CONFIG" | base64 -d > ~/.kube/config
 
+      - name: Verify canary routing is configured
+        run: |
+          kubectl get trafficsplit gula-backend-split -n "$NAMESPACE" >/dev/null
+
       - name: Deploy canary (10% traffic)
         id: canary-10
         env:
           IMAGE_TAG: ${{ github.event.inputs.image_tag }}
         run: |
+          set -euo pipefail
           TAG="$IMAGE_TAG"
           IMAGE="$IMAGE_PREFIX/backend:$TAG"
 
           kubectl set image deployment/gula-backend-canary gula-backend="${IMAGE}" \
-            -n "$NAMESPACE" 2>/dev/null || true
+            -n "$NAMESPACE"
+          kubectl rollout status deployment/gula-backend-canary \
+            -n "$NAMESPACE" --timeout=180s
 
           kubectl patch trafficsplit gula-backend-split \
             -n "$NAMESPACE" \
@@ -63,21 +88,25 @@ jobs:
             -p '[
               {"op":"replace","path":"/spec/backends/0/weight","value":90},
               {"op":"replace","path":"/spec/backends/1/weight","value":10}
-            ]' 2>/dev/null || echo "TrafficSplit not available"
+            ]'
 
           echo "Canary deployed at 10% traffic"
 
       - name: Monitor canary (10%)
         run: |
-          kubectl port-forward deployment/gula-backend-canary 8080:8000 &
+          set -euo pipefail
+          kubectl port-forward deployment/gula-backend-canary 8080:8000 -n "$NAMESPACE" &
           PF_PID=$!
+          trap 'kill "$PF_PID" 2>/dev/null || true' EXIT
           sleep 5
           for i in $(seq 1 "$ANALYSIS_PERIOD_MIN"); do
-            STATUS=$(curl -sf --max-time 5 http://localhost:8080/health 2>/dev/null || echo "FAIL")
-            echo "Minute $i: $STATUS"
+            if ! curl -fsS --max-time 5 http://localhost:8080/health -o /dev/null; then
+              echo "Canary health check failed at minute $i." >&2
+              exit 1
+            fi
+            echo "Minute $i: healthy"
             sleep 60
           done
-          kill $PF_PID 2>/dev/null || true
 
       - name: Promote to 25%
         if: success()
@@ -88,20 +117,24 @@ jobs:
             -p '[
               {"op":"replace","path":"/spec/backends/0/weight","value":75},
               {"op":"replace","path":"/spec/backends/1/weight","value":25}
-            ]' 2>/dev/null || true
+            ]'
           echo "Canary promoted to 25%"
 
       - name: Monitor canary (25%)
         run: |
-          kubectl port-forward deployment/gula-backend-canary 8080:8000 &
+          set -euo pipefail
+          kubectl port-forward deployment/gula-backend-canary 8080:8000 -n "$NAMESPACE" &
           PF_PID=$!
+          trap 'kill "$PF_PID" 2>/dev/null || true' EXIT
           sleep 5
           for i in $(seq 1 "$ANALYSIS_PERIOD_MIN"); do
-            STATUS=$(curl -sf --max-time 5 http://localhost:8080/health 2>/dev/null || echo "FAIL")
-            echo "Minute $i: $STATUS"
+            if ! curl -fsS --max-time 5 http://localhost:8080/health -o /dev/null; then
+              echo "Canary health check failed at minute $i." >&2
+              exit 1
+            fi
+            echo "Minute $i: healthy"
             sleep 60
           done
-          kill $PF_PID 2>/dev/null || true
 
       - name: Promote to 50%
         if: success()
@@ -112,7 +145,7 @@ jobs:
             -p '[
               {"op":"replace","path":"/spec/backends/0/weight","value":50},
               {"op":"replace","path":"/spec/backends/1/weight","value":50}
-            ]' 2>/dev/null || true
+            ]'
           echo "Canary promoted to 50%"
 
       - name: Promote to 100%
@@ -124,7 +157,7 @@ jobs:
             -p '[
               {"op":"replace","path":"/spec/backends/0/weight","value":0},
               {"op":"replace","path":"/spec/backends/1/weight","value":100}
-            ]' 2>/dev/null || true
+            ]'
 
           kubectl patch deployment gula-backend \
             -n "$NAMESPACE" \
@@ -135,13 +168,14 @@ jobs:
       - name: Rollback on failure
         if: failure()
         run: |
+          set -euo pipefail
           kubectl patch trafficsplit gula-backend-split \
             -n "$NAMESPACE" \
             --type=json \
             -p '[
               {"op":"replace","path":"/spec/backends/0/weight","value":100},
               {"op":"replace","path":"/spec/backends/1/weight","value":0}
-            ]' 2>/dev/null || true
+            ]'
           echo "Canary rollback complete — traffic restored to stable slot"
 
       - name: Summary
