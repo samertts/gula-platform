@@ -16,7 +16,18 @@ on:
           - dry-run
           - arm
   workflow_run:
-    workflows: ["CI Pipeline"]
+    workflows:
+      - "CI Pipeline"
+      - "Security Hardening"
+      - "Dependency Review"
+      - "CodeQL Advanced"
+      - "CodeQL Analysis"
+      - "Changed Files Quality Gate"
+      - "IAM Hardening Gate"
+      - "Formatting Check"
+      - "Constitution Compliance"
+      - "Quality Gate"
+      - "Preview Deploy"
     types: [completed]
   pull_request_review:
     types: [submitted, edited, dismissed]
@@ -165,8 +176,41 @@ jobs:
           )"
 
           failures=()
-          ci_success="$(jq -r 'any(.[]; .name == "CI Pipeline" and .conclusion == "success")' <<< "$check_runs")"
-          [[ "$ci_success" == "true" ]] || failures+=("no successful CI Pipeline check run for ${PR_HEAD_SHA}")
+          required_checks=(
+            "Backend Tests"
+            "Migration Check"
+            "Data Preservation Gate"
+            "Lint"
+            "Security Scan"
+            "Python Dependency Audit (backend/requirements-lock.txt)"
+            "Python Dependency Audit (edge_agent/requirements.txt)"
+            "Python Dependency Audit (nhop-platform/requirements.txt)"
+            "Dependency Review"
+            "Secret Scan"
+            "Security and tenant isolation regression"
+            "Backend identity unit and compile gates"
+            "PostgreSQL migration and schema gate"
+            "Frontend v3 contract, type and build gates"
+            "Analyze (python)"
+            "Analyze (javascript-typescript)"
+            "Ruff Format (Python)"
+            "Prettier (TypeScript/JSON)"
+            "Ruff/MyPy changed-files non-regression"
+            "Constitution Compliance (PROGRAM-CONSTITUTION-001)"
+            "quality-gate"
+            "preview"
+          )
+
+          for required_check in "${required_checks[@]}"; do
+            check_state="$(jq -r --arg name "$required_check" '
+              [.[] | select(.name == $name)] |
+              if length == 0 then "missing"
+              elif all(.[]; .status == "completed" and .conclusion == "success") then "success"
+              else "not-successful"
+              end
+            ' <<< "$check_runs")"
+            [[ "$check_state" == "success" ]] || failures+=("required check $required_check: $check_state")
+          done
 
           bad_checks="$(jq -r '.[] | select((.status // "") != "completed" or (.conclusion // "") != "success") | "\(.name // "unnamed"):\(.status // "unknown"):\(.conclusion // "none")"' <<< "$check_runs")"
           if [[ -n "$bad_checks" ]]; then
