@@ -154,7 +154,24 @@ Use these controls together:
 
 All workflows should use read-only permissions by default, grant write permission only to the job that needs it, and never run untrusted PR code with privileged `pull_request_target` secrets.
 
-## 9. Operational acceptance criteria | شروط القبول التشغيلي
+
+## 9. Current workflow findings | نتائج تدقيق سير العمل الحالي
+
+The governance PR run on 2027-01-02 revealed an existing security-audit blocker unrelated to the files changed by this governance PR:
+
+- `Security Hardening / Python Dependency Audit (backend/requirements-lock.txt)` fails because the pinned `pillow==13.0.0` is reported for **CVE-2026-137940**.
+- The GitHub Advisory currently lists versions through 13.0.0 as affected and no patched version. The reported condition concerns ImageMath integer division/modulo on a crafted mode-I image; it can terminate the process. A direct repository search on the default branch found no `ImageMath` references, but this alone does not prove the vulnerable path is unreachable through all direct/transitive code.
+- Do not blindly upgrade to a nonexistent fixed version, suppress the entire audit, or mark this check as non-required. Keep the audit visible. Resolve by either adopting a future patched Pillow release or documenting a narrow, time-limited exception only after tracing upload/image-processing paths and transitive consumers, adding a regression assertion that prevents use of the affected operation, and assigning an expiry/review date.
+
+The current workflow inventory also contains overlapping security jobs:
+- `CodeQL Advanced` and `CodeQL Analysis` both analyze Python and JavaScript/TypeScript on pull requests to `main`.
+- `Security Hardening` includes a `Dependency Review` job while a separate `Dependency Review` workflow runs the same action on pull requests.
+
+Do not require duplicate checks as separate merge conditions. Consolidate each tool into one authoritative workflow after confirming query coverage, SARIF upload and licensing policy are preserved. Retain the distinct secret scan and pinned-manifest vulnerability audit.
+
+Until the Pillow advisory is resolved or narrowly excepted with evidence, treat the backend dependency-audit failure as a real security hold. The governance PR itself does not modify Pillow or the dependency lockfile.
+
+## 10. Operational acceptance criteria | شروط القبول التشغيلي
 
 The merge-control repair is not complete until all the following are verified in GitHub settings:
 
