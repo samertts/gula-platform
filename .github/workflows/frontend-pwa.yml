@@ -2,6 +2,7 @@ name: Frontend - PWA Build & Quality
 
 on:
   push:
+    branches: [main]
     paths:
       - 'frontend-v3/**'
       - 'packages/uap/**'
