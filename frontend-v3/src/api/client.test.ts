@@ -5,18 +5,18 @@ import {
   OperationalWriteBlockedError,
 } from "./client";
 
+const expectAllowed = (path: string) => {
+  expect(() => assertFrontendWriteIsAllowed("post", path)).not.toThrow();
+};
+
 describe("frontend request write guard", () => {
   it("allows the refresh endpoint required by the 401 recovery flow", () => {
-    expect(() =>
-      assertFrontendWriteIsAllowed("post", "/auth/refresh"),
-    ).not.toThrow();
+    expectAllowed("/auth/refresh");
   });
 
   it("allows authentication and workspace context mutations", () => {
-    expect(() => assertFrontendWriteIsAllowed("post", "/login")).not.toThrow();
-    expect(() =>
-      assertFrontendWriteIsAllowed("post", "/niam/workspaces/workspace-1/switch"),
-    ).not.toThrow();
+    expectAllowed("/login");
+    expectAllowed("/niam/workspaces/workspace-1/switch");
   });
 
   it("blocks unreviewed clinical writes", () => {
@@ -26,8 +26,6 @@ describe("frontend request write guard", () => {
   });
 
   it("normalizes query strings before evaluating the route contract", () => {
-    expect(() =>
-      assertFrontendWriteIsAllowed("post", "/auth/refresh?source=retry"),
-    ).not.toThrow();
+    expectAllowed("/auth/refresh?source=retry");
   });
 });
