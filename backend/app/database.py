@@ -8,10 +8,11 @@ import time
 from collections.abc import AsyncIterator
 
 from sqlalchemy import create_engine, event, text
-from sqlalchemy.engine import make_url
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.engine import URL, make_url
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.pool import StaticPool
+from typing import Any
 
 from .config import DATABASE_URL, READ_REPLICA_ENABLED, READ_REPLICA_URL
 
@@ -551,12 +552,12 @@ _NIAM_DB_MAX_OVERFLOW = max(0, int(os.getenv("NIAM_DB_MAX_OVERFLOW", "3")))
 _NIAM_DB_POOL_TIMEOUT = max(1, int(os.getenv("NIAM_DB_POOL_TIMEOUT", "10")))
 _NIAM_DB_POOL_RECYCLE = max(60, int(os.getenv("NIAM_DB_POOL_RECYCLE", "1800")))
 
-_niam_async_engine = None
+_niam_async_engine: AsyncEngine | None = None
 _niam_async_session_factory: async_sessionmaker[AsyncSession] | None = None
 _niam_async_engine_lock = threading.Lock()
 
 
-def _build_niam_async_url():
+def _build_niam_async_url() -> URL:
     """Build a supported async SQLAlchemy URL without logging credentials."""
     configured_url = os.getenv("NIAM_DATABASE_URL") or DATABASE_URL
     try:
@@ -591,7 +592,7 @@ def _get_niam_async_session_factory() -> async_sessionmaker[AsyncSession]:
 
         url = _build_niam_async_url()
         backend = url.get_backend_name()
-        engine_options: dict[str, object] = {
+        engine_options: dict[str, Any] = {
             "echo": False,
             "pool_pre_ping": True,
         }
