@@ -41,7 +41,7 @@ if str(_repo_root) not in sys.path:
     sys.path.insert(0, str(_repo_root))
 
 import pytest
-from app.database import Base, get_db
+from app.database import Base, get_db, get_niam_db
 from app.security.auth import create_token, hash_password
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
@@ -198,7 +198,9 @@ def client(db, db_engine, monkeypatch):
     import app.database as _database
     from app.kernel.integration import boot_kernel, init_kernel, stop_kernel
     from app.main import app
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
     from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import NullPool
 
     def _override_get_db():
         try:
@@ -210,7 +212,36 @@ def client(db, db_engine, monkeypatch):
     monkeypatch.setattr(_database, "SessionLocal", test_session_factory, raising=True)
     monkeypatch.setattr(_database, "engine", db_engine, raising=True)
 
+    # NIAM routes must receive a real AsyncSession even in the SQLite test suite.
+    # Use the same per-session test database file, a NullPool to avoid crossing
+    # TestClient event loops, and an outer transaction so endpoint commits remain
+    # isolated to the current test.
+    async_test_url = db_engine.url.set(drivername="sqlite+aiosqlite")
+    async_test_engine = create_async_engine(
+        async_test_url,
+        poolclass=NullPool,
+        connect_args={"timeout": 5},
+    )
+
+    async def _override_get_niam_db():
+        async with async_test_engine.connect() as connection:
+            transaction = await connection.begin()
+            session_factory = async_sessionmaker(
+                bind=connection,
+                class_=AsyncSession,
+                autoflush=False,
+                expire_on_commit=False,
+                join_transaction_mode="create_savepoint",
+            )
+            try:
+                async with session_factory() as async_db:
+                    yield async_db
+            finally:
+                if transaction.is_active:
+                    await transaction.rollback()
+
     app.dependency_overrides[get_db] = _override_get_db
+    app.dependency_overrides[get_niam_db] = _override_get_niam_db
     # run_startup_guard() detects RUNTIME_MODE=test and sets system_ready=True
     # immediately, so ReadinessMiddleware allows all requests through the
     # TestClient lifespan. No manual system_ready manipulation needed.
@@ -223,6 +254,7 @@ def client(db, db_engine, monkeypatch):
     finally:
         _guard.system_ready = False
         app.dependency_overrides.clear()
+        asyncio.run(async_test_engine.dispose())
         asyncio.run(stop_kernel())
 
 
