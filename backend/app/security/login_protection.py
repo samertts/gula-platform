@@ -36,7 +36,23 @@ def register_failed_login(user: Any, now: datetime | None = None) -> bool:
     return False
 
 
-def register_successful_login(user: Any) -> None:
-    """Clear the temporary lockout state after a valid, unlocked login."""
+def register_successful_login(user: Any, now: datetime | None = None) -> None:
+    """Clear expired temporary lockout state after the caller verifies login eligibility.
+
+    An active timed lock is never cleared by this helper. An indefinite
+    administrative lock is preserved until an authorized unlock operation.
+    """
+    locked_until = getattr(user, "locked_until", None)
+    permanent_lock = bool(getattr(user, "is_locked", False)) and not isinstance(
+        locked_until, datetime
+    )
+
+    if isinstance(locked_until, datetime):
+        current = to_utc_datetime(now or datetime.now(UTC))
+        if to_utc_datetime(locked_until) > current:
+            return
+
     user.failed_login_attempts = 0
     user.locked_until = None
+    if hasattr(user, "is_locked") and not permanent_lock:
+        user.is_locked = False
