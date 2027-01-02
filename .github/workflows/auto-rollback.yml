@@ -7,10 +7,6 @@ on:
         description: 'Rollback reason'
         required: true
         default: 'Manual trigger'
-      target_deployment:
-        description: 'Deployment to rollback'
-        required: false
-        default: 'gula-backend'
 
 concurrency:
   group: gula-blue-green-deploy
@@ -25,7 +21,11 @@ env:
 
 jobs:
   rollback:
+    if: vars.GULA_PRODUCTION_RECOVERY_ENABLED == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: production-recovery
+    permissions:
+      contents: read
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -36,7 +36,7 @@ jobs:
 
       - name: Configure kubeconfig
         env:
-          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG_RECOVERY }}
         run: |
           mkdir -p ~/.kube
           echo "$KUBE_CONFIG" | base64 -d > ~/.kube/config
@@ -103,18 +103,40 @@ jobs:
         if: always()
         env:
           SLACK_WEBHOOK: ${{ secrets.ALERT_WEBHOOK_URL }}
+          ROLLBACK_REASON: ${{ env.ROLLBACK_REASON }}
+          PREVIOUS_SLOT: ${{ steps.slots.outputs.previous }}
+          JOB_STATUS: ${{ job.status }}
+        shell: bash
         run: |
-          curl -sf -X POST -H "Content-Type: application/json" \
-            -d "{\"text\":\"🔄 Auto rollback executed\nReason: ${{ env.ROLLBACK_REASON }}\nPrevious slot: ${{ steps.slots.outputs.previous }}\nStatus: ${{ job.status }}\"}" \
-            "$SLACK_WEBHOOK" 2>/dev/null || true
+          set -euo pipefail
+          if [[ -z "$SLACK_WEBHOOK" ]]; then
+            echo "ALERT_WEBHOOK_URL is not configured; notification skipped."
+            exit 0
+          fi
+
+          payload="$(jq -n \
+            --arg reason "$ROLLBACK_REASON" \
+            --arg previous "$PREVIOUS_SLOT" \
+            --arg status "$JOB_STATUS" \
+            '{text: ("🔄 Auto rollback executed\\nReason: " + $reason + "\\nPrevious slot: " + $previous + "\\nStatus: " + $status)}')"
+          curl --fail --silent --show-error --max-time 10 \
+            -X POST -H "Content-Type: application/json" \
+            --data "$payload" "$SLACK_WEBHOOK" || echo "Rollback notification failed; recovery result is unchanged."
 
       - name: Summary
         if: always()
+        env:
+          ROLLBACK_REASON: ${{ env.ROLLBACK_REASON }}
+          ACTIVE_SLOT: ${{ steps.slots.outputs.active }}
+          PREVIOUS_SLOT: ${{ steps.slots.outputs.previous }}
+          JOB_STATUS: ${{ job.status }}
+        shell: bash
         run: |
-          echo "## Rollback Summary" >> $GITHUB_STEP_SUMMARY
-          echo "| Key | Value |" >> $GITHUB_STEP_SUMMARY
-          echo "|-----|-------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Reason | ${{ env.ROLLBACK_REASON }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Rolled back from | ${{ steps.slots.outputs.active }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Rolled back to | ${{ steps.slots.outputs.previous }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Status | ${{ job.status }} |" >> $GITHUB_STEP_SUMMARY
+          {
+            echo "## Rollback Summary"
+            echo
+            printf -- "- Reason: %s\\n" "$ROLLBACK_REASON"
+            printf -- "- Rolled back from: %s\\n" "$ACTIVE_SLOT"
+            printf -- "- Rolled back to: %s\\n" "$PREVIOUS_SLOT"
+            printf -- "- Status: %s\\n" "$JOB_STATUS"
+          } >> "$GITHUB_STEP_SUMMARY"

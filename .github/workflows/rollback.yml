@@ -21,7 +21,11 @@ permissions:
 jobs:
   rollback-vercel:
     name: Rollback Vercel
+    if: inputs.environment == 'preview' || (inputs.environment == 'production' && vars.GULA_PRODUCTION_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Validate rollback target

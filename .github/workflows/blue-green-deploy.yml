@@ -38,16 +38,33 @@ jobs:
     outputs:
       should_deploy: ${{ steps.check.outputs.should_deploy }}
     steps:
-      - name: Check CI result
+      - name: Check production deployment authorization
         id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DEPLOY_ENABLED: ${{ vars.GULA_PRODUCTION_DEPLOY_ENABLED }}
+          DISPATCH_REF: ${{ github.ref }}
+          WORKFLOW_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          WORKFLOW_HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          EXPECTED_REPO: ${{ github.repository }}
+          WORKFLOW_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        shell: bash
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.workflow_run.conclusion }}" = "success" ]; then
+          set -euo pipefail
+          if [[ "$DEPLOY_ENABLED" != "true" ]]; then
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+            echo "Production deployment is disabled by GULA_PRODUCTION_DEPLOY_ENABLED."
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" && "$DISPATCH_REF" != "refs/heads/main" ]]; then
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+            echo "Manual production deployment is allowed only from main."
+          elif [[ "$EVENT_NAME" == "workflow_run" && ( "$WORKFLOW_HEAD_BRANCH" != "main" || "$WORKFLOW_HEAD_REPO" != "$EXPECTED_REPO" ) ]]; then
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+            echo "The triggering workflow run is not from this repository's main branch."
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" || "$WORKFLOW_CONCLUSION" == "success" ]]; then
             echo "should_deploy=true" >> "$GITHUB_OUTPUT"
           else
             echo "should_deploy=false" >> "$GITHUB_OUTPUT"
-            echo "CI workflow did not succeed — skipping deploy"
+            echo "The triggering CI workflow did not succeed."
           fi
 
   blue-green-deploy:
@@ -57,6 +74,7 @@ jobs:
     needs: check-ci
     if: needs.check-ci.outputs.should_deploy == 'true'
     timeout-minutes: 20
+    environment: production
     permissions:
       contents: read
       packages: read
@@ -94,7 +112,7 @@ jobs:
 
       - name: Configure kubeconfig
         env:
-          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG_RECOVERY }}
         run: |
           mkdir -p ~/.kube
           echo "$KUBE_CONFIG" | base64 -d > ~/.kube/config
@@ -274,8 +292,11 @@ jobs:
   # ── Rollback job (manual trigger only) ────────────────────────────────────
   rollback:
     runs-on: ubuntu-latest
-    if: failure() && needs.blue-green-deploy.result == 'failure'
+    if: failure() && needs.blue-green-deploy.result == 'failure' && vars.GULA_PRODUCTION_RECOVERY_ENABLED == 'true' && github.ref == 'refs/heads/main'
     needs: blue-green-deploy
+    environment: production-recovery
+    permissions:
+      contents: read
     steps:
       - name: Setup kubectl
         uses: azure/setup-kubectl@829323503d1be3d00ca8346e5391ca0b07a9ab0d
