@@ -62,6 +62,7 @@ Limits are subject to provider policy changes. Usage above free allowances can b
 
 ### Backend
 - The FastAPI backend remains a conventional Python container. Cloudflare Workers' 10 ms free CPU allowance and 128 MB memory are not a sound replacement for the existing ASGI/Gunicorn service.
+- The Pages Function proxy and Altare backend are synthetic-pilot infrastructure only. API payloads traverse Cloudflare and a non-Iraqi hosting region; do not send real patient identifiers, clinical results or documents through this route.
 - `backend/Dockerfile.altare` prepares a reproducible Python 3.12 image for a free Altare pilot. It limits the application to one Gunicorn worker and an estimated eight database connections, below Altare Postgres’ 25-connection ceiling. See `docs/deployment/ALTARE_FREE_PILOT.md` for the exact secret and runtime configuration.
 - Altare is limited to synthetic/test data until its database backup restore, TLS, access controls, region, spend cap and uptime behaviour are verified. Its PostgreSQL free instance is only 256 MiB RAM/1 GiB disk with 25 connections and three days of nightly backups; the free plan has no 99.9% SLA.
 - Altare’s free regions include US (Ashburn/Los Angeles), Europe (Frankfurt/Karlskrona/London) and Asia (Bangkok/Jakarta); there is no Iraq region. The pricing page and platform resource page currently disagree on app-pool totals, so the pilot budgets against the lower published figures until the console confirms the exact allocation. Keep real Iraqi health data off this shared free tier.
@@ -71,7 +72,7 @@ Limits are subject to provider policy changes. Usage above free allowances can b
 - PostgreSQL remains the canonical transactional database.
 - D1 is SQLite-based and is not a drop-in replacement for GULA's PostgreSQL schema, migrations, locking and transaction behaviour.
 - Neon/Supabase free databases are suitable only for disposable development and integration tests because of small storage quotas, scale-to-zero/pausing and limited recovery guarantees.
-- Real Iraqi health records require an approved sovereign/self-hosted PostgreSQL environment, encrypted off-site backups, tested restoration and defined RPO/RTO.
+- Real Iraqi health records require an approved sovereign/self-hosted PostgreSQL environment in Iraq, encrypted off-site backups, tested restoration and defined RPO/RTO. The static frontend may remain on Pages only if it does not store or cache PHI; API traffic should use the approved Iraqi hosting path unless third-party processing is legally and operationally approved.
 
 ### Security and files
 - Cloudflare Turnstile is the planned free anti-bot layer, but it must be validated by the backend Siteverify API. A browser-only widget is not sufficient.
