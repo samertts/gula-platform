@@ -68,6 +68,8 @@ class _SessionRepository:
     async def terminate_session(self, session_id: str, reason: str, terminated_by: str):
         if self.session_record and self.session_record.id == session_id:
             self.session_record.is_active = False
+            return True
+        return False
 
     async def terminate_all_for_account(self, account_id: str, reason: str):
         if self.session_record and self.session_record.account_id == account_id:
@@ -234,3 +236,22 @@ def test_rate_limit_429_contains_retry_and_budget_headers():
     assert error.value.headers["X-RateLimit-Limit"] == "3"
     assert error.value.headers["X-RateLimit-Remaining"] == "0"
     assert int(error.value.headers["Retry-After"]) >= 1
+
+
+@pytest.mark.asyncio
+async def test_logout_cannot_terminate_session_owned_by_another_account(monkeypatch):
+    service, old_session, _ = _build_service(monkeypatch)
+    old_session.account_id = "other-account"
+
+    assert await service.logout("session-uuid-1", account_id="account-1") is False
+    assert old_session.is_active is True
+
+
+@pytest.mark.asyncio
+async def test_logout_terminates_only_the_authenticated_accounts_session(monkeypatch):
+    service, old_session, _ = _build_service(monkeypatch)
+
+    result = await service.logout("session-uuid-1", account_id="account-1")
+
+    assert result is True
+    assert old_session.is_active is False
