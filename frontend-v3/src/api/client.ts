@@ -370,8 +370,8 @@ class ApiClient {
 
   async startDemoSession<T>(personaId: DemoPersonaId = "doctor") {
     // Public Demo is intentionally frontend-local: it cannot reach the live API,
-    // and all values are synthetic constants. The optional Vercel function remains
-    // available for deployments that need a server-side HttpOnly demo session.
+    // and all values are synthetic constants. No server-side demo session or
+    // real patient data is created by this public demo flow.
     this.setMode("demo");
     const persona = DEMO_PERSONAS.find((candidate) => candidate.id === personaId) ?? DEMO_PERSONAS[0]!;
     return {
