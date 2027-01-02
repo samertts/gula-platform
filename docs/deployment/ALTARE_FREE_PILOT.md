@@ -89,4 +89,4 @@ Do not paste generated secrets into GitHub issues, commits, source files or chat
 
 ## 7. Production exclusion / استبعاد الإنتاج
 
-This plan is not approved for national or real clinical production because the provider has no Iraq region, the free database is 1 GiB/256 MiB with only 25 connections, backups retain only three days, and there is no 99.9% SLA. Real Iraqi health data must remain in an approved Iraqi sovereign/self-hosted environment with independently tested backups and recovery objectives.
+This plan is not approved for national or real clinical production because the provider has no Iraq region, the free database is 1 GiB/256 MiB with only 25 connections, backups retain only three days, and there is no 99.9% SLA. The Cloudflare Pages Function also processes API traffic at a global edge. Real Iraqi health data must remain in an approved Iraqi sovereign/self-hosted environment with independently tested backups and recovery objectives. Keep this Altare/Pages route limited to synthetic data.
